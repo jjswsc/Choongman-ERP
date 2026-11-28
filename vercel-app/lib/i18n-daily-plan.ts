@@ -1,4 +1,6 @@
-/** 직급별 일일 일정표 — ko · en · th (그 외 언어는 en) */
+/** 직급별 일일 일정표 — ko · en · th · mm · la · kh · vi · ms (이력 탭은 전 언어, 나머지는 mm 이하가 en) */
+
+import { DAILY_PLAN_HISTORY_I18N_BY_LANG } from "@/lib/i18n-daily-plan-history"
 
 const KO = {
   tabDailyPlan: '일정표',
@@ -1079,12 +1081,17 @@ const TH: Record<DailyPlanKey, string> = {
   dp_msg_remove_hq_only: 'ลบได้เฉพาะงานจากสำนักงานใหญ่ที่ยังไม่เริ่มครับ',
 }
 
-export const I18N_DAILY_PLAN_KO: Record<string, string> = KO
-export const I18N_DAILY_PLAN_EN: Record<string, string> = EN
-export const I18N_DAILY_PLAN_TH: Record<string, string> = TH
+export const I18N_DAILY_PLAN_KO: Record<string, string> = { ...KO, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.ko }
+export const I18N_DAILY_PLAN_EN: Record<string, string> = { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.en }
+export const I18N_DAILY_PLAN_TH: Record<string, string> = { ...TH, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.th }
 
 export const DAILY_PLAN_I18N_BY_LANG: Record<string, Record<string, string>> = {
   ko: I18N_DAILY_PLAN_KO,
   en: I18N_DAILY_PLAN_EN,
   th: I18N_DAILY_PLAN_TH,
+  mm: { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.mm },
+  la: { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.la },
+  kh: { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.kh },
+  vi: { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.vi },
+  ms: { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.ms },
 }
