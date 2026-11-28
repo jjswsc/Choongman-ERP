@@ -106,7 +106,15 @@ export default function AdminLayout({
       window.location.replace("/admin/login?msg=no_admin")
       return
     }
-    if (auth && !isLoginPage && (isManagerRole(auth.role || "", brand.key) || isFranchiseeRole(auth.role || "")) && !canManagerAccessPath(pathname)) {
+    if (
+      auth &&
+      !isLoginPage &&
+      (isManagerRole(auth.role || "", brand.key) || isFranchiseeRole(auth.role || "")) &&
+      !canManagerAccessPath(pathname, brand.key, {
+        role: auth.role || "",
+        canViewStorePayroll: auth.canViewStorePayroll === true,
+      })
+    ) {
       router.replace("/admin")
     }
     if (auth && !isLoginPage && (isPosOrderOnlyRole(auth.role || "") || isPosSettlementOnlyRole(auth.role || ""))) {

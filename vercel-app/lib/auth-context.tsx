@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { canAccessPosOrder } from '@/lib/permissions'
-import { readJwtCanManageOfficePayroll } from '@/lib/jwt-payload-client'
+import { readJwtCanManageOfficePayroll, readJwtCanViewStorePayroll } from '@/lib/jwt-payload-client'
 import { setMemoryAuthToken } from '@/lib/auth-token-memory'
 import { shouldRefreshAuthToken } from '@/lib/auth-session-keep-alive'
 import { readJwtRemainingSec } from '@/lib/jwt-payload-client'
@@ -24,11 +24,14 @@ export interface AuthState {
   allowedStores?: string[]
   /** employees.can_manage_office_payroll — 오피스 급여 조회·계산·확정 */
   canManageOfficePayroll?: boolean
+  /** employees.can_view_store_payroll — Omni 매니저 급여 조회 (점주 지정) */
+  canViewStorePayroll?: boolean
 }
 
 const LAST_LOGIN_SNAPSHOT_KEY = 'cm_last_login_snapshot'
 const CM_ALLOWED_STORES_KEY = 'cm_allowed_stores'
 const CM_OFFICE_PAYROLL_KEY = 'cm_office_payroll_mgr'
+const CM_STORE_PAYROLL_KEY = 'cm_store_payroll_view'
 
 function resolveLoginPathByCurrentRoute(): string {
   if (typeof window === 'undefined') return '/login'
@@ -97,11 +100,16 @@ function loadAuth(): AuthState | null {
         if (codeStr) employeeCode = String(codeStr).trim() || undefined
       } catch {}
       let canManageOfficePayroll = false
+      let canViewStorePayroll = false
       try {
         canManageOfficePayroll = sessionStorage.getItem(CM_OFFICE_PAYROLL_KEY) === '1'
+        canViewStorePayroll = sessionStorage.getItem(CM_STORE_PAYROLL_KEY) === '1'
       } catch {}
       if (!canManageOfficePayroll && token) {
         canManageOfficePayroll = readJwtCanManageOfficePayroll(token)
+      }
+      if (!canViewStorePayroll && token) {
+        canViewStorePayroll = readJwtCanViewStorePayroll(token)
       }
       return {
         ...(sessionStorage.getItem('cm_company') ? { company: sessionStorage.getItem('cm_company') || undefined } : {}),
@@ -116,6 +124,7 @@ function loadAuth(): AuthState | null {
         ...(employeeCode ? { employeeCode } : {}),
         allowedStores,
         ...(canManageOfficePayroll ? { canManageOfficePayroll: true } : {}),
+        ...(canViewStorePayroll ? { canViewStorePayroll: true } : {}),
       }
     }
   } catch {}
@@ -154,6 +163,7 @@ export function loadOfflineResumeAuth(): AuthState | null {
       employeeCode?: string
       allowedStores?: string[]
       canManageOfficePayroll?: boolean
+      canViewStorePayroll?: boolean
     }
     const store = String(o.store ?? '').trim()
     const user = String(o.user ?? '').trim()
@@ -173,6 +183,10 @@ export function loadOfflineResumeAuth(): AuthState | null {
     if (!canManageOfficePayroll && token) {
       canManageOfficePayroll = readJwtCanManageOfficePayroll(token)
     }
+    let canViewStorePayroll = o.canViewStorePayroll === true
+    if (!canViewStorePayroll && token) {
+      canViewStorePayroll = readJwtCanViewStorePayroll(token)
+    }
     return {
       ...(o.company ? { company: String(o.company).trim() } : {}),
       ...(o.tenantId ? { tenantId: String(o.tenantId).trim() } : {}),
@@ -184,6 +198,7 @@ export function loadOfflineResumeAuth(): AuthState | null {
       ...(snapCode ? { employeeCode: snapCode } : {}),
       allowedStores,
       ...(canManageOfficePayroll ? { canManageOfficePayroll: true } : {}),
+      ...(canViewStorePayroll ? { canViewStorePayroll: true } : {}),
     }
   } catch {
     return null
@@ -274,6 +289,11 @@ function saveAuth(auth: AuthState) {
     } else {
       sessionStorage.removeItem(CM_OFFICE_PAYROLL_KEY)
     }
+    if (auth.canViewStorePayroll) {
+      sessionStorage.setItem(CM_STORE_PAYROLL_KEY, '1')
+    } else {
+      sessionStorage.removeItem(CM_STORE_PAYROLL_KEY)
+    }
     localStorage.setItem(
       LAST_LOGIN_SNAPSHOT_KEY,
       JSON.stringify({
@@ -286,6 +306,7 @@ function saveAuth(auth: AuthState) {
         ...(auth.employeeCode ? { employeeCode: auth.employeeCode } : {}),
         ...(auth.allowedStores && auth.allowedStores.length > 0 ? { allowedStores: auth.allowedStores } : {}),
         ...(auth.canManageOfficePayroll ? { canManageOfficePayroll: true } : {}),
+        ...(auth.canViewStorePayroll ? { canViewStorePayroll: true } : {}),
       })
     )
   } catch {}
@@ -308,6 +329,7 @@ function clearAuth() {
     sessionStorage.removeItem('cm_employee_code')
     sessionStorage.removeItem(CM_ALLOWED_STORES_KEY)
     sessionStorage.removeItem(CM_OFFICE_PAYROLL_KEY)
+    sessionStorage.removeItem(CM_STORE_PAYROLL_KEY)
     try {
       localStorage.removeItem(LAST_LOGIN_SNAPSHOT_KEY)
     } catch {}

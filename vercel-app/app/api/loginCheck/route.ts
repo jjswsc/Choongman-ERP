@@ -19,6 +19,7 @@ import {
 } from '@/lib/erp-store-master'
 import { loginCheckFailureFromError } from '@/lib/login-check-error'
 import { isEmployeeOfficePayrollManagerFlag } from '@/lib/office-payroll-access'
+import { isEmployeeStorePayrollViewFlag } from '@/lib/store-payroll-access'
 import { resolveSaasScope, type SaasScope } from '@/lib/saas-control-plane-scope'
 import { isSaasPartnerLoginStore } from '@/lib/saas-partner-login-defaults'
 import { loadSaasEnabledModulesForAuth } from '@/lib/saas/tenant-module-gate'
@@ -69,6 +70,7 @@ export async function POST(req: NextRequest) {
       deleted_at?: string | null
       extra_stores?: unknown
       can_manage_office_payroll?: boolean | null
+      can_view_store_payroll?: boolean | null
       tenant_id?: string | null
     }
     /** 직원·매장 마스터는 서로 독립 → 병렬로 왕복 1회 절감 */
@@ -266,25 +268,49 @@ export async function POST(req: NextRequest) {
     const allowedStores = buildAllowedStoresForToken(storeName, extraParsed, multiSettings, finalRole)
     const empCodeRaw = row.employee_code != null ? String(row.employee_code).trim() : ''
     let canManageOfficePayroll = isEmployeeOfficePayrollManagerFlag(row.can_manage_office_payroll)
+    let canViewStorePayroll = isEmployeeStorePayrollViewFlag(row.can_view_store_payroll)
 
-    const payrollFlagPromise =
-      !canManageOfficePayroll && empIdRaw > 0
+    const payrollFlagsPromise =
+      empIdRaw > 0 && (!canManageOfficePayroll || !canViewStorePayroll)
         ? (async () => {
             try {
               const flagRows = (await supabaseSelectFilter('employees', `id=eq.${empIdRaw}`, {
                 limit: 1,
-                select: 'can_manage_office_payroll',
-              })) as { can_manage_office_payroll?: unknown }[]
-              return isEmployeeOfficePayrollManagerFlag(flagRows?.[0]?.can_manage_office_payroll)
-            } catch {
-              return false
+                select: 'can_manage_office_payroll,can_view_store_payroll',
+              })) as {
+                can_manage_office_payroll?: unknown
+                can_view_store_payroll?: unknown
+              }[]
+              const r0 = flagRows?.[0]
+              return {
+                office: canManageOfficePayroll || isEmployeeOfficePayrollManagerFlag(r0?.can_manage_office_payroll),
+                store: canViewStorePayroll || isEmployeeStorePayrollViewFlag(r0?.can_view_store_payroll),
+              }
+            } catch (e) {
+              // 컬럼 미적용 DB: office만 재조회
+              if (!canManageOfficePayroll) {
+                try {
+                  const flagRows = (await supabaseSelectFilter('employees', `id=eq.${empIdRaw}`, {
+                    limit: 1,
+                    select: 'can_manage_office_payroll',
+                  })) as { can_manage_office_payroll?: unknown }[]
+                  return {
+                    office: isEmployeeOfficePayrollManagerFlag(flagRows?.[0]?.can_manage_office_payroll),
+                    store: canViewStorePayroll,
+                  }
+                } catch {
+                  /* ignore */
+                }
+              }
+              void e
+              return { office: canManageOfficePayroll, store: canViewStorePayroll }
             }
           })()
-        : Promise.resolve(canManageOfficePayroll)
+        : Promise.resolve({ office: canManageOfficePayroll, store: canViewStorePayroll })
 
     /** 로그인 직후 enabled-modules 왕복을 없애기 위해 응답에 모듈 맵을 함께 반환 */
-    const [payrollFlag, enabledModules] = await Promise.all([
-      payrollFlagPromise,
+    const [payrollFlags, enabledModules] = await Promise.all([
+      payrollFlagsPromise,
       loadSaasEnabledModulesForAuth({
         store: storeName,
         name: userName,
@@ -294,12 +320,14 @@ export async function POST(req: NextRequest) {
         ...(empIdRaw > 0 ? { employeeId: empIdRaw } : {}),
       }),
     ])
-    canManageOfficePayroll = payrollFlag
+    canManageOfficePayroll = payrollFlags.office
+    canViewStorePayroll = payrollFlags.store
 
     const tokenPayload: Parameters<typeof signToken>[0] = { store: storeName, name: userName, role: finalRole }
     if (empIdRaw > 0) tokenPayload.employeeId = empIdRaw
     if (empCodeRaw) tokenPayload.employeeCode = empCodeRaw
     if (canManageOfficePayroll) tokenPayload.canManageOfficePayroll = true
+    if (canViewStorePayroll) tokenPayload.canViewStorePayroll = true
     if (companyName) tokenPayload.company = companyName
     if (tenantId) tokenPayload.tenantId = tenantId
     const attachAllowedStores =
@@ -325,6 +353,7 @@ export async function POST(req: NextRequest) {
         ...(empIdRaw > 0 ? { employeeId: empIdRaw } : {}),
         ...(empCodeRaw ? { employeeCode: empCodeRaw } : {}),
         ...(canManageOfficePayroll ? { canManageOfficePayroll: true } : {}),
+        ...(canViewStorePayroll ? { canViewStorePayroll: true } : {}),
         ...(attachAllowedStores ? { allowedStores } : {}),
         ...(saasPartnerLogin ? { saasPartnerLogin: true } : {}),
       },

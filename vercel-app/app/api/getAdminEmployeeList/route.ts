@@ -26,6 +26,7 @@ import {
   redactOfficeEmployeePayrollIfNeeded,
   redactedOfficeEmployeePayrollFields,
 } from '@/lib/office-payroll-access'
+import { isEmployeeStorePayrollViewFlag } from '@/lib/store-payroll-access'
 import { resolveCanManageOfficePayrollAuth } from '@/lib/office-payroll-auth-server'
 import {
   appendSaasTenantFilter,
@@ -114,7 +115,7 @@ export async function GET(req: NextRequest) {
 
     /** photo·id_card_photo(base64)는 목록에서 제외 — 편집 시 /api/getAdminEmployeeMedia lazy load */
     const empSelectFull =
-      'id,store,name,nick,name_title,phone,job,birth,nation,join_date,resign_date,sal_type,sal_amt,role,email,id_number,tax_id,sso_number,sso_exempt,can_manage_office_payroll,address,bank_name,account_number,position_allowance,haz_allow,attendance_allowance,grade,extra_stores,employee_code,employment_status,deleted_at'
+      'id,store,name,nick,name_title,phone,job,birth,nation,join_date,resign_date,sal_type,sal_amt,role,email,id_number,tax_id,sso_number,sso_exempt,can_manage_office_payroll,can_view_store_payroll,address,bank_name,account_number,position_allowance,haz_allow,attendance_allowance,grade,extra_stores,employee_code,employment_status,deleted_at'
     let rows: Record<string, unknown>[] | null = null
     const empFetchLimit = supabaseSelectPageCap()
     try {
@@ -187,6 +188,7 @@ export async function GET(req: NextRequest) {
           ssoNumber: r.sso_number != null ? String(r.sso_number).trim() : '',
           ssoExempt: r.sso_exempt === true || r.sso_exempt === 'true' || r.sso_exempt === 1,
           canManageOfficePayroll: isEmployeeOfficePayrollManagerFlag(r.can_manage_office_payroll),
+          canViewStorePayroll: isEmployeeStorePayrollViewFlag(r.can_view_store_payroll),
           address: r.address != null ? String(r.address).trim() : '',
           bankName: r.bank_name != null ? String(r.bank_name).trim() : '',
           accountNumber: r.account_number != null ? String(r.account_number).trim() : '',
@@ -203,7 +205,11 @@ export async function GET(req: NextRequest) {
         },
         payrollAuth
       )
-      if (!canViewEmployeePayrollFields(role)) {
+      if (
+        !canViewEmployeePayrollFields(role, undefined, {
+          canViewStorePayroll: auth?.canViewStorePayroll === true,
+        })
+      ) {
         empRow = { ...empRow, ...redactedOfficeEmployeePayrollFields() }
       }
       list.push(empRow)
