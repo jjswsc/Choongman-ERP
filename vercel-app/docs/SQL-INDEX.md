@@ -72,11 +72,11 @@
 > `npm run sql:index`로 갱신합니다. 이 구역은 직접 수정하지 마세요.
 > 유형은 파일명으로 추정: preview·verify·diagnose(읽기) / apply·backfill·bundle·rpc·rls(변경). `log` = 끝에 `sql_applied_log` 기록 블록 있음.
 
-- `sql/` 최상위: **883**개 · 접두어 그룹 **104**개
+- `sql/` 최상위: **913**개 · 접두어 그룹 **107**개
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
-- `sql/archive/` (진단 전용 등 보관): **79**개
+- `sql/archive/` (진단 전용 등 보관): **106**개
 
-<details><summary><code>pos_*</code> (242)</summary>
+<details><summary><code>pos_*</code> (245)</summary>
 
 - [`pos_banban_flavor_links.sql`](../sql/pos_banban_flavor_links.sql)
 - [`pos_banban_flavor_store_sold_out_01_create.sql`](../sql/pos_banban_flavor_store_sold_out_01_create.sql) — log
@@ -119,6 +119,9 @@
 - [`pos_employee_theft_suspect_05_pay_correct.sql`](../sql/pos_employee_theft_suspect_05_pay_correct.sql)
 - [`pos_employee_theft_suspect_06_staff_concentration.sql`](../sql/pos_employee_theft_suspect_06_staff_concentration.sql)
 - [`pos_grab_banban_flavor_diagnostic.sql`](../sql/pos_grab_banban_flavor_diagnostic.sql) — diagnose
+- [`pos_grab_banban_snow_01_flavor_status.sql`](../sql/pos_grab_banban_snow_01_flavor_status.sql)
+- [`pos_grab_banban_snow_02_banban_rank.sql`](../sql/pos_grab_banban_snow_02_banban_rank.sql)
+- [`pos_grab_banban_snow_03_delivery_policy.sql`](../sql/pos_grab_banban_snow_03_delivery_policy.sql)
 - [`pos_grab_bangna_kitchen_diagnostic.sql`](../sql/pos_grab_bangna_kitchen_diagnostic.sql) — diagnose
 - [`pos_grab_bangna_size_diagnostic.sql`](../sql/pos_grab_bangna_size_diagnostic.sql) — diagnose
 - [`pos_grab_member_point_menu_image_01_lookup.sql`](../sql/pos_grab_member_point_menu_image_01_lookup.sql) — diagnose
@@ -228,8 +231,8 @@
 - [`pos_menus_sell_member.sql`](../sql/pos_menus_sell_member.sql)
 - [`pos_multi_coupon.sql`](../sql/pos_multi_coupon.sql)
 - [`pos_open_1001_20260923_01_check.sql`](../sql/pos_open_1001_20260923_01_check.sql) — verify
-- [`pos_option_groups_group_code.sql`](../sql/pos_option_groups_group_code.sql) — log
-- [`pos_option_groups_master_and_menu_links.sql`](../sql/pos_option_groups_master_and_menu_links.sql) — log
+- [`pos_option_groups_group_code.sql`](../sql/pos_option_groups_group_code.sql)
+- [`pos_option_groups_master_and_menu_links.sql`](../sql/pos_option_groups_master_and_menu_links.sql)
 - [`pos_option_step_store_sold_out_01_create.sql`](../sql/pos_option_step_store_sold_out_01_create.sql) — log
 - [`pos_option_step_store_sold_out_02_verify.sql`](../sql/pos_option_step_store_sold_out_02_verify.sql) — verify
 - [`pos_order_audit_trail.sql`](../sql/pos_order_audit_trail.sql) — diagnose
@@ -377,7 +380,7 @@
 
 </details>
 
-<details><summary><code>fix_*</code> (43)</summary>
+<details><summary><code>fix_*</code> (44)</summary>
 
 - [`fix_abc_company_1001_align_malatang01.sql`](../sql/fix_abc_company_1001_align_malatang01.sql) — apply
 - [`fix_banjoo_receipt_biz_from_hq.sql`](../sql/fix_banjoo_receipt_biz_from_hq.sql) — apply, log
@@ -394,6 +397,7 @@
 - [`fix_hq_like_receivable_01_delete_apo89.sql`](../sql/fix_hq_like_receivable_01_delete_apo89.sql) — apply
 - [`fix_hq_like_receivable_02_delete_cm_office_receive.sql`](../sql/fix_hq_like_receivable_02_delete_cm_office_receive.sql) — apply
 - [`fix_hq_warehouse_accounting_po_receivable.sql`](../sql/fix_hq_warehouse_accounting_po_receivable.sql) — apply
+- [`fix_jidapa_the_street_attendance_01_apply.sql`](../sql/fix_jidapa_the_street_attendance_01_apply.sql) — apply, log
 - [`fix_member_coupon_issued_after_paid_m004579.sql`](../sql/fix_member_coupon_issued_after_paid_m004579.sql) — apply
 - [`fix_omni_maru_menu_image_cross_01_storage_preview.sql`](../sql/fix_omni_maru_menu_image_cross_01_storage_preview.sql) — preview, apply
 - [`fix_omni_maru_menu_image_cross_02_clear_banjoo_urls.sql`](../sql/fix_omni_maru_menu_image_cross_02_clear_banjoo_urls.sql) — apply, log
@@ -507,6 +511,41 @@
 
 </details>
 
+<details><summary><code>diagnose_*</code> (30)</summary>
+
+- [`diagnose_banjoo_receipt_logo_biz_01.sql`](../sql/diagnose_banjoo_receipt_logo_biz_01.sql) — diagnose
+- [`diagnose_banjoo_receipt_logo_biz_02.sql`](../sql/diagnose_banjoo_receipt_logo_biz_02.sql) — diagnose
+- [`diagnose_banjoo_receipt_logo_biz_03_after.sql`](../sql/diagnose_banjoo_receipt_logo_biz_03_after.sql) — diagnose
+- [`diagnose_daily_plan_delegated_stuck_01_preview.sql`](../sql/diagnose_daily_plan_delegated_stuck_01_preview.sql) — preview, diagnose
+- [`diagnose_daily_plan_delegated_stuck_02_apply.sql`](../sql/diagnose_daily_plan_delegated_stuck_02_apply.sql) — diagnose, apply, log
+- [`diagnose_daily_plan_delegated_stuck_03_verify.sql`](../sql/diagnose_daily_plan_delegated_stuck_03_verify.sql) — verify, diagnose
+- [`diagnose_daily_plan_delegated_stuck_04_apply_ids.sql`](../sql/diagnose_daily_plan_delegated_stuck_04_apply_ids.sql) — diagnose, apply, log
+- [`diagnose_employee_bank_01_distribution.sql`](../sql/diagnose_employee_bank_01_distribution.sql) — diagnose
+- [`diagnose_employee_bank_02_non_kasikorn_count.sql`](../sql/diagnose_employee_bank_02_non_kasikorn_count.sql) — diagnose
+- [`diagnose_employee_bank_03_non_kasikorn_list.sql`](../sql/diagnose_employee_bank_03_non_kasikorn_list.sql) — diagnose
+- [`diagnose_fk031_futurepark_01_by_location.sql`](../sql/diagnose_fk031_futurepark_01_by_location.sql) — diagnose
+- [`diagnose_fk031_futurepark_02_asof_compare.sql`](../sql/diagnose_fk031_futurepark_02_asof_compare.sql) — diagnose
+- [`diagnose_fk031_futurepark_03_recent_logs.sql`](../sql/diagnose_fk031_futurepark_03_recent_logs.sql) — diagnose
+- [`diagnose_futurepark_cash_overnight_01_orders.sql`](../sql/diagnose_futurepark_cash_overnight_01_orders.sql) — diagnose
+- [`diagnose_futurepark_cash_overnight_02_oct25.sql`](../sql/diagnose_futurepark_cash_overnight_02_oct25.sql) — diagnose
+- [`diagnose_futurepark_cash_overnight_03_oct25_sum.sql`](../sql/diagnose_futurepark_cash_overnight_03_oct25_sum.sql) — diagnose
+- [`diagnose_futurepark_paid_at_vs_updated_01_samples.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_01_samples.sql) — diagnose
+- [`diagnose_futurepark_paid_at_vs_updated_02_oct25_agg.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_02_oct25_agg.sql) — diagnose
+- [`diagnose_futurepark_paid_at_vs_updated_03_audit.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_03_audit.sql) — diagnose
+- [`diagnose_futurepark_paid_at_vs_updated_04_order_meta.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_04_order_meta.sql) — diagnose
+- [`diagnose_omni_maru_banjoo_menu_image_cross_01_mismatched.sql`](../sql/diagnose_omni_maru_banjoo_menu_image_cross_01_mismatched.sql) — diagnose
+- [`diagnose_omni_maru_banjoo_menu_image_cross_02_same_code.sql`](../sql/diagnose_omni_maru_banjoo_menu_image_cross_02_same_code.sql) — diagnose
+- [`diagnose_omni_maru_banjoo_menu_image_cross_03_audit_candidates.sql`](../sql/diagnose_omni_maru_banjoo_menu_image_cross_03_audit_candidates.sql) — diagnose
+- [`diagnose_omni_maru_menu_image_empty_01.sql`](../sql/diagnose_omni_maru_menu_image_empty_01.sql) — diagnose
+- [`diagnose_snow_onion_prices_01_options.sql`](../sql/diagnose_snow_onion_prices_01_options.sql) — diagnose
+- [`diagnose_snow_onion_prices_02_history.sql`](../sql/diagnose_snow_onion_prices_02_history.sql) — diagnose
+- [`diagnose_the_street_181760_card_close_01_preview.sql`](../sql/diagnose_the_street_181760_card_close_01_preview.sql) — preview, diagnose
+- [`diagnose_the_street_table_5_12_unclosed_01_open.sql`](../sql/diagnose_the_street_table_5_12_unclosed_01_open.sql) — diagnose
+- [`diagnose_the_street_table_5_12_unclosed_02_recent_paid.sql`](../sql/diagnose_the_street_table_5_12_unclosed_02_recent_paid.sql) — diagnose
+- [`diagnose_the_street_table_5_12_unclosed_03_qr_session.sql`](../sql/diagnose_the_street_table_5_12_unclosed_03_qr_session.sql) — diagnose
+
+</details>
+
 <details><summary><code>get_*</code> (25)</summary>
 
 - [`get_collab_discount_usage_by_store_daily_rpc.sql`](../sql/get_collab_discount_usage_by_store_daily_rpc.sql) — rpc
@@ -586,29 +625,6 @@
 - [`qr_table_union_mall_max_open_04_verify.sql`](../sql/qr_table_union_mall_max_open_04_verify.sql) — verify
 - [`qr_table_union_mall_today_sessions_01_preview.sql`](../sql/qr_table_union_mall_today_sessions_01_preview.sql) — preview
 - [`qr_table_union_mall_today_tokens_01_preview.sql`](../sql/qr_table_union_mall_today_tokens_01_preview.sql) — preview
-
-</details>
-
-<details><summary><code>diagnose_*</code> (18)</summary>
-
-- [`diagnose_banjoo_receipt_logo_biz_01.sql`](../sql/diagnose_banjoo_receipt_logo_biz_01.sql) — diagnose
-- [`diagnose_banjoo_receipt_logo_biz_02.sql`](../sql/diagnose_banjoo_receipt_logo_biz_02.sql) — diagnose
-- [`diagnose_banjoo_receipt_logo_biz_03_after.sql`](../sql/diagnose_banjoo_receipt_logo_biz_03_after.sql) — diagnose
-- [`diagnose_daily_plan_delegated_stuck_01_preview.sql`](../sql/diagnose_daily_plan_delegated_stuck_01_preview.sql) — preview, diagnose
-- [`diagnose_daily_plan_delegated_stuck_02_apply.sql`](../sql/diagnose_daily_plan_delegated_stuck_02_apply.sql) — diagnose, apply, log
-- [`diagnose_daily_plan_delegated_stuck_03_verify.sql`](../sql/diagnose_daily_plan_delegated_stuck_03_verify.sql) — verify, diagnose
-- [`diagnose_daily_plan_delegated_stuck_04_apply_ids.sql`](../sql/diagnose_daily_plan_delegated_stuck_04_apply_ids.sql) — diagnose, apply, log
-- [`diagnose_fk031_futurepark_01_by_location.sql`](../sql/diagnose_fk031_futurepark_01_by_location.sql) — diagnose
-- [`diagnose_fk031_futurepark_02_asof_compare.sql`](../sql/diagnose_fk031_futurepark_02_asof_compare.sql) — diagnose
-- [`diagnose_fk031_futurepark_03_recent_logs.sql`](../sql/diagnose_fk031_futurepark_03_recent_logs.sql) — diagnose
-- [`diagnose_futurepark_paid_at_vs_updated_01_samples.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_01_samples.sql) — diagnose
-- [`diagnose_futurepark_paid_at_vs_updated_02_oct25_agg.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_02_oct25_agg.sql) — diagnose
-- [`diagnose_futurepark_paid_at_vs_updated_03_audit.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_03_audit.sql) — diagnose
-- [`diagnose_futurepark_paid_at_vs_updated_04_order_meta.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_04_order_meta.sql) — diagnose
-- [`diagnose_omni_maru_banjoo_menu_image_cross_01_mismatched.sql`](../sql/diagnose_omni_maru_banjoo_menu_image_cross_01_mismatched.sql) — diagnose
-- [`diagnose_omni_maru_banjoo_menu_image_cross_02_same_code.sql`](../sql/diagnose_omni_maru_banjoo_menu_image_cross_02_same_code.sql) — diagnose
-- [`diagnose_omni_maru_banjoo_menu_image_cross_03_audit_candidates.sql`](../sql/diagnose_omni_maru_banjoo_menu_image_cross_03_audit_candidates.sql) — diagnose
-- [`diagnose_omni_maru_menu_image_empty_01.sql`](../sql/diagnose_omni_maru_menu_image_empty_01.sql) — diagnose
 
 </details>
 
@@ -826,6 +842,21 @@
 
 </details>
 
+<details><summary><code>the_*</code> (10)</summary>
+
+- [`the_street_181760_card_close_02_apply.sql`](../sql/the_street_181760_card_close_02_apply.sql) — apply, log
+- [`the_street_20261106_settlement_01_preview.sql`](../sql/the_street_20261106_settlement_01_preview.sql) — preview
+- [`the_street_20261106_settlement_02_unclose.sql`](../sql/the_street_20261106_settlement_02_unclose.sql) — log
+- [`the_street_customer_display_01_settings.sql`](../sql/the_street_customer_display_01_settings.sql)
+- [`the_street_customer_display_02_audit.sql`](../sql/the_street_customer_display_02_audit.sql) — diagnose
+- [`the_street_qr_carryover_floor_01_live_preview.sql`](../sql/the_street_qr_carryover_floor_01_live_preview.sql) — preview
+- [`the_street_qr_carryover_floor_02_live_bump_bizday.sql`](../sql/the_street_qr_carryover_floor_02_live_bump_bizday.sql) — log
+- [`the_street_qr_carryover_floor_02b_live_verify.sql`](../sql/the_street_qr_carryover_floor_02b_live_verify.sql) — verify
+- [`the_street_qr_carryover_floor_03_zombies_preview.sql`](../sql/the_street_qr_carryover_floor_03_zombies_preview.sql) — preview
+- [`the_street_qr_carryover_floor_04_zombies_close.sql`](../sql/the_street_qr_carryover_floor_04_zombies_close.sql) — log
+
+</details>
+
 <details><summary><code>cw_*</code> (9)</summary>
 
 - [`cw_collab_the_street_01_check.sql`](../sql/cw_collab_the_street_01_check.sql) — verify
@@ -868,20 +899,6 @@
 
 </details>
 
-<details><summary><code>the_*</code> (9)</summary>
-
-- [`the_street_20261106_settlement_01_preview.sql`](../sql/the_street_20261106_settlement_01_preview.sql) — preview
-- [`the_street_20261106_settlement_02_unclose.sql`](../sql/the_street_20261106_settlement_02_unclose.sql) — log
-- [`the_street_customer_display_01_settings.sql`](../sql/the_street_customer_display_01_settings.sql)
-- [`the_street_customer_display_02_audit.sql`](../sql/the_street_customer_display_02_audit.sql) — diagnose
-- [`the_street_qr_carryover_floor_01_live_preview.sql`](../sql/the_street_qr_carryover_floor_01_live_preview.sql) — preview
-- [`the_street_qr_carryover_floor_02_live_bump_bizday.sql`](../sql/the_street_qr_carryover_floor_02_live_bump_bizday.sql) — log
-- [`the_street_qr_carryover_floor_02b_live_verify.sql`](../sql/the_street_qr_carryover_floor_02b_live_verify.sql) — verify
-- [`the_street_qr_carryover_floor_03_zombies_preview.sql`](../sql/the_street_qr_carryover_floor_03_zombies_preview.sql) — preview
-- [`the_street_qr_carryover_floor_04_zombies_close.sql`](../sql/the_street_qr_carryover_floor_04_zombies_close.sql) — log
-
-</details>
-
 <details><summary><code>account_*</code> (8)</summary>
 
 - [`account_subject_drop_5210_01_preview.sql`](../sql/account_subject_drop_5210_01_preview.sql) — preview
@@ -921,6 +938,19 @@
 
 </details>
 
+<details><summary><code>samgyeopsal_*</code> (8)</summary>
+
+- [`samgyeopsal_combo_wrong_meal_options_01_preview.sql`](../sql/samgyeopsal_combo_wrong_meal_options_01_preview.sql) — preview
+- [`samgyeopsal_combo_wrong_meal_options_02_related_menus.sql`](../sql/samgyeopsal_combo_wrong_meal_options_02_related_menus.sql)
+- [`samgyeopsal_combo_wrong_meal_options_03_cross_flavor.sql`](../sql/samgyeopsal_combo_wrong_meal_options_03_cross_flavor.sql)
+- [`samgyeopsal_combo_wrong_meal_options_04_apply_preview.sql`](../sql/samgyeopsal_combo_wrong_meal_options_04_apply_preview.sql) — preview, apply
+- [`samgyeopsal_combo_wrong_meal_options_05_apply.sql`](../sql/samgyeopsal_combo_wrong_meal_options_05_apply.sql) — apply, log
+- [`samgyeopsal_combo_wrong_meal_options_06_verify.sql`](../sql/samgyeopsal_combo_wrong_meal_options_06_verify.sql) — verify
+- [`samgyeopsal_set_to_korean_meat_01_preview.sql`](../sql/samgyeopsal_set_to_korean_meat_01_preview.sql) — preview, apply
+- [`samgyeopsal_set_to_korean_meat_02_apply.sql`](../sql/samgyeopsal_set_to_korean_meat_02_apply.sql) — apply, log
+
+</details>
+
 <details><summary><code>erp_*</code> (6)</summary>
 
 - [`erp_decimal_precision_3.sql`](../sql/erp_decimal_precision_3.sql)
@@ -929,6 +959,17 @@
 - [`erp_stores_deactivate_grab_shell_duplicates.sql`](../sql/erp_stores_deactivate_grab_shell_duplicates.sql)
 - [`erp_stores_member_portal_fields.sql`](../sql/erp_stores_member_portal_fields.sql)
 - [`erp_stores_seed_all_aliases.sql`](../sql/erp_stores_seed_all_aliases.sql)
+
+</details>
+
+<details><summary><code>fang_*</code> (6)</summary>
+
+- [`fang_tax_pp_credit_bank_05_apply.sql`](../sql/fang_tax_pp_credit_bank_05_apply.sql) — apply, log
+- [`fang_tax_pp_credit_bank_06_verify.sql`](../sql/fang_tax_pp_credit_bank_06_verify.sql) — verify
+- [`fang_tax_pp_exp_dup_01_list_exp.sql`](../sql/fang_tax_pp_exp_dup_01_list_exp.sql)
+- [`fang_tax_pp_exp_dup_02_flood_compare.sql`](../sql/fang_tax_pp_exp_dup_02_flood_compare.sql)
+- [`fang_tax_pp_exp_dup_03_ap_credit_paid_bank.sql`](../sql/fang_tax_pp_exp_dup_03_ap_credit_paid_bank.sql)
+- [`fang_tax_pp_exp_dup_04_same_source.sql`](../sql/fang_tax_pp_exp_dup_04_same_source.sql)
 
 </details>
 
@@ -951,17 +992,6 @@
 - [`members_phone_canonical_unique.sql`](../sql/members_phone_canonical_unique.sql)
 - [`members_tenant_id.sql`](../sql/members_tenant_id.sql)
 - [`members_tenant_id_cursor_fix.sql`](../sql/members_tenant_id_cursor_fix.sql) — apply
-
-</details>
-
-<details><summary><code>samgyeopsal_*</code> (6)</summary>
-
-- [`samgyeopsal_combo_wrong_meal_options_01_preview.sql`](../sql/samgyeopsal_combo_wrong_meal_options_01_preview.sql) — preview
-- [`samgyeopsal_combo_wrong_meal_options_02_related_menus.sql`](../sql/samgyeopsal_combo_wrong_meal_options_02_related_menus.sql)
-- [`samgyeopsal_combo_wrong_meal_options_03_cross_flavor.sql`](../sql/samgyeopsal_combo_wrong_meal_options_03_cross_flavor.sql)
-- [`samgyeopsal_combo_wrong_meal_options_04_apply_preview.sql`](../sql/samgyeopsal_combo_wrong_meal_options_04_apply_preview.sql) — preview, apply
-- [`samgyeopsal_combo_wrong_meal_options_05_apply.sql`](../sql/samgyeopsal_combo_wrong_meal_options_05_apply.sql) — apply, log
-- [`samgyeopsal_combo_wrong_meal_options_06_verify.sql`](../sql/samgyeopsal_combo_wrong_meal_options_06_verify.sql) — verify
 
 </details>
 
@@ -1015,6 +1045,16 @@
 
 </details>
 
+<details><summary><code>seacon_*</code> (5)</summary>
+
+- [`seacon_pos_recv_wrong_03_delete_receives.sql`](../sql/seacon_pos_recv_wrong_03_delete_receives.sql) — apply, log
+- [`seacon_qr_hide_good_morning_01_preview.sql`](../sql/seacon_qr_hide_good_morning_01_preview.sql) — preview
+- [`seacon_qr_hide_good_morning_02_qr_settings_preview.sql`](../sql/seacon_qr_hide_good_morning_02_qr_settings_preview.sql) — preview
+- [`seacon_qr_hide_good_morning_03_apply_hide.sql`](../sql/seacon_qr_hide_good_morning_03_apply_hide.sql) — apply, log
+- [`seacon_qr_hide_good_morning_04_verify.sql`](../sql/seacon_qr_hide_good_morning_04_verify.sql) — verify
+
+</details>
+
 <details><summary><code>stock_*</code> (5)</summary>
 
 - [`stock_inbound_shift_bangkok_date_one_day_earlier.sql`](../sql/stock_inbound_shift_bangkok_date_one_day_earlier.sql)
@@ -1061,15 +1101,6 @@
 
 </details>
 
-<details><summary><code>seacon_*</code> (4)</summary>
-
-- [`seacon_qr_hide_good_morning_01_preview.sql`](../sql/seacon_qr_hide_good_morning_01_preview.sql) — preview
-- [`seacon_qr_hide_good_morning_02_qr_settings_preview.sql`](../sql/seacon_qr_hide_good_morning_02_qr_settings_preview.sql) — preview
-- [`seacon_qr_hide_good_morning_03_apply_hide.sql`](../sql/seacon_qr_hide_good_morning_03_apply_hide.sql) — apply, log
-- [`seacon_qr_hide_good_morning_04_verify.sql`](../sql/seacon_qr_hide_good_morning_04_verify.sql) — verify
-
-</details>
-
 <details><summary><code>wht_*</code> (4)</summary>
 
 - [`wht_mbk_branch_address_01_preview.sql`](../sql/wht_mbk_branch_address_01_preview.sql) — preview
@@ -1108,6 +1139,14 @@
 - [`crm_coupon_campaigns_phase1.sql`](../sql/crm_coupon_campaigns_phase1.sql)
 - [`crm_dashboard_segment_counts.sql`](../sql/crm_dashboard_segment_counts.sql)
 - [`crm_member_summary_store_filter.sql`](../sql/crm_member_summary_store_filter.sql)
+
+</details>
+
+<details><summary><code>futurepark_*</code> (3)</summary>
+
+- [`futurepark_special_lunch_01_find_menus.sql`](../sql/futurepark_special_lunch_01_find_menus.sql) — diagnose
+- [`futurepark_special_lunch_02_futurepark_scopes.sql`](../sql/futurepark_special_lunch_02_futurepark_scopes.sql)
+- [`futurepark_special_lunch_03_qr_and_soldout.sql`](../sql/futurepark_special_lunch_03_qr_and_soldout.sql)
 
 </details>
 
@@ -1371,6 +1410,12 @@
 
 </details>
 
+<details><summary><code>huamak_*</code> (1)</summary>
+
+- [`huamak_pos_recv_wrong_03_delete.sql`](../sql/huamak_pos_recv_wrong_03_delete.sql) — apply, log
+
+</details>
+
 <details><summary><code>items_*</code> (1)</summary>
 
 - [`items_account_subject_id.sql`](../sql/items_account_subject_id.sql)
@@ -1628,9 +1673,10 @@
 
 </details>
 
-<details><summary><code>archive/</code> (79)</summary>
+<details><summary><code>archive/</code> (106)</summary>
 
 - [`archive/diagnose/diagnose_abc_company_login_pos_menus.sql`](../sql/archive/diagnose/diagnose_abc_company_login_pos_menus.sql)
+- [`archive/diagnose/diagnose_asoke_neg_01_by_ref_type.sql`](../sql/archive/diagnose/diagnose_asoke_neg_01_by_ref_type.sql)
 - [`archive/diagnose/diagnose_attendance_qr_mode_01_settings.sql`](../sql/archive/diagnose/diagnose_attendance_qr_mode_01_settings.sql)
 - [`archive/diagnose/diagnose_attendance_qr_mode_02_shared_store_codes.sql`](../sql/archive/diagnose/diagnose_attendance_qr_mode_02_shared_store_codes.sql)
 - [`archive/diagnose/diagnose_bank_expense_link_empty_candidates.sql`](../sql/archive/diagnose/diagnose_bank_expense_link_empty_candidates.sql)
@@ -1661,6 +1707,12 @@
 - [`archive/diagnose/diagnose_hq_like_receivable_pepsi_office_03_bank_2824.sql`](../sql/archive/diagnose/diagnose_hq_like_receivable_pepsi_office_03_bank_2824.sql)
 - [`archive/diagnose/diagnose_hq_like_receivable_pepsi_office_04_erp_stores.sql`](../sql/archive/diagnose/diagnose_hq_like_receivable_pepsi_office_04_erp_stores.sql)
 - [`archive/diagnose/diagnose_hq_like_receivable_pepsi_office_05_po89_lines.sql`](../sql/archive/diagnose/diagnose_hq_like_receivable_pepsi_office_05_po89_lines.sql)
+- [`archive/diagnose/diagnose_jidapa_fix_preview_01_before.sql`](../sql/archive/diagnose/diagnose_jidapa_fix_preview_01_before.sql)
+- [`archive/diagnose/diagnose_jidapa_fix_preview_02_plan.sql`](../sql/archive/diagnose/diagnose_jidapa_fix_preview_02_plan.sql)
+- [`archive/diagnose/diagnose_jidapa_fix_preview_03_after.sql`](../sql/archive/diagnose/diagnose_jidapa_fix_preview_03_after.sql)
+- [`archive/diagnose/diagnose_jidapa_the_street_attendance_01_logs.sql`](../sql/archive/diagnose/diagnose_jidapa_the_street_attendance_01_logs.sql)
+- [`archive/diagnose/diagnose_jidapa_the_street_attendance_02_schedule.sql`](../sql/archive/diagnose/diagnose_jidapa_the_street_attendance_02_schedule.sql)
+- [`archive/diagnose/diagnose_jidapa_the_street_attendance_03_employee.sql`](../sql/archive/diagnose/diagnose_jidapa_the_street_attendance_03_employee.sql)
 - [`archive/diagnose/diagnose_kimchi_soup_with_rice_cost.sql`](../sql/archive/diagnose/diagnose_kimchi_soup_with_rice_cost.sql)
 - [`archive/diagnose/diagnose_loan_deposit_posted_as_revenue.sql`](../sql/archive/diagnose/diagnose_loan_deposit_posted_as_revenue.sql)
 - [`archive/diagnose/diagnose_lucky_day_discount_01_summary.sql`](../sql/archive/diagnose/diagnose_lucky_day_discount_01_summary.sql)
@@ -1671,6 +1723,7 @@
 - [`archive/diagnose/diagnose_member_notifications_m007359_followup.sql`](../sql/archive/diagnose/diagnose_member_notifications_m007359_followup.sql)
 - [`archive/diagnose/diagnose_member_notifications_m007359_path.sql`](../sql/archive/diagnose/diagnose_member_notifications_m007359_path.sql)
 - [`archive/diagnose/diagnose_menu_29_kimchi_soup_with_rice.sql`](../sql/archive/diagnose/diagnose_menu_29_kimchi_soup_with_rice.sql)
+- [`archive/diagnose/diagnose_neg_outstanding_stores_03.sql`](../sql/archive/diagnose/diagnose_neg_outstanding_stores_03.sql)
 - [`archive/diagnose/diagnose_office_payroll_expense_aggregate.sql`](../sql/archive/diagnose/diagnose_office_payroll_expense_aggregate.sql)
 - [`archive/diagnose/diagnose_omni_pos_print_jobs_exists.sql`](../sql/archive/diagnose/diagnose_omni_pos_print_jobs_exists.sql)
 - [`archive/diagnose/diagnose_orphan_force_push_01_summary.sql`](../sql/archive/diagnose/diagnose_orphan_force_push_01_summary.sql)
@@ -1686,6 +1739,12 @@
 - [`archive/diagnose/diagnose_pos_menus_store_1001_scope.sql`](../sql/archive/diagnose/diagnose_pos_menus_store_1001_scope.sql)
 - [`archive/diagnose/diagnose_pos_printer_final_price_01_shared_stores.sql`](../sql/archive/diagnose/diagnose_pos_printer_final_price_01_shared_stores.sql)
 - [`archive/diagnose/diagnose_pos_printer_final_price_02_pricing_rows.sql`](../sql/archive/diagnose/diagnose_pos_printer_final_price_02_pricing_rows.sql)
+- [`archive/diagnose/diagnose_pos_recv_wrong_all_stores_01_summary.sql`](../sql/archive/diagnose/diagnose_pos_recv_wrong_all_stores_01_summary.sql)
+- [`archive/diagnose/diagnose_pos_recv_wrong_all_stores_01b_strict.sql`](../sql/archive/diagnose/diagnose_pos_recv_wrong_all_stores_01b_strict.sql)
+- [`archive/diagnose/diagnose_pos_recv_wrong_ekkamai_02_preview.sql`](../sql/archive/diagnose/diagnose_pos_recv_wrong_ekkamai_02_preview.sql)
+- [`archive/diagnose/diagnose_pos_recv_wrong_huamak_02_preview.sql`](../sql/archive/diagnose/diagnose_pos_recv_wrong_huamak_02_preview.sql)
+- [`archive/diagnose/diagnose_pos_recv_wrong_union_01_preview.sql`](../sql/archive/diagnose/diagnose_pos_recv_wrong_union_01_preview.sql)
+- [`archive/diagnose/diagnose_pos_recv_wrong_union_02_by_kind.sql`](../sql/archive/diagnose/diagnose_pos_recv_wrong_union_02_by_kind.sql)
 - [`archive/diagnose/diagnose_pos_table_layout_banjoo_01_rows.sql`](../sql/archive/diagnose/diagnose_pos_table_layout_banjoo_01_rows.sql)
 - [`archive/diagnose/diagnose_pos_table_layout_banjoo_02_erp_stores.sql`](../sql/archive/diagnose/diagnose_pos_table_layout_banjoo_02_erp_stores.sql)
 - [`archive/diagnose/diagnose_qr_table_partial_pay_20261013_01_orders.sql`](../sql/archive/diagnose/diagnose_qr_table_partial_pay_20261013_01_orders.sql)
@@ -1695,6 +1754,19 @@
 - [`archive/diagnose/diagnose_seacon_cancel_block_01_outstanding.sql`](../sql/archive/diagnose/diagnose_seacon_cancel_block_01_outstanding.sql)
 - [`archive/diagnose/diagnose_seacon_cancel_block_02_today_orders.sql`](../sql/archive/diagnose/diagnose_seacon_cancel_block_02_today_orders.sql)
 - [`archive/diagnose/diagnose_seacon_cancel_block_03_by_ref_type.sql`](../sql/archive/diagnose/diagnose_seacon_cancel_block_03_by_ref_type.sql)
+- [`archive/diagnose/diagnose_seacon_manual_receive_dates.sql`](../sql/archive/diagnose/diagnose_seacon_manual_receive_dates.sql)
+- [`archive/diagnose/diagnose_seacon_pos_recv_wrong_01_preview.sql`](../sql/archive/diagnose/diagnose_seacon_pos_recv_wrong_01_preview.sql)
+- [`archive/diagnose/diagnose_seacon_pos_recv_wrong_02_sum.sql`](../sql/archive/diagnose/diagnose_seacon_pos_recv_wrong_02_sum.sql)
+- [`archive/diagnose/diagnose_seacon_recv_gap_01_monthly.sql`](../sql/archive/diagnose/diagnose_seacon_recv_gap_01_monthly.sql)
+- [`archive/diagnose/diagnose_seacon_recv_gap_02_receive_by_bank.sql`](../sql/archive/diagnose/diagnose_seacon_recv_gap_02_receive_by_bank.sql)
+- [`archive/diagnose/diagnose_seacon_recv_gap_03_dup_bank_receive.sql`](../sql/archive/diagnose/diagnose_seacon_recv_gap_03_dup_bank_receive.sql)
+- [`archive/diagnose/diagnose_seacon_recv_gap_04_receive_vs_settlement.sql`](../sql/archive/diagnose/diagnose_seacon_recv_gap_04_receive_vs_settlement.sql)
+- [`archive/diagnose/diagnose_seacon_recv_gap_05_large_receives.sql`](../sql/archive/diagnose/diagnose_seacon_recv_gap_05_large_receives.sql)
+- [`archive/diagnose/diagnose_seacon_recv_gap_06_missing_order_recv.sql`](../sql/archive/diagnose/diagnose_seacon_recv_gap_06_missing_order_recv.sql)
+- [`archive/diagnose/diagnose_seacon_recv_gap_07_no_bank.sql`](../sql/archive/diagnose/diagnose_seacon_recv_gap_07_no_bank.sql)
+- [`archive/diagnose/diagnose_seacon_recv_gap_08_pos_like_receive.sql`](../sql/archive/diagnose/diagnose_seacon_recv_gap_08_pos_like_receive.sql)
+- [`archive/diagnose/diagnose_seacon_recv_gap_09_oct_receives.sql`](../sql/archive/diagnose/diagnose_seacon_recv_gap_09_oct_receives.sql)
+- [`archive/diagnose/diagnose_seacon_recv_gap_10_missing_order_amounts.sql`](../sql/archive/diagnose/diagnose_seacon_recv_gap_10_missing_order_amounts.sql)
 - [`archive/diagnose/diagnose_silom_delivery_sales_01_status.sql`](../sql/archive/diagnose/diagnose_silom_delivery_sales_01_status.sql)
 - [`archive/diagnose/diagnose_silom_delivery_sales_02_grab_webhook.sql`](../sql/archive/diagnose/diagnose_silom_delivery_sales_02_grab_webhook.sql)
 - [`archive/diagnose/diagnose_silom_delivery_sales_03_paid_at.sql`](../sql/archive/diagnose/diagnose_silom_delivery_sales_03_paid_at.sql)
