@@ -19,6 +19,8 @@ export interface JwtPayload {
   allowedStores?: string[]
   /** employees.can_manage_office_payroll — 오피스 급여 조회·계산·확정 */
   canManageOfficePayroll?: boolean
+  /** employees.can_view_store_payroll — Omni 매니저 급여 조회 (점주 지정) */
+  canViewStorePayroll?: boolean
   iat?: number
   exp?: number
 }
@@ -77,6 +79,9 @@ export async function signToken(payload: JwtPayload): Promise<string> {
   if (payload.canManageOfficePayroll === true) {
     body.canManageOfficePayroll = true
   }
+  if (payload.canViewStorePayroll === true) {
+    body.canViewStorePayroll = true
+  }
   return new jose.SignJWT(body)
     .setProtectedHeader({ alg: ALG })
     .setIssuedAt()
@@ -99,6 +104,7 @@ export async function verifyToken(token: string): Promise<JwtPayload | null> {
     const eidNum = eid != null && Number.isFinite(Number(eid)) ? Math.floor(Number(eid)) : undefined
     const ecode = payload.employeeCode != null ? String(payload.employeeCode).trim() : ''
     const officePayrollFlag = payload.canManageOfficePayroll === true
+    const storePayrollFlag = payload.canViewStorePayroll === true
     return {
       ...(payload.tenantId ? { tenantId: String(payload.tenantId) } : {}),
       ...(payload.company ? { company: String(payload.company) } : {}),
@@ -109,6 +115,7 @@ export async function verifyToken(token: string): Promise<JwtPayload | null> {
       ...(ecode ? { employeeCode: ecode } : {}),
       ...(allowedStores ? { allowedStores } : {}),
       ...(officePayrollFlag ? { canManageOfficePayroll: true } : {}),
+      ...(storePayrollFlag ? { canViewStorePayroll: true } : {}),
     }
   } catch {
     return null

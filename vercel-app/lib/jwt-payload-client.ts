@@ -23,6 +23,12 @@ export function readJwtCanManageOfficePayroll(token: string | null | undefined):
   return claims?.canManageOfficePayroll === true
 }
 
+export function readJwtCanViewStorePayroll(token: string | null | undefined): boolean {
+  if (!token) return false
+  const claims = readJwtPayloadClaimsUnsafe(token)
+  return claims?.canViewStorePayroll === true
+}
+
 /** JWT exp까지 남은 초. 없거나 파싱 실패면 null. */
 export function readJwtRemainingSec(token: string | null | undefined): number | null {
   if (!token) return null

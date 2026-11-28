@@ -1,7 +1,7 @@
 "use client"
 import { appAlert, appConfirm } from "@/lib/app-message"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { useSearchParams } from "next/navigation"
 import { useErpPageActiveRef } from "@/lib/erp-page-visibility"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -21,6 +21,7 @@ import { CalendarCheck, Search, Image as ImageIcon } from "lucide-react"
 import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
 import { translateApiMessage as translateApiMsg } from "@/lib/translate-api-message"
+import { useTranslatedTextMap } from "@/lib/use-ui-translate"
 import { useAuth } from "@/lib/auth-context"
 import { useStoreList, getLeavePendingList, processLeaveApproval } from "@/lib/api-client"
 import { displayLabelShort } from "@/lib/utils"
@@ -162,6 +163,18 @@ export function AdminLeaveApproval() {
           (item.employeeCode || "").toLowerCase().includes(nameQ)
       )
     : leaveList
+
+  /** 직원이 쓴 사유는 원문 저장 · 조회 시 UI 언어로 자동번역 (공지·업무일지와 동일) */
+  const leaveReasonTexts = useMemo(
+    () => visibleLeaveList.map((item) => String(item.reason || "").trim()).filter(Boolean),
+    [visibleLeaveList]
+  )
+  const trLeaveReason = useTranslatedTextMap(leaveReasonTexts, lang, { force: true })
+  const displayLeaveReason = (raw: string) => {
+    const original = String(raw || "").trim()
+    if (!original) return ""
+    return trLeaveReason(original) || original
+  }
 
   const loadLeaveList = () => {
     if (!auth?.store) return
@@ -326,7 +339,12 @@ export function AdminLeaveApproval() {
                         </td>
                         <td className="p-2 text-center whitespace-nowrap">{item.date}</td>
                         <td className="p-2 text-center">{translateLeaveType(item.type)}</td>
-                        <td className="p-2 text-center">{item.reason || "-"}</td>
+                        <td
+                          className="p-2 text-center"
+                          title={item.reason && displayLeaveReason(item.reason) !== item.reason.trim() ? item.reason : undefined}
+                        >
+                          {item.reason ? displayLeaveReason(item.reason) : "-"}
+                        </td>
                         <td className="p-2 text-center">
                           {(item.type.indexOf("병가") !== -1 || item.type.indexOf("ลากิจ") !== -1) ? (
                             item.certificateUrl ? (
@@ -394,7 +412,14 @@ export function AdminLeaveApproval() {
                     </span>
                   </div>
                   {item.reason ? (
-                    <p className="text-[11px] leading-relaxed text-muted-foreground">{item.reason}</p>
+                    <p
+                      className="text-[11px] leading-relaxed text-muted-foreground"
+                      title={
+                        displayLeaveReason(item.reason) !== item.reason.trim() ? item.reason : undefined
+                      }
+                    >
+                      {displayLeaveReason(item.reason)}
+                    </p>
                   ) : null}
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     {(item.type.indexOf("병가") !== -1 || item.type.indexOf("ลากิจ") !== -1) && item.certificateUrl ? (

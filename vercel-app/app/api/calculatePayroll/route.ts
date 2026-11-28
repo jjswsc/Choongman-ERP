@@ -244,7 +244,7 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const authResult = await requireAuth(request, 'manager')
   if (authResult.errorResponse) return authResult.errorResponse
-  const payrollGate = forbidUnlessAdminPayroll(authResult.auth.role, headers)
+  const payrollGate = forbidUnlessAdminPayroll(authResult.auth, headers)
   if (payrollGate) return payrollGate
   const tenantScope = await resolveSaasTenantScope({ auth: authResult.auth })
   if (isSaasTenantQueryBlocked(tenantScope, 'employees')) {
