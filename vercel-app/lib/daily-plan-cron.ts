@@ -234,7 +234,7 @@ export async function runDailyPlanCron(today: string, hourBangkok: number): Prom
     { limit: 2000 }
   )) || []) as Record<string, unknown>[]
   const nowMin = hmToMin(getBangkokDateTimeString().slice(11, 16)) ?? hourBangkok * 60
-  let targets = pastRows
+  const targets = pastRows
     .map(normalizePlanRow)
     .filter((p) => !previousDayPlanStillActive(p.shift_in, p.shift_out, nowMin))
   let deferred = 0
