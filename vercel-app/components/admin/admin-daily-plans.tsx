@@ -17,12 +17,13 @@ import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
 import { DailyPlanBoard } from "@/components/admin/daily-plan-board"
 import { DailyPlanAssign, type DailyPlanAssignPreset } from "@/components/admin/daily-plan-assign"
+import { DailyPlanHistory } from "@/components/admin/daily-plan-history"
 import { DailyPlanTemplates } from "@/components/admin/daily-plan-templates"
 import { DailyPlanTime } from "@/components/admin/daily-plan-time"
 import { DailyPlanWeek } from "@/components/admin/daily-plan-week"
 
-type TabKey = "board" | "week" | "assign" | "templates" | "time"
-const TAB_KEYS: TabKey[] = ["board", "week", "assign", "templates", "time"]
+type TabKey = "board" | "history" | "week" | "assign" | "templates" | "time"
+const TAB_KEYS: TabKey[] = ["board", "history", "week", "assign", "templates", "time"]
 
 export function AdminDailyPlans() {
   const searchParams = useSearchParams()
@@ -44,6 +45,9 @@ export function AdminDailyPlans() {
             <TabsTrigger value="board" className={adminTabsTriggerCn}>
               {t("dp_tab_board")}
             </TabsTrigger>
+            <TabsTrigger value="history" className={adminTabsTriggerCn}>
+              {t("dp_tab_history")}
+            </TabsTrigger>
             <TabsTrigger value="week" className={adminTabsTriggerCn}>
               {t("dp_tab_week")}
             </TabsTrigger>
@@ -60,6 +64,9 @@ export function AdminDailyPlans() {
         </AdminTabsBarWithHelp>
         <TabsContent value="board" className={cn(adminTabsContentCn, "space-y-3")}>
           {tab === "board" ? <DailyPlanBoard t={t} /> : null}
+        </TabsContent>
+        <TabsContent value="history" className={cn(adminTabsContentCn, "space-y-3")}>
+          {tab === "history" ? <DailyPlanHistory t={t} /> : null}
         </TabsContent>
         <TabsContent value="week" className={cn(adminTabsContentCn, "space-y-3")}>
           {tab === "week" ? (

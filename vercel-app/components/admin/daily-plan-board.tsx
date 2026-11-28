@@ -24,6 +24,7 @@ import {
   dailyPlanLinkHref,
   minutesLabel,
 } from "@/lib/daily-plan-i18n"
+import { DailyPlanFlagBadges } from "@/components/daily-plan/daily-plan-flag-badges"
 import { DailyPlanItems } from "@/components/daily-plan/daily-plan-items"
 import { useLang } from "@/lib/lang-context"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
@@ -223,6 +224,7 @@ export function DailyPlanBoard({ t }: { t: T }) {
                     <th className="p-1.5">{t("dp_col_store")}</th>
                     <th className="p-1.5 text-right">{t("dp_col_progress")}</th>
                     <th className="p-1.5 text-right">{t("dp_kpi_late")}</th>
+                    <th className="p-1.5">{t("dp_hist_col_suspicious")}</th>
                     <th className="p-1.5">{t("dp_col_now")}</th>
                     <th className="p-1.5 text-right">{t("dp_col_time")}</th>
                     <th className="p-1.5">{t("dp_col_status")}</th>
@@ -262,6 +264,17 @@ export function DailyPlanBoard({ t }: { t: T }) {
                         </td>
                         <td className={cn("p-1.5 text-right tabular-nums", r.late > 0 && "font-semibold text-red-600")}>
                           {r.late}
+                        </td>
+                        <td className="p-1.5" onClick={(e) => e.stopPropagation()}>
+                          {(r.suspiciousFlags || []).length ? (
+                            <DailyPlanFlagBadges
+                              flags={r.suspiciousFlags || []}
+                              counts={r.suspiciousFlagCounts}
+                              t={t}
+                            />
+                          ) : (
+                            "—"
+                          )}
                         </td>
                         <td className="max-w-[220px] truncate p-1.5">
                           {r.doingTitle

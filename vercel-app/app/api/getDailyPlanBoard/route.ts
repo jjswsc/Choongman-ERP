@@ -20,6 +20,8 @@ import {
 } from '@/lib/daily-plan-server'
 import { selectWithSaasTenantFallback } from '@/lib/saas-tenant-scope'
 import { isDailyPlanProgressDone } from '@/lib/daily-plan-generate'
+import { suspiciousSummaryForPlan, type HistoryItemInput } from '@/lib/daily-plan-history'
+import { loadAttendanceSessionsForEmployees } from '@/lib/daily-plan-history-server'
 import {
   DAILY_PLAN_LATE_GRACE_MINUTES,
   computePlanTimeline,
@@ -82,6 +84,19 @@ export async function GET(request: NextRequest) {
 
     const travel = await loadTravelMinutesByTemplate(plans.map((p) => p.template_id))
     const nowMin = hmToMin(nowHm) ?? 0
+    const nowMs = Date.now()
+    let attendanceSessions: Awaited<ReturnType<typeof loadAttendanceSessionsForEmployees>>['sessions'] = []
+    try {
+      const attendance = await loadAttendanceSessionsForEmployees(
+        plans.map((p) => p.employee_id),
+        date,
+        date,
+        tenantScope
+      )
+      attendanceSessions = attendance.sessions
+    } catch (e) {
+      console.warn('getDailyPlanBoard attendance:', e instanceof Error ? e.message : e)
+    }
     const list = plans.map((p) => {
       const items = itemsByPlan.get(p.id) || []
       const work = items.filter((i) => i.source !== 'visit' && i.status !== 'cancelled')
@@ -101,6 +116,46 @@ export async function GET(request: NextRequest) {
       const doing = items.find((i) => i.status === 'doing')
       const next = items.find((i) => i.status === 'todo')
       const visits = items.filter((i) => i.source === 'visit')
+      const historyItems: HistoryItemInput[] = items.map((i) => ({
+        id: i.id,
+        source: i.source,
+        status: i.status,
+        title: i.title,
+        estMinutes: i.est_minutes,
+        actualMinutes: i.actual_minutes,
+        startedAt: i.started_at,
+        finishedAt: i.finished_at,
+        timeSlot: i.time_slot,
+        sortOrder: i.sort_order,
+        delegatedToEmployeeId: i.delegated_to_employee_id,
+        storeName: i.store_name,
+      }))
+      let suspicion = { flags: [] as string[], count: 0, counts: { TOO_FAST: 0, BULK: 0, OUTSIDE_SHIFT: 0, LEFT_OPEN: 0 } }
+      try {
+        suspicion = suspiciousSummaryForPlan(
+          {
+            id: p.id,
+            planDate: p.plan_date,
+            employeeId: p.employee_id,
+            employeeName: p.employee_name,
+            employeeStore: p.employee_store,
+            roleScope: p.role_scope,
+            position: p.position,
+            storeName: p.store_name,
+            routeStores: p.route_stores || [],
+            shiftIn: p.shift_in,
+            shiftOut: p.shift_out,
+            status: p.status,
+            travelMinutes: travelMinutesOfPlan(p, travel),
+            items: historyItems,
+          },
+          attendanceSessions,
+          today,
+          nowMs
+        )
+      } catch (e) {
+        console.warn('getDailyPlanBoard flags:', e instanceof Error ? e.message : e)
+      }
       return {
         ...p,
         total: work.length,
@@ -109,6 +164,9 @@ export async function GET(request: NextRequest) {
         estMinutes: work.reduce((s, i) => s + i.est_minutes, 0),
         actualMinutes: done.reduce((s, i) => s + (i.actual_minutes ?? i.est_minutes), 0),
         late,
+        suspiciousFlags: suspicion.flags,
+        suspiciousCount: suspicion.count,
+        suspiciousFlagCounts: suspicion.counts,
         doingTitle: doing ? doing.title : '',
         nextTitle: next ? next.title : '',
         visitsDone: visits.filter((i) => i.status === 'done').length,

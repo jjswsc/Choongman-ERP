@@ -1,6 +1,7 @@
 /**
  * 직급별 일일 일정표 API
  */
+import type { HistoryDetail, HistoryEmployee, HistorySummary } from "@/lib/daily-plan-history"
 import { apiFetch } from "../api/fetch"
 import { apiFetchWithOffline } from "../api/fetch-offline"
 
@@ -203,6 +204,9 @@ export type DailyPlanBoardRow = DailyPlan & {
   visitsTotal: number
   hqTasks: { id: number; title: string; store: string; estMinutes: number; status: string }[]
   isMine: boolean
+  suspiciousFlags?: string[]
+  suspiciousCount?: number
+  suspiciousFlagCounts?: Partial<Record<"TOO_FAST" | "BULK" | "OUTSIDE_SHIFT" | "LEFT_OPEN", number>>
 }
 
 export type DailyPlanCandidate = {
@@ -563,4 +567,34 @@ export async function getDailyPlanTimeSummary(start: string, end: string) {
   const q = new URLSearchParams({ start, end })
   const res = await apiFetchWithOffline(`/api/getDailyPlanTimeSummary?${q}`)
   return (await res.json()) as { success?: boolean; start: string; end: string; list: DailyPlanTimeRow[]; notReady?: boolean }
+}
+
+export type DailyPlanHistoryEmployee = HistoryEmployee
+export type DailyPlanHistoryDetail = HistoryDetail
+export type DailyPlanHistorySummary = HistorySummary
+
+export async function getDailyPlanHistory(params: { start: string; end: string; store?: string; employeeId?: number }) {
+  const q = new URLSearchParams({ start: params.start, end: params.end })
+  if (params.store) q.set("store", params.store)
+  if (params.employeeId) q.set("employeeId", String(params.employeeId))
+  const res = await apiFetchWithOffline(`/api/store/daily-plan-history?${q}`)
+  return (await res.json()) as {
+    success?: boolean
+    message?: string
+    notReady?: boolean
+    today?: string
+    start?: string
+    end?: string
+    rangeCapped?: boolean
+    needsStore?: boolean
+    tooMany?: boolean
+    truncated?: boolean
+    attendanceAvailable?: boolean
+    skippedNoWindow?: number
+    storeOptions?: string[]
+    storeAvgRate?: number
+    summary?: DailyPlanHistorySummary
+    employees?: DailyPlanHistoryEmployee[]
+    detail?: DailyPlanHistoryDetail | null
+  }
 }

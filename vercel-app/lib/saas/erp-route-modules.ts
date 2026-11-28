@@ -292,6 +292,7 @@ export const API_PATH_RULES: ReadonlyArray<{ prefix: string; module: SaasModuleK
   { prefix: "/api/store/copy-routine-template", module: "store_ops" },
   { prefix: "/api/store/publish-daily-plans", module: "store_ops" },
   { prefix: "/api/store/daily-plan-team", module: "store_ops" },
+  { prefix: "/api/store/daily-plan-history", module: "store_ops" },
   { prefix: "/api/getDailyPlanWeek", module: "store_ops" },
   { prefix: "/api/storeActionDailyPlan", module: "store_ops" },
   { prefix: "/api/dailyPlanVisits", module: "store_ops" },
