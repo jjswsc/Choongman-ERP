@@ -24,6 +24,11 @@ import {
   hallSubstitutionQrGuestOptionsRequiringPick,
 } from '@/lib/qr-table-guest-menu'
 import { getBangkokTodayDateString } from '@/lib/bangkok-time'
+import {
+  resolveQrGuestOptionItemLabel,
+  resolveQrGuestOptionSelectionConfig,
+  translateQrGuestOptionPickerKey,
+} from '@/lib/qr-table-guest-option-label'
 
 export type QrGuestOptionPick = {
   optionIds: number[]
@@ -41,6 +46,7 @@ type Props = {
   flavorMenus: PosMenu[]
   buffetIncluded: boolean
   storeCode: string
+  lang: string
   t: (key: string) => string
   onClose: () => void
   onPick: (pick: QrGuestOptionPick) => void
@@ -53,6 +59,7 @@ export function QrTableGuestOptionSheet({
   flavorMenus,
   buffetIncluded,
   storeCode,
+  lang,
   t,
   onClose,
   onPick,
@@ -63,18 +70,45 @@ export function QrTableGuestOptionSheet({
   const [pendingSizeOpt, setPendingSizeOpt] = React.useState<PosMenuOption | null>(null)
   const [banbanFirst, setBanbanFirst] = React.useState<PosMenu | null>(null)
 
+  const displayOptions = React.useMemo(
+    () =>
+      options.map((opt) => ({
+        ...opt,
+        name: resolveQrGuestOptionItemLabel({
+          name: opt.name,
+          nameI18n: opt.nameI18n,
+          lang,
+        }),
+      })),
+    [options, lang]
+  )
+
   const pickerMenu = React.useMemo(() => {
     if (!menu) return null
-    const inferred = inferOptionSelectionGroupsFromOptions(options, menu.code)
+    const inferred = inferOptionSelectionGroupsFromOptions(displayOptions, menu.code)
     const configured = menu.optionSelectionGroups || []
     const groups = configured.length > 0 ? configured : inferred
-    if (groups.length === 0 || groups.join('|') === configured.join('|')) return menu
+    const synced = groups.length
+      ? syncOptionSelectionConfigToGroupKeys(groups, menu.optionSelectionConfig)
+      : menu.optionSelectionConfig || []
+    const originalByKey = new Map(
+      (menu.optionSelectionConfig || []).map((row) => [String(row.key || '').trim().toLowerCase(), row])
+    )
+    const withNames = synced.map((row) => {
+      const prev = originalByKey.get(String(row.key || '').trim().toLowerCase())
+      return {
+        ...row,
+        label: prev?.label ?? row.label,
+        groupName: prev?.groupName,
+        groupNameI18n: prev?.groupNameI18n,
+      }
+    })
     return {
       ...menu,
-      optionSelectionGroups: groups,
-      optionSelectionConfig: syncOptionSelectionConfigToGroupKeys(groups, menu.optionSelectionConfig),
+      optionSelectionGroups: groups.length ? groups : configured,
+      optionSelectionConfig: resolveQrGuestOptionSelectionConfig(withNames, lang, t),
     }
-  }, [menu, options])
+  }, [menu, displayOptions, lang, t])
 
   React.useEffect(() => {
     if (!open || !pickerMenu) return
@@ -82,12 +116,12 @@ export function QrTableGuestOptionSheet({
     setOptionPickerSelections({})
     setPendingSizeOpt(null)
     setBanbanFirst(null)
-    if (shouldInitChickenTwoPhaseOnMenuOpen({ menu: pickerMenu, options, orderType: 'dine-in' })) {
+    if (shouldInitChickenTwoPhaseOnMenuOpen({ menu: pickerMenu, options: displayOptions, orderType: 'dine-in' })) {
       setTwoPhasePhase('size')
     } else {
       setTwoPhasePhase(null)
     }
-  }, [open, pickerMenu, options])
+  }, [open, pickerMenu, displayOptions])
 
   if (!open || !menu || !pickerMenu) return null
 
@@ -96,7 +130,7 @@ export function QrTableGuestOptionSheet({
     orderType: 'dine-in',
     twoPhasePhase,
     optionPickerStep,
-    options,
+    options: displayOptions,
   })
 
   const todayStr = getBangkokTodayDateString()
@@ -190,7 +224,7 @@ export function QrTableGuestOptionSheet({
           ) : (
             <PosChickenOptionPickerPanel
               menu={pickerMenu}
-              options={options}
+              options={displayOptions}
               orderType="dine-in"
               twoPhasePhase={twoPhasePhase}
               pendingSizeOpt={pendingSizeOpt}
@@ -203,26 +237,7 @@ export function QrTableGuestOptionSheet({
               getMenuPrice={(m) => (buffetIncluded ? 0 : Number(m.price) || 0)}
               getOptionModifier={(opt) => (buffetIncluded ? 0 : Number(opt.priceModifier) || 0)}
               formatPrice={(n) => Math.round(n).toLocaleString()}
-              t={(key) => {
-                const map: Record<string, string> = {
-                  posOptionGroupSize: 'optionGroupSize',
-                  posOptionGroupPart: 'optionGroupPart',
-                  posOptionGroupTopping: 'optionGroupTopping',
-                  posOptionGroupBone: 'optionGroupBone',
-                  posOptionGroupType: 'optionGroupType',
-                  posOptionGroupSide: 'optionGroupSide',
-                  posOptionGroupDrink: 'optionGroupDrink',
-                  posBarBqPickSizeFirst: 'pickSizeThenSide',
-                  posOptionDefault: 'optionSBoneless',
-                  optional: 'optional',
-                  skip: 'skipOption',
-                  posBack: 'optionBack',
-                  posBarBqBackToSize: 'backToSize',
-                  posOptionStepMismatchFallback: 'optionMismatch',
-                  posAddWithoutOption: 'addWithoutOption',
-                }
-                return t(map[key] || key)
-              }}
+              t={(key) => translateQrGuestOptionPickerKey(t, key)}
               translateChickenPartLabel={(name) => name}
               resolveCartDisplayName={(m, opt) => resolvePosCartOptionDisplayName(m, opt, storeCode || undefined)}
               onAddToCart={(_m, opt, defaultDisplay) => {
@@ -233,7 +248,7 @@ export function QrTableGuestOptionSheet({
                   ''
                 if (optionIds.length === 0 && defaultDisplay) {
                   const implicit = findQrGuestImplicitChickenDefault(
-                    options.map((o) => ({
+                    displayOptions.map((o) => ({
                       id: Math.floor(Number(o.id) || 0),
                       menuId: Math.floor(Number(o.menuId) || 0),
                       name: o.name,
@@ -248,7 +263,7 @@ export function QrTableGuestOptionSheet({
                   if (implicit) optionIds = [implicit.id]
                 }
                 const mustPick = hallSubstitutionQrGuestOptionsRequiringPick(
-                  options.map((o) => ({
+                  displayOptions.map((o) => ({
                     id: Math.floor(Number(o.id) || 0),
                     menuId: Math.floor(Number(o.menuId) || 0),
                     name: o.name,

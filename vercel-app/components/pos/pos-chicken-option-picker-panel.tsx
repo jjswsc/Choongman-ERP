@@ -17,6 +17,10 @@ import {
 import { resolveMultistepStepDisplayLabel } from "@/lib/pos-chicken-option-inference"
 import { isPosCartOptionLabelMatchPickerEnabled } from "@/lib/pos-cart-option-label-rollout"
 import { normalizePosMenuImageUrl } from "@/lib/pos-menu-image-url"
+import {
+  appendQrGuestOptionDelta,
+  resolveQrGuestOptionStepPriceDelta,
+} from "@/lib/qr-table-guest-option-label"
 
 export type PosChickenOptionPickerPanelProps = {
   menu: PosMenu
@@ -183,13 +187,16 @@ export function PosChickenOptionPickerPanel({
       </button>
     ) : null
 
+  const guestChoiceLabel = (label: string, delta: number) =>
+    tone === "guest" ? appendQrGuestOptionDelta(label, delta, formatPrice) : label
+
   const renderMPriceRows = (opts: PosMenuOption[], onPick: (opt: PosMenuOption) => void) => (
     <div className="flex flex-col gap-2">
       {opts.map((opt) => (
         <PosOptionPriceRow
           key={opt.id}
           opt={opt}
-          label={translateChickenPartLabel(opt.name)}
+          label={guestChoiceLabel(translateChickenPartLabel(opt.name), getOptionModifier(opt))}
           priceText={`${formatPrice(menuBasePrice + getOptionModifier(opt))} ฿`}
           description={optionDescription(opt) || undefined}
           onClick={() => act(() => onPick(opt))}
@@ -270,7 +277,7 @@ export function PosChickenOptionPickerPanel({
               <PosOptionPriceRow
                 key={opt.id}
                 opt={opt}
-                label={translateChickenPartLabel(opt.name)}
+                label={guestChoiceLabel(translateChickenPartLabel(opt.name), getOptionModifier(opt))}
                 priceText={`${formatPrice(
                   computeChickenOptionRowPrice({
                     menu,
@@ -297,6 +304,20 @@ export function PosChickenOptionPickerPanel({
                 menuCode: menu.code,
                 options,
               })
+              const shown = translateChickenPartLabel(chipLabel)
+              const withPrice =
+                tone === "guest"
+                  ? appendQrGuestOptionDelta(
+                      shown,
+                      resolveQrGuestOptionStepPriceDelta({
+                        options,
+                        groupKey,
+                        stepValue: val,
+                        getModifier: getOptionModifier,
+                      }),
+                      formatPrice
+                    )
+                  : shown
               return (
               <button
                 key={val}
@@ -308,7 +329,7 @@ export function PosChickenOptionPickerPanel({
                     : 'rounded-lg border border-slate-200 bg-white px-4 py-3 text-slate-800 transition hover:border-emerald-400 hover:bg-emerald-50'
                 }
               >
-                {translateChickenPartLabel(chipLabel)}
+                {withPrice}
               </button>
               )
             })}

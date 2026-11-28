@@ -345,6 +345,8 @@ export type QrGuestMenuOption = {
   optionStepValues?: Record<string, string> | null
   sellHall?: boolean
   imageUrl?: string
+  /** 언어별 옵션명. 없으면 name */
+  nameI18n?: Partial<Record<string, string>>
 }
 
 export function hallSubstitutionQrGuestOptions(
