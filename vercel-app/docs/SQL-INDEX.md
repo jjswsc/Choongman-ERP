@@ -72,7 +72,7 @@
 > `npm run sql:index`로 갱신합니다. 이 구역은 직접 수정하지 마세요.
 > 유형은 파일명으로 추정: preview·verify·diagnose(읽기) / apply·backfill·bundle·rpc·rls(변경). `log` = 끝에 `sql_applied_log` 기록 블록 있음.
 
-- `sql/` 최상위: **875**개 · 접두어 그룹 **103**개
+- `sql/` 최상위: **883**개 · 접두어 그룹 **104**개
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
 - `sql/archive/` (진단 전용 등 보관): **79**개
 
@@ -524,7 +524,7 @@
 - [`get_petty_cash_opening_balances.sql`](../sql/get_petty_cash_opening_balances.sql) — log
 - [`get_petty_cash_summary.sql`](../sql/get_petty_cash_summary.sql)
 - [`get_pos_cancel_reason_summary.sql`](../sql/get_pos_cancel_reason_summary.sql)
-- [`get_pos_channel_settlement_gross.sql`](../sql/get_pos_channel_settlement_gross.sql)
+- [`get_pos_channel_settlement_gross.sql`](../sql/get_pos_channel_settlement_gross.sql) — log
 - [`get_pos_close_snapshot.sql`](../sql/get_pos_close_snapshot.sql)
 - [`get_pos_sales_analytics_agg.sql`](../sql/get_pos_sales_analytics_agg.sql) — log
 - [`get_pos_sales_filter_store_codes.sql`](../sql/get_pos_sales_filter_store_codes.sql)
@@ -635,8 +635,10 @@
 
 </details>
 
-<details><summary><code>store_*</code> (15)</summary>
+<details><summary><code>store_*</code> (17)</summary>
 
+- [`store_action_items_audience.sql`](../sql/store_action_items_audience.sql) — log
+- [`store_action_items_horizon.sql`](../sql/store_action_items_horizon.sql) — log
 - [`store_action_items_schema.sql`](../sql/store_action_items_schema.sql)
 - [`store_action_items_v2.sql`](../sql/store_action_items_v2.sql)
 - [`store_action_photos_storage_bucket.sql`](../sql/store_action_photos_storage_bucket.sql)
@@ -949,6 +951,17 @@
 - [`members_phone_canonical_unique.sql`](../sql/members_phone_canonical_unique.sql)
 - [`members_tenant_id.sql`](../sql/members_tenant_id.sql)
 - [`members_tenant_id_cursor_fix.sql`](../sql/members_tenant_id_cursor_fix.sql) — apply
+
+</details>
+
+<details><summary><code>samgyeopsal_*</code> (6)</summary>
+
+- [`samgyeopsal_combo_wrong_meal_options_01_preview.sql`](../sql/samgyeopsal_combo_wrong_meal_options_01_preview.sql) — preview
+- [`samgyeopsal_combo_wrong_meal_options_02_related_menus.sql`](../sql/samgyeopsal_combo_wrong_meal_options_02_related_menus.sql)
+- [`samgyeopsal_combo_wrong_meal_options_03_cross_flavor.sql`](../sql/samgyeopsal_combo_wrong_meal_options_03_cross_flavor.sql)
+- [`samgyeopsal_combo_wrong_meal_options_04_apply_preview.sql`](../sql/samgyeopsal_combo_wrong_meal_options_04_apply_preview.sql) — preview, apply
+- [`samgyeopsal_combo_wrong_meal_options_05_apply.sql`](../sql/samgyeopsal_combo_wrong_meal_options_05_apply.sql) — apply, log
+- [`samgyeopsal_combo_wrong_meal_options_06_verify.sql`](../sql/samgyeopsal_combo_wrong_meal_options_06_verify.sql) — verify
 
 </details>
 
