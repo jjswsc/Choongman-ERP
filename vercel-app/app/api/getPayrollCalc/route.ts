@@ -52,6 +52,13 @@ import { resolvePayrollPeriodForMonth } from '@/lib/payroll-cycle-settings'
 import { normalizeEmployeeNameForGradeMatch } from '@/lib/employee-display-name'
 import { employeeMeetsMinEvalLetterGrade, hazAllowEligibleWithEvalGrade } from '@/lib/payroll-haz-eval-grade'
 import { loadPayrollHazEvalGradeRules } from '@/lib/payroll-haz-eval-grade-settings'
+import { loadPayrollDutyScoreRules } from '@/lib/payroll-duty-score-settings'
+import { loadDailyPlanScoresByEmployeeIds } from '@/lib/daily-plan-score-server'
+import {
+  dutyAllowAmount,
+  dutyScorePassesDiligenceGate,
+  type DailyPlanScoreGrade,
+} from '@/lib/daily-plan-score'
 import { EVAL_RESULTS_ORDER, postgrestEvalTypeInFilter } from '@/lib/evaluation-postgrest-filters'
 import { isKitchenJobForPayroll } from '@/lib/employee-job-rules'
 import {
@@ -171,6 +178,7 @@ export type PayrollCalcExplain = {
   holidayPay: PayrollExplainEntry[]
   splBonus: PayrollExplainEntry[]
   salesBonus: PayrollExplainEntry[]
+  dutyPerformanceAllow: PayrollExplainEntry[]
   ot: PayrollExplainEntry[]
   lateEarly: PayrollExplainEntry[]
   sso: PayrollExplainEntry[]
@@ -713,6 +721,12 @@ export interface PayrollCalcRow {
   splBonus: number
   /** 매장 매출 구간 보너스 (자동) */
   salesBonus: number
+  /** 일정표 성과수당 (연동 ON일 때만 금액 반영) */
+  dutyPerformanceAllow: number
+  /** 연동 OFF일 때 참고용 계산액 */
+  dutyPerformanceWouldPay?: number
+  dutyScore?: number
+  dutyGrade?: string
   ot15: number
   ot20: number
   ot30: number
@@ -902,6 +916,27 @@ export async function GET(request: NextRequest) {
     if (empLoadErr) throw empLoadErr
 
     const hazEvalRules = await loadPayrollHazEvalGradeRules()
+    const dutyScoreRules = await loadPayrollDutyScoreRules()
+    const empIdsForDuty = (empRows || [])
+      .map((e) => (e.id != null && Number.isFinite(Number(e.id)) ? Math.floor(Number(e.id)) : 0))
+      .filter((id) => id > 0)
+    let dutyScoresByEmp = new Map<
+      number,
+      Awaited<ReturnType<typeof loadDailyPlanScoresByEmployeeIds>> extends Map<number, infer V> ? V : never
+    >()
+    try {
+      dutyScoresByEmp = await loadDailyPlanScoresByEmployeeIds({
+        start: startStr,
+        end: endStr,
+        employeeIds: empIdsForDuty,
+        auth: authResult.auth,
+      })
+    } catch (dutyErr) {
+      console.warn(
+        'getPayrollCalc duty scores:',
+        dutyErr instanceof Error ? dutyErr.message : dutyErr
+      )
+    }
     const evalGradeMap: EvalGradeMap = {}
     for (const evalType of ['kitchen', 'service', 'manager'] as const) {
       const evalRows = (await supabaseSelectFilterAllPages(
@@ -1609,9 +1644,33 @@ export async function GET(request: NextRequest) {
         store,
         name
       )
+
+      const dutyScoreRow = employeeId > 0 ? dutyScoresByEmp.get(employeeId) : undefined
+      const hasDutyPlans = !!(dutyScoreRow && dutyScoreRow.planDays > 0 && dutyScoreRow.eligible > 0)
+      const dutyGrade = (dutyScoreRow?.grade || null) as DailyPlanScoreGrade | null
+      const dutyWouldPay =
+        hasDutyPlans && dutyGrade
+          ? dutyAllowAmount(dutyScoreRules.allowBase, dutyGrade, dutyScoreRules.multipliers)
+          : 0
+      let dutyPerformanceAllow = 0
+      if (dutyScoreRules.enabled && hasDutyPlans) {
+        dutyPerformanceAllow = dutyWouldPay
+      }
+      let diligenceAllowAfterDuty = diligenceAllowRaw
+      const dutyDiligenceBlocked =
+        dutyScoreRules.enabled &&
+        hasDutyPlans &&
+        !dutyScorePassesDiligenceGate(
+          true,
+          dutyGrade,
+          dutyScoreRules.diligenceMinGrade,
+          dutyScoreRules.diligenceGate
+        )
+      if (dutyDiligenceBlocked) diligenceAllowAfterDuty = 0
+
       let posAllowFinal = posAllowAmount
       let hazAllowFinal = hazAllow
-      let diligenceAllow = diligenceAllowRaw
+      let diligenceAllow = diligenceAllowAfterDuty
       let salesBonus = salesBonusRaw
       let birthBonusFinal = birthBonus
       if (noticeUnreadPenalty) {
@@ -1620,6 +1679,7 @@ export async function GET(request: NextRequest) {
         diligenceAllow = 0
         salesBonus = 0
         birthBonusFinal = 0
+        dutyPerformanceAllow = 0
       }
 
       const income =
@@ -1630,6 +1690,7 @@ export async function GET(request: NextRequest) {
         birthBonusFinal +
         holidayPay +
         salesBonus +
+        dutyPerformanceAllow +
         otAmt
       const ssoExempt = isEmployeeSsoExemptFlag((e as EmpRowPayroll).sso_exempt)
       const ssoBase = ssoContributionBaseWage(isHourly, salAmt, salary)
@@ -1641,6 +1702,7 @@ export async function GET(request: NextRequest) {
         birthBonus: birthBonusFinal,
         holidayPay,
         salesBonus,
+        dutyPerformanceAllow,
         otAmt,
         lateDed,
         earlyDed,
@@ -1666,6 +1728,7 @@ export async function GET(request: NextRequest) {
         holidayPay: [],
         splBonus: [],
         salesBonus: [],
+        dutyPerformanceAllow: [],
         ot: [],
         lateEarly: [],
         sso: [],
@@ -1789,6 +1852,48 @@ export async function GET(request: NextRequest) {
           amount: 0,
         })
       }
+      if (dutyDiligenceBlocked && diligenceAllowRaw > 0) {
+        explain.diligenceAllow.push({
+          reason: '근면수당 미지급',
+          detail: `일정 등급 미달로 근면수당 제외 (일정 등급 ${dutyGrade} < 최소 ${dutyScoreRules.diligenceMinGrade})`,
+          amount: 0,
+        })
+      }
+      }
+
+      if (noticeUnreadPenalty) {
+        explain.dutyPerformanceAllow.push({
+          reason: '일정 성과수당 제외',
+          detail: '공지 미확인 패널티(일정 성과수당 제외)',
+          amount: 0,
+        })
+      } else if (!dutyScoreRules.enabled) {
+        explain.dutyPerformanceAllow.push({
+          reason: '일정 성과 연동 꺼짐',
+          detail: hasDutyPlans
+            ? `급여 규칙에서 연동을 켠 뒤에만 지급됩니다. 참고 금액 ${dutyWouldPay} · 등급 ${dutyGrade || '-'} · 점수 ${dutyScoreRow?.score ?? 0}`
+            : '해당 기간 일정표 없음 — 성과수당·근면 게이트 제외',
+          amount: 0,
+        })
+      } else if (!hasDutyPlans) {
+        explain.dutyPerformanceAllow.push({
+          reason: '일정 성과수당 제외',
+          detail: '해당 기간 일정표 없음 — 성과수당·근면 게이트 제외',
+          amount: 0,
+        })
+      } else if (dutyPerformanceAllow > 0) {
+        const pct = dutyScoreRules.multipliers[dutyGrade as DailyPlanScoreGrade] ?? 0
+        explain.dutyPerformanceAllow.push({
+          reason: '일정 성과수당',
+          detail: `점수 ${dutyScoreRow?.score ?? 0} · 등급 ${dutyGrade} · 기준 ${dutyScoreRules.allowBase}×${pct}%`,
+          amount: dutyPerformanceAllow,
+        })
+      } else {
+        explain.dutyPerformanceAllow.push({
+          reason: '일정 성과수당',
+          detail: `점수 ${dutyScoreRow?.score ?? 0} · 등급 ${dutyGrade} · 배율 0%`,
+          amount: 0,
+        })
       }
 
       if (!noticeUnreadPenalty && birthBonusFinal > 0 && birth) {
@@ -1969,6 +2074,13 @@ export async function GET(request: NextRequest) {
         holidayWorkDays,
         splBonus: 0,
         salesBonus,
+        dutyPerformanceAllow,
+        ...(!dutyScoreRules.enabled && dutyWouldPay > 0
+          ? { dutyPerformanceWouldPay: dutyWouldPay }
+          : {}),
+        ...(hasDutyPlans
+          ? { dutyScore: dutyScoreRow?.score, dutyGrade: dutyGrade || undefined }
+          : {}),
         ot15,
         ot20: 0,
         ot30: 0,

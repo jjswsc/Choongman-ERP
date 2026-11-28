@@ -145,6 +145,7 @@ export async function GET(request: NextRequest) {
       holiday_pay: Number(r.holiday_pay) ?? 0,
       spl_bonus: Number(r.spl_bonus) || 0,
       sales_bonus: Number(r.sales_bonus) || 0,
+      duty_performance_allow: Number((r as { duty_performance_allow?: number }).duty_performance_allow) || 0,
       ot_15: Number(r.ot_15) || 0,
       ot_20: Number(r.ot_20) || 0,
       ot_30: Number(r.ot_30) || 0,

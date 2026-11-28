@@ -74,6 +74,10 @@ type PayrollRow = {
   holidayWorkDays?: number
   splBonus: number
   salesBonus: number
+  dutyPerformanceAllow?: number
+  dutyPerformanceWouldPay?: number
+  dutyScore?: number
+  dutyGrade?: string
   ot15?: number
   ot20?: number
   ot30?: number
@@ -107,6 +111,7 @@ type PayrollCalcExplain = {
   holidayPay: PayrollExplainEntry[]
   splBonus: PayrollExplainEntry[]
   salesBonus: PayrollExplainEntry[]
+  dutyPerformanceAllow?: PayrollExplainEntry[]
   ot: PayrollExplainEntry[]
   lateEarly: PayrollExplainEntry[]
   sso: PayrollExplainEntry[]
@@ -123,6 +128,7 @@ const PAYROLL_EXPLAIN_TITLE_KEY: Partial<Record<keyof PayrollCalcExplain, string
   holidayPay: "pay_holiday",
   splBonus: "pay_spl_bonus",
   salesBonus: "pay_sales_bonus",
+  dutyPerformanceAllow: "pay_duty_performance_allow",
   ot: "pay_modal_ot",
   lateEarly: "pay_explain_title_late_early",
   sso: "pay_explain_reason_sso",
@@ -145,6 +151,7 @@ function calcNetPay(r: PayrollRow): number {
     r.holidayPay +
     r.splBonus +
     (r.salesBonus ?? 0) +
+    (r.dutyPerformanceAllow ?? 0) +
     r.otAmt
   const deduct = r.lateDed + (r.earlyDed ?? 0) + r.sso + r.tax + r.otherDed
   return Math.max(0, income - deduct)
@@ -298,6 +305,7 @@ export function AdminPayrollCalc() {
           holidayWorkDays: 0,
           splBonus: Number(r.spl_bonus) ?? 0,
           salesBonus: Number(r.sales_bonus) ?? 0,
+          dutyPerformanceAllow: Number(r.duty_performance_allow) ?? 0,
           ot15: Number(r.ot_15) ?? 0,
           ot20: Number(r.ot_20) ?? 0,
           ot30: Number(r.ot_30) ?? 0,
@@ -376,6 +384,10 @@ export function AdminPayrollCalc() {
           holidayWorkDays: Number(r.holidayWorkDays) || 0,
           splBonus: Number(r.splBonus) || 0,
           salesBonus: Number(r.salesBonus) || 0,
+          dutyPerformanceAllow: Number(r.dutyPerformanceAllow) || 0,
+          dutyPerformanceWouldPay: Number(r.dutyPerformanceWouldPay) || undefined,
+          dutyScore: Number(r.dutyScore) || undefined,
+          dutyGrade: r.dutyGrade ? String(r.dutyGrade) : undefined,
           ot15: Number(r.ot15) || 0,
           ot20: Number(r.ot20) || 0,
           ot30: Number(r.ot30) || 0,
@@ -397,6 +409,7 @@ export function AdminPayrollCalc() {
             holidayPay: Number(r.holidayPay) || 0,
             splBonus: Number(r.splBonus) || 0,
             salesBonus: Number(r.salesBonus) || 0,
+            dutyPerformanceAllow: Number(r.dutyPerformanceAllow) || 0,
             otAmt: Number(r.otAmt) || 0,
             lateDed: Number(r.lateDed) || 0,
             earlyDed: Number(r.earlyDed) || 0,
@@ -468,6 +481,7 @@ export function AdminPayrollCalc() {
         holidayPay: acc.holidayPay + r.holidayPay,
         splBonus: acc.splBonus + r.splBonus,
         salesBonus: acc.salesBonus + (r.salesBonus ?? 0),
+        dutyPerformanceAllow: acc.dutyPerformanceAllow + (r.dutyPerformanceAllow ?? 0),
         ot15: acc.ot15 + (r.ot15 ?? 0),
         otAmt: acc.otAmt + r.otAmt,
         lateEarly: acc.lateEarly + (r.lateDed || 0) + (r.earlyDed ?? 0),
@@ -485,6 +499,7 @@ export function AdminPayrollCalc() {
         holidayPay: 0,
         splBonus: 0,
         salesBonus: 0,
+        dutyPerformanceAllow: 0,
         ot15: 0,
         otAmt: 0,
         lateEarly: 0,
@@ -599,6 +614,7 @@ export function AdminPayrollCalc() {
       holidayPay: row.holidayPay,
       splBonus: row.splBonus,
       salesBonus: row.salesBonus,
+      dutyPerformanceAllow: row.dutyPerformanceAllow ?? 0,
       ot: row.otAmt,
       lateEarly: (row.lateDed || 0) + (row.earlyDed ?? 0),
       sso: row.sso,
@@ -640,6 +656,7 @@ export function AdminPayrollCalc() {
           holidayWorkDays: r.holidayWorkDays || 0,
           splBonus: r.splBonus,
           salesBonus: r.salesBonus ?? 0,
+          dutyPerformanceAllow: r.dutyPerformanceAllow ?? 0,
           ot15: r.ot15 || 0,
           ot20: r.ot20 || 0,
           ot30: r.ot30 || 0,
@@ -711,6 +728,7 @@ export function AdminPayrollCalc() {
           holidayWorkDays: r.holidayWorkDays || 0,
           splBonus: r.splBonus,
           salesBonus: r.salesBonus ?? 0,
+          dutyPerformanceAllow: r.dutyPerformanceAllow ?? 0,
           ot15: r.ot15 || 0,
           ot20: r.ot20 || 0,
           ot30: r.ot30 || 0,
@@ -872,7 +890,7 @@ export function AdminPayrollCalc() {
                   <th rowSpan={2} className="p-1.5 text-center font-medium min-w-[3.5rem]">{t("eval_analytics_type_kitchen")}</th>
                   <th rowSpan={2} className="p-1.5 text-center font-medium min-w-[3.5rem]">{t("eval_analytics_type_service")}</th>
                   <th rowSpan={2} className="p-1.5 text-center font-medium bg-muted/70 whitespace-nowrap tabular-nums w-[1%] min-w-[4.25rem]">{t("pay_col_base")}</th>
-                  <th colSpan={7} className="p-2 text-center font-medium text-primary">{t("pay_allowance")}</th>
+                  <th colSpan={8} className="p-2 text-center font-medium text-primary">{t("pay_allowance")}</th>
                   <th colSpan={2} className="p-2 text-center font-medium text-primary">{t("pay_ot")}</th>
                   <th colSpan={4} className="p-2 text-center font-medium text-destructive">{t("pay_deduct")}</th>
                   <th rowSpan={2} className="p-1.5 text-center font-medium font-semibold bg-muted/70 whitespace-nowrap tabular-nums">{t("pay_net")}</th>
@@ -891,6 +909,9 @@ export function AdminPayrollCalc() {
                   <th className="p-1.5 text-center font-medium text-primary" title={t("pay_col_holiday")}>{t("pay_col_holiday")}</th>
                   <th className="p-1.5 text-center font-medium text-primary">{t("pay_col_bonus")}</th>
                   <th className="p-1.5 text-center font-medium text-primary">{t("pay_sales_bonus")}</th>
+                  <th className="p-1.5 text-center font-medium text-primary" title={t("pay_duty_rules_enabled_hint")}>
+                    {t("pay_duty_performance_allow")}
+                  </th>
                   <th className="p-1.5 text-center font-medium text-primary">{t("pay_col_ot_hr")}</th>
                   <th className="p-1.5 text-center font-medium text-primary">{t("pay_col_ot_amt")}</th>
                   <th className="p-1.5 text-center font-medium text-destructive">{t("pay_col_late")}</th>
@@ -1006,6 +1027,24 @@ export function AdminPayrollCalc() {
                         {fmt(r.salesBonus ?? 0)}
                       </button>
                     </td>
+                    <td className="p-1.5 text-right whitespace-nowrap tabular-nums font-medium">
+                      <button
+                        type="button"
+                        className="block w-full text-right hover:underline underline-offset-2"
+                        onClick={() => openExplain(r, "dutyPerformanceAllow")}
+                        title={
+                          r.dutyGrade
+                            ? `${r.dutyGrade}${r.dutyScore != null ? ` · ${r.dutyScore}` : ""}${
+                                r.dutyPerformanceWouldPay != null && !(r.dutyPerformanceAllow ?? 0)
+                                  ? ` · would ${r.dutyPerformanceWouldPay}`
+                                  : ""
+                              }`
+                            : undefined
+                        }
+                      >
+                        {fmt(r.dutyPerformanceAllow ?? 0)}
+                      </button>
+                    </td>
                     <td className="p-1.5 text-center text-muted-foreground whitespace-nowrap">
                       {i18nVar(t("pay_explain_ot_line"), { h: r.ot15 ?? 0 })}
                     </td>
@@ -1086,6 +1125,7 @@ export function AdminPayrollCalc() {
                   <td className="p-1.5 text-right whitespace-nowrap tabular-nums">{fmt(payrollColumnTotals.holidayPay)}</td>
                   <td className="p-1.5 text-right whitespace-nowrap tabular-nums">{fmt(payrollColumnTotals.splBonus)}</td>
                   <td className="p-1.5 text-right whitespace-nowrap tabular-nums">{fmt(payrollColumnTotals.salesBonus)}</td>
+                  <td className="p-1.5 text-right whitespace-nowrap tabular-nums">{fmt(payrollColumnTotals.dutyPerformanceAllow)}</td>
                   <td className="p-1.5 text-center text-muted-foreground whitespace-nowrap">
                     {i18nVar(t("pay_explain_ot_line"), {
                       h: Math.round(payrollColumnTotals.ot15 * 10) / 10,

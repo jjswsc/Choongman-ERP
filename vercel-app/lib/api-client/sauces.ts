@@ -159,6 +159,54 @@ export async function savePayrollHazGradeRules(params: { requireEvalGrade: boole
   }>
 }
 
+/** 급여 — 일정표 성과수당·근면 게이트 규칙 (기본 연동 OFF) */
+export async function getPayrollDutyScoreRules() {
+  const res = await apiFetchWithOffline('/api/payrollDutyScoreRules')
+  const data = (await res.json().catch(() => ({}))) as {
+    enabled?: boolean
+    allowBase?: number
+    multipliers?: { S?: number; A?: number; B?: number; C?: number; F?: number }
+    diligenceGate?: boolean
+    diligenceMinGrade?: string
+    gradeOptions?: string[]
+    canEdit?: boolean
+    message?: string
+  }
+  if (!res.ok) {
+    throw new Error(data?.message || `일정 성과 규칙 조회 실패 (${res.status})`)
+  }
+  return {
+    enabled: data.enabled === true,
+    allowBase: Math.max(0, Math.floor(Number(data.allowBase) || 500)),
+    multipliers: {
+      S: Number(data.multipliers?.S ?? 100),
+      A: Number(data.multipliers?.A ?? 80),
+      B: Number(data.multipliers?.B ?? 50),
+      C: Number(data.multipliers?.C ?? 0),
+      F: Number(data.multipliers?.F ?? 0),
+    },
+    diligenceGate: data.diligenceGate !== false,
+    diligenceMinGrade: String(data.diligenceMinGrade || 'B').toUpperCase(),
+    gradeOptions: Array.isArray(data.gradeOptions) ? data.gradeOptions : ['S', 'A', 'B', 'C', 'F'],
+    canEdit: !!data.canEdit,
+  }
+}
+
+export async function savePayrollDutyScoreRules(params: {
+  enabled: boolean
+  allowBase: number
+  multipliers: { S: number; A: number; B: number; C: number; F: number }
+  diligenceGate: boolean
+  diligenceMinGrade: string
+}) {
+  const res = await apiFetchWithOffline('/api/payrollDutyScoreRules', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  })
+  return res.json() as Promise<{ success: boolean; message?: string }>
+}
+
 export async function getPayrollCycle(month?: string) {
   const q = month ? `?month=${encodeURIComponent(month)}` : ''
   const res = await apiFetchWithOffline(`/api/payrollCycle${q}`)

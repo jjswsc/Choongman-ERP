@@ -19,8 +19,10 @@ import { appAlert } from "@/lib/app-message"
 import { i18nVar } from "@/lib/payroll-explain-i18n"
 import {
   getPayrollCycle,
+  getPayrollDutyScoreRules,
   getPayrollHazGradeRules,
   savePayrollCycle,
+  savePayrollDutyScoreRules,
   savePayrollHazGradeRules,
 } from "@/lib/api-client"
 
@@ -395,6 +397,188 @@ export function AdminPayrollRules() {
         )}
         </CardContent>
       </Card>
+
+      <PayrollDutyScoreSection t={t} />
     </div>
+  )
+}
+
+function PayrollDutyScoreSection({ t }: { t: (k: string) => string }) {
+  const [loading, setLoading] = React.useState(true)
+  const [saving, setSaving] = React.useState(false)
+  const [canEdit, setCanEdit] = React.useState(false)
+  const [enabled, setEnabled] = React.useState(false)
+  const [allowBase, setAllowBase] = React.useState("500")
+  const [multS, setMultS] = React.useState("100")
+  const [multA, setMultA] = React.useState("80")
+  const [multB, setMultB] = React.useState("50")
+  const [multC, setMultC] = React.useState("0")
+  const [multF, setMultF] = React.useState("0")
+  const [diligenceGate, setDiligenceGate] = React.useState(true)
+  const [diligenceMinGrade, setDiligenceMinGrade] = React.useState("B")
+  const [gradeOptions, setGradeOptions] = React.useState<string[]>(["S", "A", "B", "C", "F"])
+
+  const load = React.useCallback(async () => {
+    setLoading(true)
+    try {
+      const d = await getPayrollDutyScoreRules()
+      setEnabled(d.enabled === true)
+      setAllowBase(String(d.allowBase ?? 500))
+      setMultS(String(d.multipliers.S ?? 100))
+      setMultA(String(d.multipliers.A ?? 80))
+      setMultB(String(d.multipliers.B ?? 50))
+      setMultC(String(d.multipliers.C ?? 0))
+      setMultF(String(d.multipliers.F ?? 0))
+      setDiligenceGate(d.diligenceGate !== false)
+      setDiligenceMinGrade(d.diligenceMinGrade || "B")
+      if (Array.isArray(d.gradeOptions) && d.gradeOptions.length > 0) setGradeOptions(d.gradeOptions)
+      setCanEdit(!!d.canEdit)
+    } catch {
+      setEnabled(false)
+      setCanEdit(false)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  React.useEffect(() => {
+    void load()
+  }, [load])
+
+  const handleSave = async () => {
+    if (!canEdit) return
+    setSaving(true)
+    try {
+      const res = await savePayrollDutyScoreRules({
+        enabled,
+        allowBase: Math.max(0, Math.floor(Number(allowBase) || 0)),
+        multipliers: {
+          S: Math.max(0, Math.min(100, Math.floor(Number(multS) || 0))),
+          A: Math.max(0, Math.min(100, Math.floor(Number(multA) || 0))),
+          B: Math.max(0, Math.min(100, Math.floor(Number(multB) || 0))),
+          C: Math.max(0, Math.min(100, Math.floor(Number(multC) || 0))),
+          F: Math.max(0, Math.min(100, Math.floor(Number(multF) || 0))),
+        },
+        diligenceGate,
+        diligenceMinGrade,
+      })
+      if (res.success) {
+        await appAlert(t("pay_rules_saved"))
+        await load()
+      } else {
+        await appAlert(translateApiMessage(res.message, t) || t("pay_save_fail"))
+      }
+    } catch (e) {
+      await appAlert(e instanceof Error ? e.message : t("pay_save_fail"))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardContent className="pt-6 space-y-4">
+        <div>
+          <h2 className="text-base font-semibold">{t("pay_duty_rules_heading")}</h2>
+          <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{t("pay_duty_rules_intro")}</p>
+        </div>
+        {loading ? (
+          <p className="text-sm text-muted-foreground py-6 text-center">{t("loading")}</p>
+        ) : (
+          <>
+            <div className="flex items-start gap-2 rounded-lg border border-amber-200/70 bg-amber-50/50 dark:bg-amber-950/20 p-3">
+              <Checkbox
+                id="pay-duty-enabled"
+                checked={enabled}
+                disabled={!canEdit}
+                onCheckedChange={(c) => setEnabled(c === true)}
+                className="mt-0.5"
+              />
+              <label htmlFor="pay-duty-enabled" className="text-xs leading-snug cursor-pointer">
+                <span className="font-medium block">{t("pay_duty_rules_enabled")}</span>
+                <span className="text-muted-foreground">{t("pay_duty_rules_enabled_hint")}</span>
+              </label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 max-w-xl">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold block">{t("pay_duty_rules_base")}</label>
+                <Input
+                  type="number"
+                  min={0}
+                  className="h-9 text-xs"
+                  value={allowBase}
+                  disabled={!canEdit}
+                  onChange={(e) => setAllowBase(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold block">{t("pay_duty_rules_min_grade")}</label>
+                <Select
+                  value={diligenceMinGrade}
+                  onValueChange={setDiligenceMinGrade}
+                  disabled={!canEdit || !diligenceGate}
+                >
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {gradeOptions.map((g) => (
+                      <SelectItem key={g} value={g}>
+                        {g}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-5 gap-2 max-w-xl">
+              {(
+                [
+                  ["S", multS, setMultS],
+                  ["A", multA, setMultA],
+                  ["B", multB, setMultB],
+                  ["C", multC, setMultC],
+                  ["F", multF, setMultF],
+                ] as const
+              ).map(([g, val, setVal]) => (
+                <div key={g} className="space-y-1">
+                  <label className="text-[10px] font-semibold block">{g} %</label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    className="h-8 text-xs"
+                    value={val}
+                    disabled={!canEdit}
+                    onChange={(e) => setVal(e.target.value)}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="flex items-start gap-2 rounded-lg border border-border/80 bg-muted/20 p-3">
+              <Checkbox
+                id="pay-duty-diligence-gate"
+                checked={diligenceGate}
+                disabled={!canEdit}
+                onCheckedChange={(c) => setDiligenceGate(c === true)}
+                className="mt-0.5"
+              />
+              <label htmlFor="pay-duty-diligence-gate" className="text-xs leading-snug cursor-pointer">
+                <span className="font-medium block">{t("pay_duty_rules_diligence_gate")}</span>
+                <span className="text-muted-foreground">{t("pay_duty_rules_diligence_gate_hint")}</span>
+              </label>
+            </div>
+            {!canEdit ? (
+              <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200/60 rounded-md px-3 py-2">
+                {t("pay_rules_readonly")}
+              </p>
+            ) : null}
+            <Button type="button" className="h-9 text-xs" disabled={!canEdit || saving} onClick={() => void handleSave()}>
+              {saving ? t("loading") : t("pay_duty_rules_save")}
+            </Button>
+          </>
+        )}
+      </CardContent>
+    </Card>
   )
 }

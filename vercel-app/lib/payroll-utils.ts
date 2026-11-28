@@ -89,6 +89,7 @@ export function grossWageBeforeSSO(params: {
   birthBonus: number
   holidayPay: number
   salesBonus?: number
+  dutyPerformanceAllow?: number
   otAmt: number
   lateDed: number
   earlyDed: number
@@ -97,6 +98,7 @@ export function grossWageBeforeSSO(params: {
   const u = params.unpaidAbsenceDed ?? 0
   const d = params.diligenceAllow ?? 0
   const sb = params.salesBonus ?? 0
+  const duty = params.dutyPerformanceAllow ?? 0
   const raw =
     params.salary +
     params.posAllow +
@@ -105,6 +107,7 @@ export function grossWageBeforeSSO(params: {
     params.birthBonus +
     params.holidayPay +
     sb +
+    duty +
     params.otAmt -
     params.lateDed -
     params.earlyDed -
@@ -122,6 +125,7 @@ export type PayrollPnd1GrossInput = {
   holiday_pay?: number | null
   spl_bonus?: number | null
   sales_bonus?: number | null
+  duty_performance_allow?: number | null
   ot_amt?: number | null
   sso?: number | null
 }
@@ -145,6 +149,7 @@ export function payrollPnd1GrossAmount(row: PayrollPnd1GrossInput): number {
     finitePay(row.holiday_pay) +
     finitePay(row.spl_bonus) +
     finitePay(row.sales_bonus) +
+    finitePay(row.duty_performance_allow) +
     finitePay(row.ot_amt)
   const sso = Math.max(0, finitePay(row.sso))
   return Math.max(0, earnings + sso)

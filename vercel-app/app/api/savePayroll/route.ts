@@ -61,6 +61,7 @@ export interface PayrollSaveRow {
   holidayPay?: number
   splBonus?: number
   salesBonus?: number
+  dutyPerformanceAllow?: number
   ot15?: number
   ot20?: number
   ot30?: number
@@ -95,6 +96,11 @@ function withoutEarlyLeaveCols(row: Record<string, unknown>): Record<string, unk
 
 function withoutSalesBonusCol(row: Record<string, unknown>): Record<string, unknown> {
   const { sales_bonus: _sb, ...rest } = row
+  return rest
+}
+
+function withoutDutyPerformanceAllowCol(row: Record<string, unknown>): Record<string, unknown> {
+  const { duty_performance_allow: _d, ...rest } = row
   return rest
 }
 
@@ -409,6 +415,7 @@ export async function POST(request: NextRequest) {
       holiday_pay: Number(r.holidayPay) ?? 0,
       spl_bonus: Number(r.splBonus) || 0,
       sales_bonus: Number(r.salesBonus) || 0,
+      duty_performance_allow: Number(r.dutyPerformanceAllow) || 0,
       ot_15: Number(r.ot15) || 0,
       ot_20: Number(r.ot20) || 0,
       ot_30: Number(r.ot30) || 0,
@@ -437,8 +444,18 @@ export async function POST(request: NextRequest) {
       } catch (e0) {
         const em0 = e0 instanceof Error ? e0.message : String(e0)
         let e: unknown = e0
-        if (isMissingPayrollColumnError(em0) && /sales_bonus/i.test(em0)) {
-          payload = chunk.map(withoutSalesBonusCol)
+        if (isMissingPayrollColumnError(em0) && /duty_performance_allow/i.test(em0)) {
+          payload = chunk.map(withoutDutyPerformanceAllowCol)
+          try {
+            await savePayrollRecordsChunk(monthStr, payload, tenantScope)
+            continue
+          } catch (eDuty) {
+            e = eDuty
+          }
+        }
+        const emAfterDuty = e instanceof Error ? e.message : String(e)
+        if (isMissingPayrollColumnError(emAfterDuty) && /sales_bonus/i.test(emAfterDuty)) {
+          payload = (Array.isArray(payload) ? payload : chunk).map(withoutSalesBonusCol)
           try {
             await savePayrollRecordsChunk(monthStr, payload, tenantScope)
             continue

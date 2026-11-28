@@ -38,6 +38,9 @@ const REASON_KEY: Record<string, string> = {
   "SSO(사회보험) 공제": "pay_explain_reason_sso",
   "원천징수세(3%)": "pay_explain_reason_wht3",
   "원천징수세(PND1)": "pay_explain_reason_wht_pnd1",
+  "일정 성과수당": "pay_duty_performance_allow",
+  "일정 성과수당 제외": "pay_duty_performance_allow",
+  "일정 성과 연동 꺼짐": "pay_explain_duty_off",
 }
 
 export function isPayrollExplainSumRow(reason: string): boolean {

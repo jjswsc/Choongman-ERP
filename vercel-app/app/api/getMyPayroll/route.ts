@@ -189,6 +189,7 @@ export async function GET(request: NextRequest) {
       birth_bonus: Number(r.birth_bonus) || 0,
       holiday_pay: Number(r.holiday_pay) ?? 0,
       spl_bonus: Number(r.spl_bonus) || 0,
+      duty_performance_allow: Number((r as { duty_performance_allow?: number }).duty_performance_allow) || 0,
       ot_amt: Number(r.ot_amt) || 0,
       late_ded: Number(r.late_ded) || 0,
       early_ded: Number(r.early_ded) || 0,

@@ -20,10 +20,11 @@ import { DailyPlanAssign, type DailyPlanAssignPreset } from "@/components/admin/
 import { DailyPlanHistory } from "@/components/admin/daily-plan-history"
 import { DailyPlanTemplates } from "@/components/admin/daily-plan-templates"
 import { DailyPlanTime } from "@/components/admin/daily-plan-time"
+import { DailyPlanScore } from "@/components/admin/daily-plan-score"
 import { DailyPlanWeek } from "@/components/admin/daily-plan-week"
 
-type TabKey = "board" | "history" | "week" | "assign" | "templates" | "time"
-const TAB_KEYS: TabKey[] = ["board", "history", "week", "assign", "templates", "time"]
+type TabKey = "board" | "history" | "week" | "assign" | "templates" | "time" | "score"
+const TAB_KEYS: TabKey[] = ["board", "history", "week", "assign", "templates", "time", "score"]
 
 export function AdminDailyPlans() {
   const searchParams = useSearchParams()
@@ -60,6 +61,9 @@ export function AdminDailyPlans() {
             <TabsTrigger value="time" className={adminTabsTriggerCn}>
               {t("dp_tab_time")}
             </TabsTrigger>
+            <TabsTrigger value="score" className={adminTabsTriggerCn}>
+              {t("dp_tab_score")}
+            </TabsTrigger>
           </TabsList>
         </AdminTabsBarWithHelp>
         <TabsContent value="board" className={cn(adminTabsContentCn, "space-y-3")}>
@@ -87,6 +91,9 @@ export function AdminDailyPlans() {
         </TabsContent>
         <TabsContent value="time" className={cn(adminTabsContentCn, "space-y-3")}>
           {tab === "time" ? <DailyPlanTime t={t} /> : null}
+        </TabsContent>
+        <TabsContent value="score" className={cn(adminTabsContentCn, "space-y-3")}>
+          {tab === "score" ? <DailyPlanScore t={t} /> : null}
         </TabsContent>
       </Tabs>
     </StorePageShell>

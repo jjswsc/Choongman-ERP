@@ -598,3 +598,55 @@ export async function getDailyPlanHistory(params: { start: string; end: string; 
     detail?: DailyPlanHistoryDetail | null
   }
 }
+
+export type DailyPlanScorePerson = {
+  employeeId: number
+  employeeName: string
+  storeName: string
+  roleScope: string
+  position: string
+  planDays: number
+  eligible: number
+  done: number
+  skipped: number
+  notDone: number
+  late: number
+  suspicious: number
+  doneRate: number
+  score: number
+  grade: string
+  belowStoreAvg: boolean
+  breakdown: {
+    completionPts: number
+    latePenalty: number
+    notDonePenalty: number
+    suspiciousPenalty: number
+  }
+}
+
+export type DailyPlanScoreSummaryResponse = {
+  success?: boolean
+  message?: string
+  start: string
+  end: string
+  today: string
+  people: DailyPlanScorePerson[]
+  storeAvgDoneRate: Record<string, number>
+  kpi: {
+    people: number
+    assigned: number
+    doneRate: number
+    late: number
+    notDone: number
+    suspicious: number
+    avgScore: number
+    estMinutes: number
+    actualMinutes: number
+  } | null
+}
+
+export async function getDailyPlanScoreSummary(start: string, end: string) {
+  const q = new URLSearchParams({ start, end })
+  const res = await apiFetchWithOffline(`/api/getDailyPlanScoreSummary?${q}`)
+  return (await res.json()) as DailyPlanScoreSummaryResponse
+}

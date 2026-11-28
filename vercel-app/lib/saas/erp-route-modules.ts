@@ -285,6 +285,8 @@ export const API_PATH_RULES: ReadonlyArray<{ prefix: string; module: SaasModuleK
   { prefix: "/api/closeDailyPlan", module: "store_ops" },
   { prefix: "/api/getDailyPlanBoard", module: "store_ops" },
   { prefix: "/api/getDailyPlanTimeSummary", module: "store_ops" },
+  { prefix: "/api/getDailyPlanScoreSummary", module: "store_ops" },
+  { prefix: "/api/payrollDutyScoreRules", module: "attendance" },
   { prefix: "/api/saveDailyPlanAssignment", module: "store_ops" },
   { prefix: "/api/generateDailyPlans", module: "store_ops" },
   { prefix: "/api/getRoutineTemplates", module: "store_ops" },

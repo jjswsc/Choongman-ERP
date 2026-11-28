@@ -129,6 +129,7 @@ export function HrTab() {
     birth_bonus: number
     holiday_pay: number
     spl_bonus: number
+    duty_performance_allow?: number
     ot_amt: number
     late_ded: number
     early_ded?: number
@@ -449,6 +450,7 @@ ${payrollData.pay_date ? `<dt>${t("pay_pay_date_label")}</dt><dd>${payrollData.p
 <tr><td>${t("pay_birth")}</td><td class="num">+${fmt(payrollData.birth_bonus)}</td></tr>
 <tr><td>${t("pay_holiday")}</td><td class="num">+${fmt(payrollData.holiday_pay)}</td></tr>
 <tr><td>${t("pay_spl_bonus")}</td><td class="num">+${fmt(payrollData.spl_bonus)}</td></tr>
+<tr><td>${t("pay_duty_performance_allow")}</td><td class="num">+${fmt(payrollData.duty_performance_allow ?? 0)}</td></tr>
 <tr><td>${t("pay_ot_hours")}</td><td class="num">+${fmt(payrollData.ot_amt)}</td></tr>
 <tr class="section"><th colspan="2">${t("payPrintDeduct")}</th></tr>
 <tr><td>${t("pay_explain_title_late_early")}</td><td class="num deduct">-${fmt((payrollData.late_ded || 0) + (payrollData.early_ded ?? 0))}</td></tr>
@@ -862,6 +864,10 @@ ${payrollData.pay_date ? `<dt>${t("pay_pay_date_label")}</dt><dd>${payrollData.p
                 <div className="px-3 py-2 flex justify-between border-t border-border/40">
                   <span className="text-muted-foreground">{t("pay_spl_bonus")}</span>
                   <span className="text-green-600 dark:text-green-400">+{fmt(payrollData.spl_bonus)}</span>
+                </div>
+                <div className="px-3 py-2 flex justify-between border-t border-border/40">
+                  <span className="text-muted-foreground">{t("pay_duty_performance_allow")}</span>
+                  <span className="text-green-600 dark:text-green-400">+{fmt(payrollData.duty_performance_allow ?? 0)}</span>
                 </div>
                 <div className="px-3 py-2 flex justify-between border-t border-border/40">
                   <span className="text-muted-foreground">{t("pay_ot_hours")}</span>
