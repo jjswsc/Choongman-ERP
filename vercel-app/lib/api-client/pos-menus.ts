@@ -81,6 +81,10 @@ export interface PosOptionSelectionGroupConfig {
   required?: boolean
   minSelect?: number
   maxSelect?: number
+  /** 옵션 그룹 마스터 표시명 (pos_option_groups.name). 내부 키와 다를 때 QR 손님 시트에 사용 */
+  groupName?: string
+  /** 언어별 그룹명. name_th/name_en/name_ko 또는 name_i18n·translations */
+  groupNameI18n?: Partial<Record<string, string>>
 }
 
 export interface PosMenuOption {
@@ -114,6 +118,8 @@ export interface PosMenuOption {
   descriptionTable?: string | null
   /** 옵션 선택 화면 썸네일 (POS/QR). Grab modifier 에는 미전송 */
   imageUrl?: string
+  /** QR 손님 언어별 옵션명. 해당 언어가 있으면 name 대신 표시 */
+  nameI18n?: Partial<Record<string, string>>
 }
 
 export interface PosOptionGroupItem {

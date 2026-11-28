@@ -1420,6 +1420,7 @@ export function QrTableGuestApp({ token }: { token: string }) {
       optionStepValues: o.optionStepValues,
       sellHall: o.sellHall !== false,
       imageUrl: String(o.imageUrl || '').trim(),
+      ...(o.nameI18n && Object.keys(o.nameI18n).length ? { nameI18n: o.nameI18n } : {}),
     }))
   }
 
@@ -2462,6 +2463,7 @@ export function QrTableGuestApp({ token }: { token: string }) {
         flavorMenus={[...includedMenus, ...extraMenus].map(toPosMenu)}
         buffetIncluded={optionMenu?.buffetIncluded === true}
         storeCode={storeCode}
+        lang={lang}
         t={g}
         onClose={() => setOptionMenu(null)}
         onPick={(pick) => {

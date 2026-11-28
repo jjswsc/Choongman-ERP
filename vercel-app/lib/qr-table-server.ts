@@ -39,6 +39,11 @@ import {
 import { isQrBuffetPackageKitchenSkipLine } from '@/lib/pos-qr-buffet-entry'
 import { resolvePosMenuDescriptionForChannel } from '@/lib/pos-menu-display-description'
 import { parsePosMenuI18nMap } from '@/lib/pos-menu-guest-i18n'
+import {
+  attachQrGuestOptionGroupNames,
+  collectQrGuestNameI18n,
+  normalizeQrGuestOptionKey,
+} from '@/lib/qr-table-guest-option-label'
 import { normalizePromotionCategoryMain, normalizePromotionSubcategory, posMainCategoryTabRank, PROMOTION_MAIN_CATEGORY } from '@/lib/pos-promo-constants'
 import { readPosCategoryTabOrder } from '@/lib/pos-category-tab-order-server'
 import { resolvePosCatalogTenantScope } from '@/lib/pos-catalog-tenant-scope'
@@ -76,6 +81,7 @@ import { resolveSaasTenantScope } from '@/lib/saas-tenant-scope'
 import { selectFilterOptionalTenant, storeRowFilter, upsertRowsTenantStore } from '@/lib/saas-store-conflict'
 import { supabaseInsertWithPgrst204Fallback } from '@/lib/supabase-pgrst204-retry'
 import {
+  supabaseSelect,
   supabaseSelectFilter,
   supabaseUpdateByFilter,
   supabaseUpdateByFilterReturning,
@@ -1390,12 +1396,14 @@ async function loadHallOptionsByMenuIds(menuIds: number[]): Promise<Map<number, 
   const out = new Map<number, QrGuestMenuOption[]>()
   if (!ids.length) return out
   const chunkSize = 80
+  const withNameI18n =
+    'id,menu_id,name,name_i18n,name_th,name_en,name_ko,option_code,price_modifier,sort_order,option_type,option_step_values,sell_hall,image'
   const fullCols =
     'id,menu_id,name,option_code,price_modifier,sort_order,option_type,option_step_values,sell_hall,image'
   const fullColsNoImage =
     'id,menu_id,name,option_code,price_modifier,sort_order,option_type,option_step_values,sell_hall'
   const minCols = 'id,menu_id,name,price_modifier,sort_order'
-  let cols = fullCols
+  let cols = withNameI18n
   const loadChunk = async (chunk: number[]) =>
     (await supabaseSelectFilter('pos_menu_options', `menu_id=in.(${chunk.join(',')})`, {
       limit: 3000,
@@ -1405,6 +1413,10 @@ async function loadHallOptionsByMenuIds(menuIds: number[]): Promise<Map<number, 
       id?: number
       menu_id?: number
       name?: string
+      name_i18n?: unknown
+      name_th?: string | null
+      name_en?: string | null
+      name_ko?: string | null
       option_code?: string | null
       price_modifier?: number | string
       sort_order?: number
@@ -1420,7 +1432,20 @@ async function loadHallOptionsByMenuIds(menuIds: number[]): Promise<Map<number, 
     try {
       rows = await loadChunk(chunk)
     } catch (e) {
-      if (cols === fullCols) {
+      if (cols === withNameI18n) {
+        cols = fullCols
+        try {
+          rows = await loadChunk(chunk)
+        } catch {
+          cols = fullColsNoImage
+          try {
+            rows = await loadChunk(chunk)
+          } catch {
+            cols = minCols
+            rows = await loadChunk(chunk)
+          }
+        }
+      } else if (cols === fullCols) {
         cols = fullColsNoImage
         try {
           rows = await loadChunk(chunk)
@@ -1441,6 +1466,7 @@ async function loadHallOptionsByMenuIds(menuIds: number[]): Promise<Map<number, 
       if (!id || !menuId) continue
       if (row.sell_hall === false) continue
       const imageUrl = String(row.image ?? '').trim()
+      const nameI18n = collectQrGuestNameI18n(row)
       const opt: QrGuestMenuOption = {
         id,
         menuId,
@@ -1452,6 +1478,7 @@ async function loadHallOptionsByMenuIds(menuIds: number[]): Promise<Map<number, 
         optionStepValues: parseOptionStepValues(row.option_step_values),
         sellHall: row.sell_hall != null ? !!row.sell_hall : true,
         ...(imageUrl ? { imageUrl } : {}),
+        ...(Object.keys(nameI18n).length ? { nameI18n } : {}),
       }
       const list = out.get(menuId) || []
       list.push(opt)
@@ -2095,6 +2122,41 @@ function menuImageUrl(m: DbMenu): string {
   return String(m.image || m.image_url || '').trim()
 }
 
+/** 옵션 그룹 마스터의 표시명·언어별 이름. 컬럼이 없는 DB는 name 만 읽는다. */
+async function loadQrOptionGroupNamesByKey(): Promise<
+  Map<string, { name: string; nameI18n: ReturnType<typeof collectQrGuestNameI18n> }>
+> {
+  const selects = [
+    'group_key,name,name_th,name_en,name_ko,name_zh,name_ja,name_vi,name_my,name_ru,name_hi,name_ar,name_pt,name_i18n,translations',
+    'group_key,name,name_th,name_en,name_ko,name_i18n,translations',
+    'group_key,name',
+  ]
+  let lastError: unknown
+  for (const select of selects) {
+    try {
+      const rows = (await supabaseSelect('pos_option_groups', {
+        select,
+        limit: 5000,
+        order: 'sort_order.asc,id.asc',
+      })) as Array<Record<string, unknown>>
+      const map = new Map<string, { name: string; nameI18n: ReturnType<typeof collectQrGuestNameI18n> }>()
+      for (const row of rows || []) {
+        const key = String(row.group_key ?? '').trim()
+        if (!key) continue
+        map.set(normalizeQrGuestOptionKey(key), {
+          name: String(row.name ?? '').trim(),
+          nameI18n: collectQrGuestNameI18n(row),
+        })
+      }
+      return map
+    } catch (e) {
+      lastError = e
+    }
+  }
+  console.error('qr option group names load failed', lastError)
+  return new Map()
+}
+
 export async function loadQrMenusForSession(session: QrTableSession) {
   if (!session.entryPaid && session.status !== 'active') {
     throw new Error('entry_not_ready')
@@ -2120,7 +2182,7 @@ export async function loadQrMenusForSession(session: QrTableSession) {
   menus.sort((a, b) => compareQrMenuDisplayOrder(a, b, tabOrder))
 
   const menuIds = menus.map((m) => Number(m.id || 0)).filter((id) => id > 0)
-  const [optionsByMenuIdRaw, flavorIdsByBanban, promoById, optionStepSoldOut, banbanFlavorSoldOut] =
+  const [optionsByMenuIdRaw, flavorIdsByBanban, promoById, optionStepSoldOut, banbanFlavorSoldOut, optionGroupsByKey] =
     await Promise.all([
     loadHallOptionsByMenuIds(menuIds).catch((e) => {
       console.error('qr_table menus options load:', e)
@@ -2143,6 +2205,7 @@ export async function loadQrMenusForSession(session: QrTableSession) {
       soldOutMenuIds: new Set<string>(),
       schemaReady: false,
     })),
+    loadQrOptionGroupNamesByKey(),
   ])
   const optionsByMenuId = filterHallOptionsByPartSoldOut(
     optionsByMenuIdRaw,
@@ -2188,7 +2251,10 @@ export async function loadQrMenusForSession(session: QrTableSession) {
           ? linkedFlavors
           : parseBanbanFlavorMenuIds(m.banban_flavor_menu_ids),
       optionSelectionGroups: parseOptionSelectionGroups(m.option_selection_groups),
-      optionSelectionConfig: parseOptionSelectionConfig(m.option_selection_config),
+      optionSelectionConfig: attachQrGuestOptionGroupNames(
+        parseOptionSelectionConfig(m.option_selection_config),
+        optionGroupsByKey
+      ),
       options: optionsByMenuId.get(id) || [],
       sortOrder: asNum(m.sort_order),
       descriptionDefault: String(m.description_default || ''),
