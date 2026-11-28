@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseSelectFilter } from '@/lib/supabase-server'
 import { normalizeMarketingCollabDetail } from '@/lib/marketing-collab-detail'
 import { collabHasPosDiscount } from '@/lib/pos-collab-discount'
+import { storesMatchForGradeLookup } from '@/lib/grade-store-key-variants'
 
 function bangkokTodayYmd(): string {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' })
@@ -51,7 +52,13 @@ export async function GET(req: NextRequest) {
 
     for (const row of rows || []) {
       const branches = parseBranches(row.branches)
-      if (branches.length > 0 && !branches.includes(storeCode)) continue
+      // The Street 등 대소문자·CM 접두 표기 차이 허용 (CM The Street ↔ CM The street)
+      if (
+        branches.length > 0 &&
+        !branches.some((b) => b === storeCode || storesMatchForGradeLookup(b, storeCode))
+      ) {
+        continue
+      }
 
       const start = parseYmd(row.start_date)
       const end = parseYmd(row.end_date)
