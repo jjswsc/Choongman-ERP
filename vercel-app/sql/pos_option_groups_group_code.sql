@@ -92,3 +92,11 @@ comment on column public.pos_option_groups.group_code
   is '옵션 그룹 고유 코드(내부 식별자). 표기명/키 변경과 분리.';
 
 commit;
+
+DO $$ BEGIN
+  IF to_regclass('public.sql_applied_log') IS NOT NULL THEN
+    INSERT INTO public.sql_applied_log (file_name) VALUES ('pos_option_groups_group_code.sql')
+    ON CONFLICT (file_name) DO UPDATE
+    SET last_applied_at = now(), run_count = public.sql_applied_log.run_count + 1;
+  END IF;
+END $$;

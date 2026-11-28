@@ -8,6 +8,7 @@ import {
   isChickenDefaultOptionName,
   isChickenMenuCodeForOptions,
 } from "@/lib/pos-chicken-option-inference"
+import { resolvePosOptionGroupRequired } from "@/lib/pos-option-selection-groups"
 import { posOptionRowMatchesPickerSelections } from "@/lib/pos-option-step-selection-match"
 
 function stepValueForMatch(
@@ -53,7 +54,7 @@ export function resolvePosOptionPickerMatch(params: {
 
   const requiredGroups = groups.filter((g) => {
     const cfg = groupConfigByKey.get(g)
-    const optional = cfg?.required === false
+    const optional = !resolvePosOptionGroupRequired(g, cfg)
     const sel = selections[g]
     if (optional && (sel === undefined || sel === null || String(sel).trim() === "")) return false
     return true
