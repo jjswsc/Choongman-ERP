@@ -187,7 +187,7 @@ export function SalesPeriodView({
       </div>
       <AdminTableScroll className="mt-4" lockViewport={false}>
       <table className="w-full min-w-[1480px] text-sm">
-        <thead>
+        <thead className="sticky top-0 z-[1] bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
           <tr className="border-b text-muted-foreground">
             <SalesSortableTh
               label={

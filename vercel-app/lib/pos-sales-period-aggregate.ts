@@ -1,6 +1,7 @@
 /**
  * pos_orders 행 → 기간(월/주/일/요일/시간) 버킷 집계. posSalesByPeriod와 splitByStore에서 공용.
- * 일·주·요일·월·연은 매장별 POS 영업일 라벨(`getPosBusinessDateStrFromConfig`) 기준. 시간대만 방콕 벽시계 시각.
+ * 일·주·요일·월·연은 매장별 POS 영업일 라벨(`getPosBusinessDateStrFromConfig`) 기준.
+ * 시간대는 방콕 벽시계 시각이며, 축은 매장 영업 개·폐점 구간(`listHourKeysForBusinessHours`)에 맞춤.
  */
 import {
   getDayOfWeekBangkok,
@@ -10,7 +11,9 @@ import {
 } from '@/lib/attendance-utils'
 import {
   getPosBusinessDateStrFromConfig,
+  listHourKeysForBusinessHours,
   POS_BUSINESS_DAY_DEFAULT_HOURS,
+  unionHourKeysForBusinessHours,
   type PosBusinessHoursConfig,
 } from '@/lib/pos-business-day'
 import {
@@ -274,10 +277,27 @@ export function aggregatePosSalesByPeriod(
   }
   if (groupBy === 'hour') {
     const empty = emptyBucket()
-    return Array.from({ length: 24 }, (_, h) => {
-      const hk = String(h).padStart(2, '0')
-      return toRow(hk, byKey[hk] ?? { ...empty })
-    })
+    const extraKeys = Object.keys(byKey).filter((k) => (byKey[k]?.count ?? 0) > 0)
+    let hourKeys: string[]
+    if (resolveBusinessDayStart) {
+      const storeCodes = new Set<string>()
+      for (const r of rows) {
+        const sc = String(r.store_code ?? '').trim()
+        if (sc) storeCodes.add(sc)
+      }
+      if (storeCodes.size <= 1) {
+        const only = storeCodes.size === 1 ? [...storeCodes][0]! : ''
+        hourKeys = listHourKeysForBusinessHours(getHours(only), extraKeys)
+      } else {
+        hourKeys = unionHourKeysForBusinessHours(
+          [...storeCodes].map((sc) => getHours(sc)),
+          extraKeys
+        )
+      }
+    } else {
+      hourKeys = listHourKeysForBusinessHours(defaultHours, extraKeys)
+    }
+    return hourKeys.map((hk) => toRow(hk, byKey[hk] ?? { ...empty }))
   }
   return Object.entries(byKey)
     .sort(([a], [b]) => a.localeCompare(b))

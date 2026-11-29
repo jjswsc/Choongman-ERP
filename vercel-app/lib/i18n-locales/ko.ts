@@ -5286,7 +5286,7 @@ export const I18N_BASE_KO = {
   salesTopicPivotStoreByPeriod: '매장별 기간 추이',
   salesTopicPivotStoreByPeriodHint: '집계 기간(년·월·주·일 등)마다 매장별 행으로 표시 · 요일 필터 지원',
   salesStorePeriodFootnote:
-    '매장을 전체로 두면 이 기간에 주문이 있는 매장만 행으로 나옵니다. 위쪽「집계 기간」으로 년·월·주·일·요일·시간대를 바꿀 수 있습니다. 연·월·주·일·요일은 매장 POS 영업일 기준이며, 시간대만 방콕 벽시계 시각입니다.',
+    '매장을 전체로 두면 이 기간에 주문이 있는 매장만 행으로 나옵니다. 위쪽「집계 기간」으로 년·월·주·일·요일·시간대를 바꿀 수 있습니다. 연·월·주·일·요일은 매장 POS 영업일 기준이며, 시간대는 방콕 벽시계이되 「설정 시간 개·폐점」구간에 맞춰 표시합니다.',
   salesTopicPivotStoreCategory: '매장별 채널·배달앱',
   salesTopicPivotStoreCategoryHint:
     '선택 기간을 한 덩어리로 본 매장별 홀·배달·포장 표와 배달앱 표입니다. 월별로 나눠 보려면 「매장별 기간 추이」에서 월별을 고르세요. 올해·작년 월 비교는 「비교·예측 → 전년대비표」입니다.',

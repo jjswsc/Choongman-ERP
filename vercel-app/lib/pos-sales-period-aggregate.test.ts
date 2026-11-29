@@ -295,6 +295,44 @@ describe('aggregatePosSalesByPeriod daysOfWeek filter', () => {
   })
 })
 
+describe('aggregatePosSalesByPeriod hour axis vs open–close', () => {
+  it('limits hour rows to store open–close (same calendar day)', () => {
+    const hours = { start: { hour: 10, minute: 0 }, end: { hour: 22, minute: 0 } }
+    const rows: PeriodOrderRow[] = [
+      {
+        store_code: 'S1',
+        status: 'completed',
+        total: 100,
+        created_at: '2026-08-07T05:00:00.000Z', // 12:00 Bangkok
+      },
+      {
+        store_code: 'S1',
+        status: 'completed',
+        total: 50,
+        created_at: '2026-08-07T10:00:00.000Z', // 17:00 Bangkok
+      },
+    ]
+    const agg = aggregatePosSalesByPeriod(rows, 'hour', null, hours)
+    expect(agg.map((r) => r.key)).toEqual([
+      '10',
+      '11',
+      '12',
+      '13',
+      '14',
+      '15',
+      '16',
+      '17',
+      '18',
+      '19',
+      '20',
+      '21',
+    ])
+    expect(agg.find((r) => r.key === '12')?.total).toBe(100)
+    expect(agg.find((r) => r.key === '17')?.total).toBe(50)
+    expect(agg.find((r) => r.key === '00')).toBeUndefined()
+  })
+})
+
 describe('rollupPeriodDayRows (RPC-dow fast path)', () => {
   const dayRows: PeriodAggRow[] = [
     row('2026-08-07', 100, 1), // Fri

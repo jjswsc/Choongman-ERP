@@ -17,6 +17,12 @@ import { expandSalesStoreCodesForFilterAsync } from '@/lib/pos-sales-store-filte
 import { supabaseRpc } from '@/lib/supabase-server'
 import { isSupabaseStatementTimeoutError } from '@/lib/supabase-statement-timeout'
 import type { PeriodAggRow } from '@/lib/pos-sales-period-aggregate'
+import {
+  listHourKeysForBusinessHours,
+  POS_BUSINESS_DAY_DEFAULT_HOURS,
+  unionHourKeysForBusinessHours,
+  type PosBusinessHoursConfig,
+} from '@/lib/pos-business-day'
 
 /** RPC 57014 — 주문 전량 fetch 폴백 금지(그게 Vercel 60s 타임아웃의 원인). */
 export class PosSalesAnalyticsRpcTimeoutError extends Error {
@@ -309,14 +315,28 @@ export function mapAnalyticsAggRowToPeriodRow(r: PosSalesAnalyticsAggRow): Perio
   }
 }
 
-export function sortPeriodAggRows(rows: PeriodAggRow[], groupBy: string): PeriodAggRow[] {
+export function sortPeriodAggRows(
+  rows: PeriodAggRow[],
+  groupBy: string,
+  /** hour 축 — 매장 영업 개·폐점(복수면 합집합). 없으면 전사 기본(보통 24h 창) */
+  hourHours?: PosBusinessHoursConfig | PosBusinessHoursConfig[]
+): PeriodAggRow[] {
   const g = String(groupBy || 'day').toLowerCase()
   if (g === 'dow') {
     return [...rows].sort((a, b) => Number(a.key) - Number(b.key))
   }
   if (g === 'hour') {
-    return Array.from({ length: 24 }, (_, h) => {
-      const hk = String(h).padStart(2, '0')
+    const extras = rows.filter((r) => r.count > 0).map((r) => r.key)
+    const configs = Array.isArray(hourHours)
+      ? hourHours
+      : hourHours
+        ? [hourHours]
+        : [POS_BUSINESS_DAY_DEFAULT_HOURS]
+    const keys =
+      configs.length <= 1
+        ? listHourKeysForBusinessHours(configs[0] ?? POS_BUSINESS_DAY_DEFAULT_HOURS, extras)
+        : unionHourKeysForBusinessHours(configs, extras)
+    return keys.map((hk) => {
       const hit = rows.find((r) => r.key === hk)
       return hit ?? mapAnalyticsAggRowToPeriodRow({ bucket_key: hk, order_count: 0, total: 0 })
     })
@@ -326,7 +346,8 @@ export function sortPeriodAggRows(rows: PeriodAggRow[], groupBy: string): Period
 
 export function buildPeriodSeriesFromAnalyticsAggRows(
   rows: PosSalesAnalyticsAggRow[],
-  groupBy: string
+  groupBy: string,
+  resolveHourHours?: (storeCode: string) => PosBusinessHoursConfig
 ): Record<string, PeriodAggRow[]> {
   const series: Record<string, PeriodAggRow[]> = {}
   for (const r of rows) {
@@ -337,7 +358,8 @@ export function buildPeriodSeriesFromAnalyticsAggRows(
     series[store].push(periodRow)
   }
   for (const k of Object.keys(series)) {
-    series[k] = sortPeriodAggRows(series[k]!, groupBy)
+    const hours = resolveHourHours?.(k)
+    series[k] = sortPeriodAggRows(series[k]!, groupBy, hours)
   }
   return series
 }

@@ -124,7 +124,7 @@ export function SalesStorePeriodView({
       ) : (
         <AdminTableScroll className="rounded-md border" hint={false}>
           <table className="w-full min-w-[1480px] text-sm">
-            <thead>
+            <thead className="sticky top-0 z-[1] bg-muted/90 backdrop-blur supports-[backdrop-filter]:bg-muted/80">
               <tr className="border-b bg-muted/40 text-muted-foreground">
                 <SalesSortableTh
                   label={tr("salesStoreName", "매장명")}
@@ -266,7 +266,7 @@ export function SalesStorePeriodView({
       <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
         {tr(
           "salesStorePeriodFootnote",
-          "매장을 전체로 두면 이 기간에 주문이 있는 매장만 행으로 나옵니다. 위쪽「집계 기간」으로 년·월·주·일·요일·시간대를 바꿀 수 있습니다."
+          "매장을 전체로 두면 이 기간에 주문이 있는 매장만 행으로 나옵니다. 위쪽「집계 기간」으로 년·월·주·일·요일·시간대를 바꿀 수 있습니다. 연·월·주·일·요일은 매장 POS 영업일 기준이며, 시간대는 방콕 벽시계이되 「설정 시간 개·폐점」구간에 맞춰 표시합니다."
         )}
       </p>
       <p className="mt-1 text-xs text-muted-foreground leading-relaxed">

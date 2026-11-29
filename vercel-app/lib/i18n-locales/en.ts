@@ -5281,7 +5281,7 @@ Only matters the employee must handle personally on a working day:
   salesTopicPivotStoreByPeriod: 'Store by period',
   salesTopicPivotStoreByPeriodHint: 'One row per store and time bucket (year, month, week, day…) · weekday filter supported',
   salesStorePeriodFootnote:
-    'With all stores, only branches with orders in the range appear. Use “Period granularity” above for year/month/week/day/DOW/hour. Year, month, week, day, and weekday use each store’s POS business day; hour buckets use Bangkok wall-clock time.',
+    'With all stores, only branches with orders in the range appear. Use “Period granularity” above for year/month/week/day/DOW/hour. Year, month, week, day, and weekday use each store’s POS business day; hour rows use Bangkok wall-clock time within that store’s open–close hours (Business hours tab).',
   salesTopicPivotStoreCategory: 'Store channel·delivery apps',
   salesTopicPivotStoreCategoryHint:
     'One total for the selected period: dine-in, delivery, and takeout by store, plus delivery apps. For a month-by-month split, open Store by period and choose Monthly. Year-over-year months are under Compare·Forecast → YoY comparison.',

@@ -16,7 +16,10 @@ import {
   rollupPeriodDaySeries,
 } from '@/lib/pos-sales-period-aggregate'
 import { fetchPosSalesOrdersForBusinessRange, POS_SALES_PAYMENT_ROW_SELECT } from '@/lib/pos-sales-fetch-rows'
-import { resolvePosBusinessHoursFromContext } from '@/lib/pos-business-day-server'
+import {
+  loadPosBusinessDaySettingsContext,
+  resolvePosBusinessHoursFromContext,
+} from '@/lib/pos-business-day-server'
 import {
   buildPeriodSeriesFromAnalyticsAggRows,
   isPosSalesAnalyticsRpcTimeoutError,
@@ -81,9 +84,22 @@ export async function GET(request: NextRequest) {
 
     if (rpcRows) {
       headers.set('X-Pos-Sales-Source', useDowRpcFastPath ? 'rpc-dow' : 'rpc')
+      const needHourHours = groupByNorm === 'hour' && !useDowRpcFastPath
+      const bizCtxForHours = needHourHours
+        ? await loadPosBusinessDaySettingsContext({
+            storeCode: stores.length === 1 ? stores[0] : undefined,
+          })
+        : null
+      const resolveHourHours = bizCtxForHours
+        ? (sc: string) => resolvePosBusinessHoursFromContext(bizCtxForHours, sc)
+        : undefined
       if (splitByStore) {
         const dayOrGroupSeries = canonicalizePeriodSeriesKeys(
-          buildPeriodSeriesFromAnalyticsAggRows(rpcRows, useDowRpcFastPath ? 'day' : groupBy),
+          buildPeriodSeriesFromAnalyticsAggRows(
+            rpcRows,
+            useDowRpcFastPath ? 'day' : groupBy,
+            resolveHourHours
+          ),
           stores.length > 0 ? stores : undefined
         )
         const series = useDowRpcFastPath
@@ -101,9 +117,16 @@ export async function GET(request: NextRequest) {
           { headers }
         )
       }
+      const hourHours =
+        groupByNorm === 'hour' && bizCtxForHours
+          ? stores.length === 0
+            ? resolvePosBusinessHoursFromContext(bizCtxForHours, undefined)
+            : stores.map((sc) => resolvePosBusinessHoursFromContext(bizCtxForHours, sc))
+          : undefined
       const result = sortPeriodAggRows(
         rpcRows.map((r) => mapAnalyticsAggRowToPeriodRow(r)),
-        groupBy
+        groupBy,
+        hourHours
       )
       return NextResponse.json(result, { headers })
     }

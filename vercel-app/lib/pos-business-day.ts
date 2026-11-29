@@ -166,6 +166,89 @@ export function clockToMinutes(h: number, m: number): number {
   return h * 60 + m
 }
 
+/**
+ * 매출「시간대」축에 쓸 시(0–23) 키 목록.
+ * - start===end → 24시간 창 → 00…23
+ * - 그 외 → 영업 구간 [start, end)와 겹치는 시만, 오픈 시각부터 순환 순
+ * - `extraHourKeys`: 영업 밖이어도 실적 있는 시(데이터 누락 방지)
+ */
+export function listHourKeysForBusinessHours(
+  hours: PosBusinessHoursConfig,
+  extraHourKeys?: Iterable<string>
+): string[] {
+  const cfg = normalizeHours(hours)
+  const sm = clockToMinutes(cfg.start.hour, cfg.start.minute)
+  const em = clockToMinutes(cfg.end.hour, cfg.end.minute)
+  const startH = cfg.start.hour
+
+  const overlapsOpen = (h: number): boolean => {
+    const hs = h * 60
+    const he = hs + 60
+    if (em === sm) return true
+    if (em > sm) return hs < em && he > sm
+    return hs < em || he > sm
+  }
+
+  const ordered: string[] = []
+  const seen = new Set<string>()
+  const push = (h: number) => {
+    const hk = String(Math.min(23, Math.max(0, h))).padStart(2, '0')
+    if (seen.has(hk)) return
+    seen.add(hk)
+    ordered.push(hk)
+  }
+
+  if (em === sm) {
+    for (let h = 0; h < 24; h++) push(h)
+  } else {
+    for (let i = 0; i < 24; i++) {
+      const h = (startH + i) % 24
+      if (overlapsOpen(h)) push(h)
+    }
+  }
+
+  if (extraHourKeys) {
+    const extras: number[] = []
+    for (const raw of extraHourKeys) {
+      const k = String(raw || '').trim()
+      if (!/^\d{1,2}$/.test(k)) continue
+      const h = Math.min(23, Math.max(0, parseInt(k, 10)))
+      const hk = String(h).padStart(2, '0')
+      if (seen.has(hk)) continue
+      extras.push(h)
+    }
+    extras.sort((a, b) => ((a - startH + 24) % 24) - ((b - startH + 24) % 24))
+    for (const h of extras) push(h)
+  }
+
+  return ordered
+}
+
+/** 여러 매장 영업시간 → 시간대 축 합집합(달력 0→23 순, 빈 구간 제외) */
+export function unionHourKeysForBusinessHours(
+  configs: PosBusinessHoursConfig[],
+  extraHourKeys?: Iterable<string>
+): string[] {
+  if (configs.length === 0) {
+    return listHourKeysForBusinessHours(POS_BUSINESS_DAY_DEFAULT_HOURS, extraHourKeys)
+  }
+  if (configs.length === 1) {
+    return listHourKeysForBusinessHours(configs[0]!, extraHourKeys)
+  }
+  const set = new Set<string>()
+  for (const c of configs) {
+    for (const k of listHourKeysForBusinessHours(c)) set.add(k)
+  }
+  if (extraHourKeys) {
+    for (const raw of extraHourKeys) {
+      const k = String(raw || '').trim()
+      if (!/^\d{1,2}$/.test(k)) continue
+      set.add(String(Math.min(23, Math.max(0, parseInt(k, 10)))).padStart(2, '0'))
+    }
+  }
+  return Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0')).filter((k) => set.has(k))
+}
+
 /** 방콕 달력 YYYY-MM-DD에 delta일(정수). 브라우저 로컬/UTC 날짜 혼용 없음. */
 export function addDaysYmd(dateStr: string, delta: number): string {
   const s = dateStr.trim().slice(0, 10)
