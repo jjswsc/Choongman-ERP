@@ -4867,7 +4867,7 @@ Only matters the employee must handle personally on a working day:
   helpSum_admin_pos_cash:
     'Drawer/safe cash in/out and sales-cash withdrawals. Regular staff can register for their own store—no shared Manager login needed. Daily cash sales use the open/sale business day, including overnight open/pay.',
   helpHow_admin_pos_cash:
-    '① Set period and store, then query.\n② Daily cash sales uses open/sale business day. Click the card for the order list; overnight (opened yesterday, paid today) shows a banner. Withdraw against that amount (it may differ from till net).\n③ Register deposits/withdrawals and sales withdrawals, then reconcile to physical cash and bank deposits.\n④ Access: Staff and settlement roles can do till in/out for their store. Use your own login instead of a shared Manager account.',
+    '① Set period and store, then query.\n② Daily cash sales uses the open/sale business day and always reloads from the server (no stale on-screen cache). Overnight (open today, pay next day / after midnight) is included on the open day. Withdraw against that amount (it may differ from till net).\n③ Register deposits/withdrawals and sales withdrawals, then reconcile to physical cash and bank deposits.\n④ Access: Staff and settlement roles can do till in/out for their store. Use your own login instead of a shared Manager account.',
   helpSum_admin_pos_settlement:
     'Daily POS settlement. Order totals use the open/sale business day to align with sales and tax invoice dates. Bank: Sales collection; delivery/card fees: Expense Management monthly batch.',
   helpHow_admin_pos_settlement:

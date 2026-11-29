@@ -188,6 +188,8 @@ export function CashManagementTab({ offlineAware = false, adminLayout = false }:
         endStr,
         /** 시재 출금·마감 = 오픈(판매) 영업일 — 매출·결산과 동일 */
         dateBasis: 'created',
+        /** 금액 대사 — IDB 옛 캐시(자정 전 스냅샷)로 출금 화면이 적게 보이던 문제 방지 */
+        forceNetwork: true,
       })
         .then((r) => {
           setCompletedCash(r.completedCash ?? 0)
@@ -352,6 +354,8 @@ export function CashManagementTab({ offlineAware = false, adminLayout = false }:
       startStr: salesDateForWithdrawal,
       endStr: salesDateForWithdrawal,
       dateBasis: 'created',
+      /** 매출액 출금 표시·기본 출금액 — 항상 서버 실시간 집계 */
+      forceNetwork: true,
     })
       .then((r) => setSalesWithdrawalCash(r.completedCash ?? 0))
       .catch(() => setSalesWithdrawalCash(null))

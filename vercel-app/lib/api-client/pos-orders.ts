@@ -170,6 +170,13 @@ export async function getPosTodaySales(params?: {
   const storeCodes = (params?.storeCodes || [])
     .map((c) => String(c || '').trim())
     .filter(Boolean)
+  /**
+   * 날짜를 명시한 시재·매출출금·정산 대사 조회는 금액이 시간에 따라 바뀐다.
+   * IDB stale-while-revalidate(즉시 옛값 반환)면 자정 이후 현금이 빠진 채 고정되어
+   * 「시스템 현금 < 실물」 오인(마감 리포트는 맞고 출금 화면만 적게 보이는)이 난다.
+   */
+  const dateScoped = Boolean(params?.startStr?.trim() || params?.endStr?.trim())
+  const forceNetwork = Boolean(params?.forceNetwork) || dateScoped
   const q = new URLSearchParams()
   if (storeCodes.length > 1) q.set('stores', storeCodes.join(','))
   else if (storeCodes.length === 1) q.set('storeCode', storeCodes[0]!)
@@ -178,7 +185,7 @@ export async function getPosTodaySales(params?: {
   if (params?.endStr) q.set('endStr', params.endStr)
   if (params?.dateBasis && params.dateBasis !== 'created') q.set('dateBasis', params.dateBasis)
   /** 수동 새로고침 — 브라우저·중간 캐시가 동일 URL을 재사용하지 않도록 */
-  if (params?.forceNetwork) q.set('_', String(Date.now()))
+  if (forceNetwork) q.set('_', String(Date.now()))
   const qs = q.toString()
   const url = '/api/getPosTodaySales' + (qs ? `?${qs}` : '')
   const storeKey =
@@ -196,10 +203,10 @@ export async function getPosTodaySales(params?: {
     overnightCashSales: 0,
   }
   return fetchPosCatalogCached<PosTodaySalesSummary>(cacheKey, url, fallback, {
-    forceNetwork: Boolean(params?.forceNetwork),
+    forceNetwork,
     timeoutMs: POS_TODAY_SALES_FETCH_MS,
-    /** 수동 검색: 타임아웃 때 옛 캐시를 성공처럼 보여 주면 「집계가 안 된 것」처럼 보임 */
-    allowStaleOnError: !params?.forceNetwork,
+    /** 수동·날짜지정 조회: 타임아웃 때 옛 캐시를 성공처럼 보여 주면 「집계가 안 된 것」처럼 보임 */
+    allowStaleOnError: !forceNetwork,
   })
 }
 
