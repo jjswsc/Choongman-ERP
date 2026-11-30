@@ -80,12 +80,6 @@ export function ExpensePlanDesktopList({
   onInvoiceToggle,
 }: ExpensePlanDesktopListProps) {
   const flatCount = plansByStore.reduce((s, [, rows]) => s + rows.length, 0)
-  const selectableIds = plansByStore
-    .flatMap(([, rows]) => rows)
-    .filter((r) => !(r.paymentVoucherId && r.paymentVoucherId > 0))
-    .map((r) => r.id)
-  const allSelected =
-    selectableIds.length > 0 && selectableIds.every((id) => selectedIds?.has(id))
   if (flatCount === 0) {
     return (
       <div className="rounded-md border border-border/60 p-4">
@@ -100,6 +94,15 @@ export function ExpensePlanDesktopList({
       <div className="text-sm font-semibold">{title}</div>
       {plansByStore.map(([storeLabel, rows]) => {
         const storeTotal = rows.reduce((s, r) => s + (r.remainingAmount || 0), 0)
+        // 헤더 전체선택 = 이 매장(สาขา) 행만 (다른 매장 포함 금지)
+        const storeSelectableIds = rows
+          .filter((r) => !(r.paymentVoucherId && r.paymentVoucherId > 0))
+          .map((r) => r.id)
+        const storeAllSelected =
+          storeSelectableIds.length > 0 &&
+          storeSelectableIds.every((id) => selectedIds?.has(id))
+        const storeSomeSelected =
+          storeSelectableIds.some((id) => selectedIds?.has(id)) && !storeAllSelected
         return (
           <div key={storeLabel} className="overflow-hidden rounded-md border border-border/60">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2">
@@ -118,10 +121,14 @@ export function ExpensePlanDesktopList({
                     {onToggleSelect ? (
                       <th className="w-10 px-1 py-2 text-center">
                         <Checkbox
-                          checked={allSelected}
-                          disabled={selectableIds.length === 0}
-                          onCheckedChange={(v) => onToggleSelectAll?.(selectableIds, v === true)}
-                          aria-label={tt("pmvSelectAll", "Select all")}
+                          checked={
+                            storeAllSelected ? true : storeSomeSelected ? "indeterminate" : false
+                          }
+                          disabled={storeSelectableIds.length === 0}
+                          onCheckedChange={(v) =>
+                            onToggleSelectAll?.(storeSelectableIds, v === true)
+                          }
+                          aria-label={`${tt("pmvSelectAll", "Select all")} · ${storeLabel}`}
                         />
                       </th>
                     ) : null}
