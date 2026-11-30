@@ -1,5 +1,8 @@
 import { thaiBahtInWords } from '@/lib/thai-baht-text'
-import type { PaymentMethod } from '@/lib/payment-voucher-build'
+import {
+  formatPaymentVoucherLineDetail,
+  type PaymentMethod,
+} from '@/lib/payment-voucher-build'
 
 export type PaymentVoucherHtmlLine = {
   sourceDocumentNo: string
@@ -10,6 +13,7 @@ export type PaymentVoucherHtmlLine = {
   whtAmount: number
   netPayAmount: number
   lineMemo: string
+  payeeName?: string
 }
 
 export type PaymentVoucherHtmlGlLine = {
@@ -80,7 +84,7 @@ export function buildPaymentVoucherHtml(model: PaymentVoucherHtmlModel): string 
     .map(
       (l) => `<tr>
       <td class="c">${esc(l.sourceDocumentNo || '—')}</td>
-      <td>${esc(l.lineMemo || l.accountName)}</td>
+      <td>${esc(formatPaymentVoucherLineDetail(l))}</td>
       <td class="n">${fmtMoney(l.amount)}</td>
       <td class="n">${fmtMoney(l.vatAmount)}</td>
       <td class="n">${fmtMoney(l.whtAmount)}</td>

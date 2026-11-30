@@ -437,6 +437,8 @@ export async function createPaymentVouchers(params: {
   paymentDate: string
   paymentMethod?: 'cash' | 'transfer' | 'cheque'
   forceSeparatePerItem?: boolean
+  /** combine_all=선택 전체 1장 · by_payee=수취인별 · separate=건별 */
+  groupMode?: 'combine_all' | 'by_payee' | 'separate'
   description?: string
   companyName?: string
   /** โอน/เช็ค 대변 — bank_accounts.id */

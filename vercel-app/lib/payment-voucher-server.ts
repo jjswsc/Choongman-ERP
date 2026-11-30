@@ -11,11 +11,15 @@ import { findBankAccountForStore } from '@/lib/bank-account-display'
 import { formatPaidBankAccountName } from '@/lib/paid-bank-credit'
 import { allocatePaymentVoucherNo } from '@/lib/payment-voucher-allocate'
 import {
+  formatPaymentVoucherLineDetail,
   groupAccrualsForPaymentVouchers,
   type PaymentMethod,
   type PaymentVoucherAccrualInput,
   type PaymentVoucherGroupDraft,
+  type PaymentVoucherGroupMode,
 } from '@/lib/payment-voucher-build'
+import { cleanTaxEntityDisplayName } from '@/lib/tax-entity-scope-label'
+import { resolveStoreTaxFilingProfile } from '@/lib/store-tax-filing-profile'
 import {
   buildPaymentVoucherHtml,
   type PaymentVoucherHtmlModel,
@@ -64,6 +68,7 @@ export type PaymentVoucherDetail = PaymentVoucherRow & {
     whtAmount: number
     netPayAmount: number
     lineMemo: string
+    payeeName?: string
     sortOrder: number
   }[]
   glLines: {
@@ -191,6 +196,26 @@ async function loadBankAccounts(): Promise<BankAccountDbRow[]> {
   }
 }
 
+/** 매장 납세자 프로필 법인명 — Head Office(S&J) 고정 대신 สาขา 기준 */
+export async function resolvePaymentVoucherCompanyName(
+  storeName: string | null | undefined,
+  fallback?: string | null
+): Promise<string> {
+  const store = String(storeName || '')
+    .split(',')[0]
+    ?.trim() || ''
+  if (store) {
+    try {
+      const profile = await resolveStoreTaxFilingProfile(store)
+      const named = cleanTaxEntityDisplayName(profile.taxpayerName)
+      if (named) return named
+    } catch (e) {
+      console.warn('resolvePaymentVoucherCompanyName:', e)
+    }
+  }
+  return String(fallback || '').trim()
+}
+
 async function resolveBankCreditForVoucher(params: {
   paymentMethod: PaymentMethod
   bankAccountId?: number | null
@@ -275,7 +300,7 @@ async function persistGroup(params: {
       vat_amount: l.vatAmount,
       wht_amount: l.whtAmount,
       net_pay_amount: l.netPayAmount,
-      line_memo: l.lineMemo,
+      line_memo: formatPaymentVoucherLineDetail(l),
       sort_order: l.sortOrder,
     }))
   )
@@ -316,6 +341,7 @@ export async function createPaymentVouchersFromAccruals(params: {
   paymentDate: string
   paymentMethod?: PaymentMethod
   forceSeparatePerItem?: boolean
+  groupMode?: PaymentVoucherGroupMode
   description?: string
   companyName?: string
   createdBy?: string
@@ -331,6 +357,10 @@ export async function createPaymentVouchersFromAccruals(params: {
       ? params.paymentMethod
       : 'transfer'
 
+  const groupMode: PaymentVoucherGroupMode =
+    params.groupMode ||
+    (params.forceSeparatePerItem === true ? 'separate' : 'combine_all')
+
   const inputs = await loadAccrualInputsForVoucher(params.expenseAccrualIds)
   if (inputs.length === 0) throw new Error('ไม่พบรายการค่าใช้จ่ายที่เลือก')
   if (inputs.length !== params.expenseAccrualIds.filter((id) => Number(id) > 0).length) {
@@ -345,7 +375,7 @@ export async function createPaymentVouchersFromAccruals(params: {
   let roughGroups: PaymentVoucherGroupDraft[]
   try {
     roughGroups = groupAccrualsForPaymentVouchers(inputs, {
-      forceSeparatePerItem: params.forceSeparatePerItem === true,
+      groupMode,
       paymentMethod: method,
     })
   } catch (e) {
@@ -370,18 +400,22 @@ export async function createPaymentVouchersFromAccruals(params: {
     const idSet = new Set(rough.lines.map((l) => l.expenseAccrualId))
     const groupInputs = inputs.filter((i) => idSet.has(i.id))
     const rebuilt = groupAccrualsForPaymentVouchers(groupInputs, {
-      forceSeparatePerItem: false,
+      groupMode: 'combine_all',
       paymentMethod: method,
       bankCredit: bank?.credit || null,
     })
     const group = rebuilt[0]
     if (!group) continue
+    const companyName = await resolvePaymentVoucherCompanyName(
+      group.storeName,
+      params.companyName || ''
+    )
     out.push(
       await persistGroup({
         group,
         paymentDate,
         paymentMethod: method,
-        companyName: params.companyName || '',
+        companyName,
         descriptionOverride: descOverride,
         createdBy: params.createdBy,
         bank,
@@ -511,13 +545,24 @@ export async function getPaymentVoucherDetail(voucherId: number): Promise<Paymen
 
   const accrualIds = lines.map((l) => l.expenseAccrualId).filter((n) => n > 0)
   const attachmentUrls: string[] = []
+  const payeeByAccrualId = new Map<number, string>()
   if (accrualIds.length) {
     const accruals = (await supabaseSelectFilter(
       'expense_accruals',
       `id=in.(${accrualIds.join(',')})`,
-      { select: 'id,attachment_urls,invoice_photo_url', limit: accrualIds.length }
+      {
+        select: 'id,attachment_urls,invoice_photo_url,payee_name,payee_code',
+        limit: accrualIds.length,
+      }
     )) as AccrualDbRow[]
     for (const a of accruals || []) {
+      const aid = Number(a.id || 0)
+      if (aid > 0) {
+        payeeByAccrualId.set(
+          aid,
+          String(a.payee_name || a.payee_code || '').trim()
+        )
+      }
       const urls = mergeExpenseAttachmentUrlSources([a.attachment_urls], [
         a.invoice_photo_url ? String(a.invoice_photo_url) : null,
       ])
@@ -527,12 +572,23 @@ export async function getPaymentVoucherDetail(voucherId: number): Promise<Paymen
     }
   }
 
+  const linesWithPayee = lines.map((l) => ({
+    ...l,
+    payeeName: payeeByAccrualId.get(l.expenseAccrualId) || '',
+  }))
+
+  const companyName = await resolvePaymentVoucherCompanyName(
+    v.store_name,
+    v.company_name || ''
+  )
+
   return {
     ...v,
     id,
+    company_name: companyName || v.company_name || '',
     payment_method: (v.payment_method as PaymentMethod) || 'transfer',
     net_amount: Number(v.net_amount || 0),
-    lines,
+    lines: linesWithPayee,
     glLines,
     attachmentUrls,
     drTotal,
@@ -603,6 +659,7 @@ export function detailToHtmlModel(detail: PaymentVoucherDetail): PaymentVoucherH
       whtAmount: l.whtAmount,
       netPayAmount: l.netPayAmount,
       lineMemo: l.lineMemo,
+      payeeName: l.payeeName || '',
     })),
     glLines: detail.glLines.map((l) => ({
       accountCode: l.accountCode,

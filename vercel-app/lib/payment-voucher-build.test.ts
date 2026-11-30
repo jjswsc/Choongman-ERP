@@ -119,6 +119,21 @@ describe('payment voucher grouping', () => {
     expect(cr?.accountName).toBe('Kasikorn · 123-4-56789-0')
     expect(groups[0].balanced).toBe(true)
   })
+
+  it('combine_all keeps each source document no on its own line', () => {
+    const groups = groupAccrualsForPaymentVouchers(
+      [
+        { id: 1, payeeName: 'A', documentNo: 'PP1', amount: 1000, memo: 'one' },
+        { id: 2, payeeName: 'B', documentNo: 'PP2', amount: 2000, memo: 'two' },
+      ],
+      { groupMode: 'combine_all', paymentMethod: 'transfer' }
+    )
+    expect(groups).toHaveLength(1)
+    expect(groups[0].lines).toHaveLength(2)
+    expect(groups[0].lines[0].sourceDocumentNo).toBe('PP1')
+    expect(groups[0].lines[1].sourceDocumentNo).toBe('PP2')
+    expect(groups[0].balanced).toBe(true)
+  })
 })
 
 describe('PMV document no', () => {

@@ -30,8 +30,12 @@ export type PaymentVoucherLineDraft = {
   whtAmount: number
   netPayAmount: number
   lineMemo: string
+  /** 상세 표 표시용 — 수취인명 (참조번호는 sourceDocumentNo 각자 유지) */
+  payeeName: string
   sortOrder: number
 }
+
+export type PaymentVoucherGroupMode = 'by_payee' | 'separate' | 'combine_all'
 
 export type PaymentVoucherGlLineDraft = {
   accountCode: string
@@ -206,18 +210,48 @@ export function buildLineDraft(
     whtAmount: wht,
     netPayAmount: round2(Math.max(0, gross - wht)),
     lineMemo: String(input.memo || '').trim(),
+    payeeName: String(input.payeeName || input.payeeCode || '').trim(),
     sortOrder,
   }
 }
 
+/** 상세 표 รายละเอียด — 메모·수취인명 우선 (เลขที่อ้างอิง은 줄별 documentNo) */
+export function formatPaymentVoucherLineDetail(line: {
+  lineMemo?: string | null
+  payeeName?: string | null
+  accountName?: string | null
+}): string {
+  const memo = String(line.lineMemo || '').trim()
+  const payee = String(line.payeeName || '').trim()
+  if (memo && payee && memo.toLowerCase() !== payee.toLowerCase()) return `${payee} — ${memo}`
+  return memo || payee || String(line.accountName || '').trim() || '—'
+}
+
+function payeeLabelForBucket(items: PaymentVoucherAccrualInput[]): string {
+  const names = [
+    ...new Set(
+      items
+        .map((a) => String(a.payeeName || a.payeeCode || '').trim())
+        .filter(Boolean)
+    ),
+  ]
+  if (names.length === 0) return '—'
+  if (names.length === 1) return names[0]
+  if (names.length <= 3) return names.join(', ')
+  return `${names.slice(0, 2).join(', ')} และอีก ${names.length - 2} ราย`
+}
+
 /**
- * forceSeparatePerItem=true → 항목마다 1장
- * 아니면 동일 수취인끼리 묶고, 다른 수취인은 자동 분리
+ * groupMode:
+ * - combine_all → 선택 전체를 1장 (상세 여러 줄, 참조번호는 각 건 유지)
+ * - separate → 항목마다 1장
+ * - by_payee → 동일 수취인 묶고 다른 수취인 분리 (기본)
  */
 export function groupAccrualsForPaymentVouchers(
   accruals: PaymentVoucherAccrualInput[],
   opts: {
     forceSeparatePerItem?: boolean
+    groupMode?: PaymentVoucherGroupMode
     paymentMethod?: PaymentMethod
     /** โอน/เช็ค 시 매장 통장 대변 (없으면 1110 일반) */
     bankCredit?: { code?: string; name?: string } | null
@@ -230,16 +264,22 @@ export function groupAccrualsForPaymentVouchers(
     throw new Error(`ALREADY_VOUCHERED:${ids}`)
   }
 
+  const mode: PaymentVoucherGroupMode =
+    opts.groupMode ||
+    (opts.forceSeparatePerItem ? 'separate' : 'by_payee')
+
   type Bucket = { key: string; items: PaymentVoucherAccrualInput[] }
   const buckets: Bucket[] = []
 
-  if (opts.forceSeparatePerItem) {
+  if (mode === 'separate') {
     for (const a of accruals) {
       buckets.push({
         key: `item:${a.id}`,
         items: [a],
       })
     }
+  } else if (mode === 'combine_all') {
+    buckets.push({ key: 'all', items: [...accruals] })
   } else {
     const byPayee = new Map<string, PaymentVoucherAccrualInput[]>()
     for (const a of accruals) {
@@ -271,7 +311,7 @@ export function groupAccrualsForPaymentVouchers(
     return {
       payeeKey: bucket.key,
       payeeCode: String(first.payeeCode || '').trim(),
-      payeeName: String(first.payeeName || first.payeeCode || '').trim() || '—',
+      payeeName: payeeLabelForBucket(bucket.items),
       storeName: stores.length === 1 ? stores[0] : stores.join(', '),
       lines,
       glLines,

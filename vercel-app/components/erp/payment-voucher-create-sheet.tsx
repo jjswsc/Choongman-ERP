@@ -24,6 +24,7 @@ import {
   groupAccrualsForPaymentVouchers,
   normalizePayeeKey,
   type PaymentMethod,
+  type PaymentVoucherGroupMode,
 } from "@/lib/payment-voucher-build"
 import { cn } from "@/lib/utils"
 
@@ -72,8 +73,8 @@ export function PaymentVoucherCreateSheet({
 }: PaymentVoucherCreateSheetProps) {
   const [paymentDate, setPaymentDate] = React.useState(todayBkk)
   const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethod>("transfer")
-  /** false = รวมตามผู้รับเงิน, true = แยกทุกรายการ */
-  const [forceSeparate, setForceSeparate] = React.useState(false)
+  /** 기본: 선택 전체를 1장 상세로 (เลขที่อ้างอิง은 각 건 유지) */
+  const [groupMode, setGroupMode] = React.useState<PaymentVoucherGroupMode>("combine_all")
   const [bankAccountId, setBankAccountId] = React.useState("")
   const [description, setDescription] = React.useState("")
   const [submitting, setSubmitting] = React.useState(false)
@@ -86,7 +87,7 @@ export function PaymentVoucherCreateSheet({
     if (!open) return
     setPaymentDate(todayBkk())
     setPaymentMethod("transfer")
-    setForceSeparate(false)
+    setGroupMode("combine_all")
     setError("")
     const memos = rows.map((r) => String(r.memo || "").trim()).filter(Boolean)
     setDescription(memos.length === 1 ? memos[0] : "")
@@ -125,12 +126,12 @@ export function PaymentVoucherCreateSheet({
           accountName: null,
           paymentVoucherId: r.paymentVoucherId,
         })),
-        { forceSeparatePerItem: forceSeparate, paymentMethod, bankCredit }
+        { groupMode, paymentMethod, bankCredit }
       )
     } catch {
       return []
     }
-  }, [rows, forceSeparate, paymentMethod, bankCredit])
+  }, [rows, groupMode, paymentMethod, bankCredit])
 
   const payeeCount = React.useMemo(() => {
     const keys = new Set(rows.map((r) => normalizePayeeKey(r.payeeCode, r.payeeName)))
@@ -151,7 +152,7 @@ export function PaymentVoucherCreateSheet({
         expenseAccrualIds: rows.map((r) => r.id),
         paymentDate,
         paymentMethod,
-        forceSeparatePerItem: forceSeparate,
+        groupMode,
         description: description.trim() || undefined,
         companyName: companyName || undefined,
         bankAccountId: needsBank && bankAccountId ? Number(bankAccountId) : undefined,
@@ -176,7 +177,10 @@ export function PaymentVoucherCreateSheet({
           <SheetTitle>{tt("pmvCreateTitle", "Create Payment Voucher")}</SheetTitle>
         </SheetHeader>
         <p className="text-sm text-muted-foreground">
-          {tt("pmvCreateHint", "Same payee → 1 voucher. Different payees → auto-split.")}{" "}
+          {tt(
+            "pmvCreateHint",
+            "Selected items can be one voucher with line details; each keeps its own reference no."
+          )}{" "}
           ({rows.length} {tt("receivPayCount", "items")} · {payeeCount}{" "}
           {tt("pmvPayee", "Payee")})
         </p>
@@ -185,37 +189,44 @@ export function PaymentVoucherCreateSheet({
             <label className="mb-1.5 block text-xs text-muted-foreground">
               {tt("pmvGroupMode", "How to create vouchers")}
             </label>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                className={cn(
-                  "rounded-md border px-3 py-2 text-left text-sm transition-colors",
-                  !forceSeparate
-                    ? "border-primary bg-primary/10 text-foreground"
-                    : "border-border bg-background text-muted-foreground hover:bg-muted/40"
-                )}
-                onClick={() => setForceSeparate(false)}
-              >
-                <div className="font-medium">{tt("pmvGroupByPayee", "Merge by same payee")}</div>
-                <div className="mt-0.5 text-xs opacity-80">
-                  {tt("pmvGroupByPayeeHint", "Default · different payees still split")}
-                </div>
-              </button>
-              <button
-                type="button"
-                className={cn(
-                  "rounded-md border px-3 py-2 text-left text-sm transition-colors",
-                  forceSeparate
-                    ? "border-primary bg-primary/10 text-foreground"
-                    : "border-border bg-background text-muted-foreground hover:bg-muted/40"
-                )}
-                onClick={() => setForceSeparate(true)}
-              >
-                <div className="font-medium">{tt("pmvForceSeparate", "One voucher per item")}</div>
-                <div className="mt-0.5 text-xs opacity-80">
-                  {tt("pmvForceSeparateHint", "Use when you want a separate slip each")}
-                </div>
-              </button>
+            <div className="grid grid-cols-1 gap-2">
+              {(
+                [
+                  {
+                    mode: "combine_all" as const,
+                    title: tt("pmvCombineAll", "Combine all selected"),
+                    hint: tt(
+                      "pmvCombineAllHint",
+                      "Default · one voucher, each line keeps its own ref no."
+                    ),
+                  },
+                  {
+                    mode: "by_payee" as const,
+                    title: tt("pmvGroupByPayee", "Merge by same payee"),
+                    hint: tt("pmvGroupByPayeeHint", "Different payees still split"),
+                  },
+                  {
+                    mode: "separate" as const,
+                    title: tt("pmvForceSeparate", "One voucher per item"),
+                    hint: tt("pmvForceSeparateHint", "Use when you want a separate slip each"),
+                  },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.mode}
+                  type="button"
+                  className={cn(
+                    "rounded-md border px-3 py-2 text-left text-sm transition-colors",
+                    groupMode === opt.mode
+                      ? "border-primary bg-primary/10 text-foreground"
+                      : "border-border bg-background text-muted-foreground hover:bg-muted/40"
+                  )}
+                  onClick={() => setGroupMode(opt.mode)}
+                >
+                  <div className="font-medium">{opt.title}</div>
+                  <div className="mt-0.5 text-xs opacity-80">{opt.hint}</div>
+                </button>
+              ))}
             </div>
             <p className="mt-2 text-xs font-medium text-foreground">
               {tt("pmvWillCreateCount", "Will create {{n}} voucher(s)").replace(

@@ -4,7 +4,7 @@ import {
   createPaymentVouchersFromAccruals,
   listPaymentVouchers,
 } from '@/lib/payment-voucher-server'
-import type { PaymentMethod } from '@/lib/payment-voucher-build'
+import type { PaymentMethod, PaymentVoucherGroupMode } from '@/lib/payment-voucher-build'
 
 function corsHeaders() {
   const headers = new Headers()
@@ -79,11 +79,18 @@ export async function POST(request: NextRequest) {
         ? Math.floor(Number(bankAccountIdRaw) || 0)
         : null
 
+    const modeRaw = String(body.groupMode || body.group_mode || '').trim().toLowerCase()
+    let groupMode: PaymentVoucherGroupMode | undefined
+    if (modeRaw === 'combine_all' || modeRaw === 'by_payee' || modeRaw === 'separate') {
+      groupMode = modeRaw
+    }
+
     const vouchers = await createPaymentVouchersFromAccruals({
       expenseAccrualIds,
       paymentDate,
       paymentMethod,
       forceSeparatePerItem: body.forceSeparatePerItem === true || body.force_separate_per_item === true,
+      groupMode,
       description: body.description != null ? String(body.description) : undefined,
       companyName: String(body.companyName || body.company_name || '').trim(),
       createdBy: String(auth.name || body.userName || '').trim() || undefined,
