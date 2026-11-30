@@ -257,11 +257,36 @@ function payeeLabelForBucket(items: PaymentVoucherAccrualInput[]): string {
   return `${names.slice(0, 2).join(', ')} และอีก ${names.length - 2} ราย`
 }
 
+type AccrualBucket = { key: string; items: PaymentVoucherAccrualInput[] }
+
+/** 한 버킷에 매장이 여러 개면 매장별로 나눔 (법인·통장·헤더 혼선 방지) */
+export function splitBucketsByStore(buckets: AccrualBucket[]): AccrualBucket[] {
+  const out: AccrualBucket[] = []
+  for (const b of buckets) {
+    const stores = distinctStoreNames(b.items)
+    if (stores.length <= 1) {
+      out.push(b)
+      continue
+    }
+    const byStore = new Map<string, PaymentVoucherAccrualInput[]>()
+    for (const item of b.items) {
+      const sn = String(item.storeName || '').trim() || '—'
+      const list = byStore.get(sn) || []
+      list.push(item)
+      byStore.set(sn, list)
+    }
+    for (const [store, items] of byStore) {
+      out.push({ key: `${b.key}|store:${store}`, items })
+    }
+  }
+  return out
+}
+
 /**
  * groupMode:
- * - combine_all → 선택 전체를 1장 (상세 여러 줄, 참조번호는 각 건 유지)
+ * - combine_all → 선택 전체를 1장 (상세 여러 줄, 참조번호는 각 건 유지). 다매장이면 매장별 자동 분리
  * - separate → 항목마다 1장
- * - by_payee → 동일 수취인 묶고 다른 수취인 분리 (기본)
+ * - by_payee → 동일 수취인 묶고 다른 수취인 분리 (기본). 동일 수취인·다매장이면 매장별 분리
  */
 export function groupAccrualsForPaymentVouchers(
   accruals: PaymentVoucherAccrualInput[],
@@ -284,8 +309,7 @@ export function groupAccrualsForPaymentVouchers(
     opts.groupMode ||
     (opts.forceSeparatePerItem ? 'separate' : 'by_payee')
 
-  type Bucket = { key: string; items: PaymentVoucherAccrualInput[] }
-  const buckets: Bucket[] = []
+  let buckets: AccrualBucket[] = []
 
   if (mode === 'separate') {
     for (const a of accruals) {
@@ -307,6 +331,11 @@ export function groupAccrualsForPaymentVouchers(
     for (const [key, items] of byPayee) {
       buckets.push({ key, items })
     }
+  }
+
+  // separate도 항목에 매장이 섞일 일은 거의 없으나, combine/by_payee는 반드시 매장 단위로 자름
+  if (mode !== 'separate') {
+    buckets = splitBucketsByStore(buckets)
   }
 
   return buckets.map((bucket) => {

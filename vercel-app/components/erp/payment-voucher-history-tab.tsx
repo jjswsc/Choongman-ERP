@@ -9,8 +9,9 @@ import { PaymentVoucherPreview } from "@/components/erp/payment-voucher-preview"
 import { appAlert, appConfirm } from "@/lib/app-message"
 import {
   deletePaymentVoucher,
+  downloadPaymentVoucherPdfPack,
   listPaymentVouchers,
-  paymentVoucherPdfUrl,
+  openPaymentVoucherThaiPrint,
   type PaymentVoucherListItem,
 } from "@/lib/api-client"
 import { Download, Eye, Printer, Search, Trash2 } from "lucide-react"
@@ -163,8 +164,12 @@ export function PaymentVoucherHistoryTab({ tt }: { tt: Tt }) {
                         size="icon"
                         variant="ghost"
                         className="h-8 w-8"
-                        title={tt("print", "Print")}
-                        onClick={() => setPreviewId(r.id)}
+                        title={tt("pmvPrintThai", "Print Thai form")}
+                        onClick={() => {
+                          void openPaymentVoucherThaiPrint(r.id).then((res) => {
+                            if (!res.ok) void appAlert(res.message || tt("processFail", "Failed"))
+                          })
+                        }}
                       >
                         <Printer className="h-4 w-4" />
                       </Button>
@@ -172,8 +177,15 @@ export function PaymentVoucherHistoryTab({ tt }: { tt: Tt }) {
                         size="icon"
                         variant="ghost"
                         className="h-8 w-8"
-                        title={tt("pmvDownloadPdfPack", "Download PDF")}
-                        onClick={() => window.open(paymentVoucherPdfUrl(r.id), "_blank")}
+                        title={tt("pmvDownloadPdfPack", "Download attachment pack")}
+                        onClick={() => {
+                          void downloadPaymentVoucherPdfPack(
+                            r.id,
+                            r.voucher_no ? `${r.voucher_no}-pack.pdf` : undefined
+                          ).then((res) => {
+                            if (!res.ok) void appAlert(res.message || tt("processFail", "Failed"))
+                          })
+                        }}
                       >
                         <Download className="h-4 w-4" />
                       </Button>

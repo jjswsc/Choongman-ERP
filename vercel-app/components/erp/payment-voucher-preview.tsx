@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import {
+  downloadPaymentVoucherPdfPack,
   getPaymentVoucher,
   getPaymentVoucherHtml,
-  paymentVoucherPdfUrl,
+  openPaymentVoucherThaiPrint,
   updatePaymentVoucher,
   type PaymentVoucherDetailClient,
 } from "@/lib/api-client"
+import { appAlert } from "@/lib/app-message"
 import { Download, Printer } from "lucide-react"
 
 type Tt = (key: string, fallback: string) => string
@@ -35,6 +37,7 @@ export function PaymentVoucherPreview({
   const [detail, setDetail] = React.useState<PaymentVoucherDetailClient | null>(null)
   const [description, setDescription] = React.useState("")
   const [saving, setSaving] = React.useState(false)
+  const [pdfBusy, setPdfBusy] = React.useState(false)
   const iframeRef = React.useRef<HTMLIFrameElement>(null)
 
   const load = React.useCallback(async (id: number) => {
@@ -69,13 +72,10 @@ export function PaymentVoucherPreview({
       win.print()
       return
     }
-    if (!html) return
-    const w = window.open("", "_blank")
-    if (!w) return
-    w.document.write(html)
-    w.document.close()
-    w.focus()
-    w.print()
+    if (!voucherId) return
+    void openPaymentVoucherThaiPrint(voucherId).then((r) => {
+      if (!r.ok) void appAlert(r.message || tt("processFail", "Failed"))
+    })
   }
 
   const handleSaveDesc = async () => {
@@ -93,9 +93,18 @@ export function PaymentVoucherPreview({
     }
   }
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     if (!voucherId) return
-    window.open(paymentVoucherPdfUrl(voucherId), "_blank")
+    setPdfBusy(true)
+    try {
+      const r = await downloadPaymentVoucherPdfPack(
+        voucherId,
+        detail?.voucher_no ? `${detail.voucher_no}-pack.pdf` : undefined
+      )
+      if (!r.ok) void appAlert(r.message || tt("processFail", "Failed"))
+    } finally {
+      setPdfBusy(false)
+    }
   }
 
   return (
@@ -122,15 +131,21 @@ export function PaymentVoucherPreview({
           <Button size="sm" variant="outline" disabled={saving || !voucherId} onClick={() => void handleSaveDesc()}>
             {saving ? tt("loading", "...") : tt("save", "Save")}
           </Button>
-          <Button size="sm" variant="outline" disabled={!html} onClick={handlePrint}>
+          <Button size="sm" variant="outline" disabled={!html && !voucherId} onClick={handlePrint}>
             <Printer className="mr-1 h-4 w-4" />
-            {tt("print", "Print")}
+            {tt("pmvPrintThai", "Print Thai form")}
           </Button>
-          <Button size="sm" disabled={!voucherId} onClick={handleDownloadPdf}>
+          <Button size="sm" disabled={!voucherId || pdfBusy} onClick={() => void handleDownloadPdf()}>
             <Download className="mr-1 h-4 w-4" />
-            {tt("pmvDownloadPdfPack", "Download PDF + attachments")}
+            {tt("pmvDownloadPdfPack", "Download attachment pack (EN cover)")}
           </Button>
         </div>
+        <p className="text-xs text-muted-foreground">
+          {tt(
+            "pmvPrintHint",
+            "Thai official form: Print (Save as PDF in the print dialog). PDF button = English cover + attachments only."
+          )}
+        </p>
         {detail ? (
           <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
             <div>

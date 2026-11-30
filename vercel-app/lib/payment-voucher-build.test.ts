@@ -138,6 +138,35 @@ describe('payment voucher grouping', () => {
     expect(groups[0].balanced).toBe(true)
   })
 
+  it('auto-splits same payee across stores', () => {
+    const groups = groupAccrualsForPaymentVouchers(
+      [
+        { id: 1, payeeName: 'Vendor', storeName: 'CM Silom', amount: 1000 },
+        { id: 2, payeeName: 'Vendor', storeName: 'CM Asoke', amount: 2000 },
+      ],
+      { groupMode: 'by_payee', paymentMethod: 'transfer' }
+    )
+    expect(groups).toHaveLength(2)
+    expect(groups.map((g) => g.storeName).sort()).toEqual(['CM Asoke', 'CM Silom'])
+    expect(groups.every((g) => g.balanced)).toBe(true)
+  })
+
+  it('combine_all across stores becomes one voucher per store', () => {
+    const groups = groupAccrualsForPaymentVouchers(
+      [
+        { id: 1, payeeName: 'A', storeName: 'CM Silom', documentNo: 'PP1', amount: 1000 },
+        { id: 2, payeeName: 'B', storeName: 'CM Silom', documentNo: 'PP2', amount: 500 },
+        { id: 3, payeeName: 'C', storeName: 'CM Asoke', documentNo: 'PP3', amount: 800 },
+      ],
+      { groupMode: 'combine_all', paymentMethod: 'transfer' }
+    )
+    expect(groups).toHaveLength(2)
+    const silom = groups.find((g) => g.storeName === 'CM Silom')
+    const asoke = groups.find((g) => g.storeName === 'CM Asoke')
+    expect(silom?.lines).toHaveLength(2)
+    expect(asoke?.lines).toHaveLength(1)
+  })
+
   it('does not double-prefix detail when memo already starts with payee', () => {
     expect(
       formatPaymentVoucherLineDetail({

@@ -463,6 +463,59 @@ export async function getPaymentVoucherHtml(id: number): Promise<{ success: bool
   return { success: res.ok, html: await res.text() }
 }
 
+/** 태국어 A4 ใบสำคัญจ่าย — 인증 포함 HTML 로드 후 인쇄 (브라우저에서 PDF 저장 가능) */
+export async function openPaymentVoucherThaiPrint(id: number): Promise<{ ok: boolean; message?: string }> {
+  const { success, html } = await getPaymentVoucherHtml(id)
+  if (!success || !html || html.trim().startsWith('{')) {
+    return { ok: false, message: 'failed to load print form' }
+  }
+  const w = window.open('', '_blank')
+  if (!w) return { ok: false, message: 'popup blocked' }
+  w.document.write(html)
+  w.document.close()
+  w.focus()
+  // 레이아웃·폰트 로드 후 인쇄
+  setTimeout(() => {
+    try {
+      w.print()
+    } catch {
+      /* ignore */
+    }
+  }, 250)
+  return { ok: true }
+}
+
+/** 영문 표지+첨부 팩 — apiFetch(쿠키/Bearer)로 받아 저장 */
+export async function downloadPaymentVoucherPdfPack(
+  id: number,
+  filenameHint?: string
+): Promise<{ ok: boolean; message?: string }> {
+  const res = await apiFetch(`/api/accounting/payment-vouchers/${id}/pdf`)
+  if (!res.ok) {
+    let message = `HTTP ${res.status}`
+    try {
+      const j = (await res.json()) as { message?: string }
+      if (j?.message) message = j.message
+    } catch {
+      /* ignore */
+    }
+    return { ok: false, message }
+  }
+  const blob = await res.blob()
+  const cd = res.headers.get('Content-Disposition') || ''
+  const m = /filename="?([^";]+)"?/i.exec(cd)
+  const filename = m?.[1] || filenameHint || `PMV-${id}-pack.pdf`
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+  return { ok: true }
+}
+
 export async function getPaymentVoucher(id: number): Promise<{
   success: boolean
   message?: string

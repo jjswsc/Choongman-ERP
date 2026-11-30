@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/verify-auth'
 import {
+  assertCallerCanAccessPaymentVoucherStore,
   canAccessPaymentVouchers,
   getPaymentVoucherDetail,
 } from '@/lib/payment-voucher-server'
@@ -35,6 +36,11 @@ export async function GET(request: NextRequest, ctx: Ctx) {
       return NextResponse.json({ success: false, message: 'id required' }, { status: 400 })
     }
     const detail = await getPaymentVoucherDetail(voucherId)
+    assertCallerCanAccessPaymentVoucherStore(
+      detail.store_name,
+      authResult.auth.store,
+      String(authResult.auth.role || '')
+    )
     const pack = await buildPaymentVoucherPdfPack(detail)
     return new NextResponse(Buffer.from(pack.bytes), {
       status: 200,
@@ -47,9 +53,11 @@ export async function GET(request: NextRequest, ctx: Ctx) {
     })
   } catch (e) {
     console.error('GET payment-vouchers/[id]/pdf:', e)
+    const msg = e instanceof Error ? e.message : 'pdf failed'
+    const status = /สิทธิ์/.test(msg) ? 403 : 500
     return NextResponse.json(
-      { success: false, message: e instanceof Error ? e.message : 'pdf failed' },
-      { status: 500, headers: { 'Access-Control-Allow-Origin': '*' } }
+      { success: false, message: msg },
+      { status, headers: { 'Access-Control-Allow-Origin': '*' } }
     )
   }
 }

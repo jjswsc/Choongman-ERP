@@ -44,6 +44,32 @@ export function canAccessPaymentVouchers(role: string): boolean {
 export function paymentVoucherCallerSeesAllStores(role: string): boolean {
   return isOfficeRole(role) || isAccountingRole(role)
 }
+
+/** 매장 매니저·가맹은 본인 매장 전표만. 본사·회계는 전체 */
+export function paymentVoucherStoreAllowedForCaller(
+  storeName: string | null | undefined,
+  callerStore: string | null | undefined,
+  role: string
+): boolean {
+  if (paymentVoucherCallerSeesAllStores(role)) return true
+  const caller = String(callerStore || '').trim()
+  if (!caller) return false
+  const store = String(storeName || '')
+    .split(',')[0]
+    ?.trim() || ''
+  if (!store) return false
+  return bankAccountStoreKeysMatch(store, caller)
+}
+
+export function assertCallerCanAccessPaymentVoucherStore(
+  storeName: string | null | undefined,
+  callerStore: string | null | undefined,
+  role: string
+): void {
+  if (!paymentVoucherStoreAllowedForCaller(storeName, callerStore, role)) {
+    throw new Error('ไม่มีสิทธิ์เข้าถึงใบสำคัญจ่ายของสาขานี้')
+  }
+}
 import {
   buildPaymentVoucherHtml,
   type PaymentVoucherHtmlModel,
@@ -384,6 +410,9 @@ export async function createPaymentVouchersFromAccruals(params: {
   createdBy?: string
   /** โอน/เช็ค 대변 통장. 없으면 그룹 매장으로 자동 매칭 */
   bankAccountId?: number | null
+  /** 매장 스코프 — 본사·회계 외에는 본인 매장 건만 */
+  callerRole?: string
+  callerStore?: string | null
 }): Promise<PaymentVoucherDetail[]> {
   const paymentDate = String(params.paymentDate || '').slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) {
@@ -406,6 +435,18 @@ export async function createPaymentVouchersFromAccruals(params: {
     throw new Error(`ไม่พบรายการ: ${missing.join(', ')}`)
   }
 
+  const callerRole = String(params.callerRole || '')
+  if (callerRole && !paymentVoucherCallerSeesAllStores(callerRole)) {
+    const forbidden = inputs.filter(
+      (i) => !paymentVoucherStoreAllowedForCaller(i.storeName, params.callerStore, callerRole)
+    )
+    if (forbidden.length) {
+      throw new Error(
+        `ไม่มีสิทธิ์สร้างใบสำคัญจ่ายของสาขาอื่น: ${forbidden.map((i) => i.id).join(', ')}`
+      )
+    }
+  }
+
   const blockedStatus = inputs.filter((i) => {
     const st = String(i.status || '').toLowerCase()
     return st === 'rejected' || (st && !PMV_ALLOWED_ACCRUAL_STATUS.has(st))
@@ -421,12 +462,6 @@ export async function createPaymentVouchersFromAccruals(params: {
   }
 
   const stores = distinctStoreNames(inputs)
-  if (groupMode === 'combine_all' && stores.length > 1) {
-    throw new Error(
-      'ไม่สามารถรวมหลายสาขาเป็นใบเดียวได้ครับ กรุณาเลือกสาขาเดียว หรือใช้โหมดแยกตามผู้รับเงิน/รายรายการ'
-    )
-  }
-
   const accounts = method === 'cash' ? [] : await loadBankAccounts()
   const forcedBankId = Math.floor(Number(params.bankAccountId || 0)) || null
   const multiStore = stores.length > 1
@@ -458,15 +493,17 @@ export async function createPaymentVouchersFromAccruals(params: {
           return { storeName: src?.storeName || rough.storeName }
         })
       )
+      // build에서 이미 매장 분리 — 혹시 남은 다매장은 스킵 대신 에러(데이터 이상)
       if (groupStores.length > 1) {
         throw new Error(
           'ใบหนึ่งต้องเป็นสาขาเดียวครับ กรุณาแยกสร้างตามสาขา'
         )
       }
+      const storeName = groupStores[0] || rough.storeName
       const bank = await resolveBankCreditForVoucher({
         paymentMethod: method,
         bankAccountId: multiStore ? null : forcedBankId,
-        storeName: groupStores[0] || rough.storeName,
+        storeName,
         accounts,
         preferStoreMatchIfBankMismatch: multiStore,
       })
@@ -482,12 +519,10 @@ export async function createPaymentVouchersFromAccruals(params: {
       if (!(group.netAmount > 0)) {
         throw new Error(`ยอดสุทธิต้องมากกว่า 0 (${group.payeeName})`)
       }
-      const companyName = await resolvePaymentVoucherCompanyName(
-        groupStores[0] || group.storeName,
-        params.companyName || ''
-      )
+      // 매장 납세 프로필 우선. fallback(본사명)은 프로필 없을 때만 — 잘못된 S&J 고정 방지 위해 빈 값 허용
+      const companyName = await resolvePaymentVoucherCompanyName(storeName, params.companyName || '')
       const detail = await persistGroup({
-        group: { ...group, storeName: groupStores[0] || group.storeName },
+        group: { ...group, storeName },
         paymentDate,
         paymentMethod: method,
         companyName,

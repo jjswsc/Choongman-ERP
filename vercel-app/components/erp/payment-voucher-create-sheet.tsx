@@ -67,11 +67,12 @@ export function PaymentVoucherCreateSheet({
   open,
   rows,
   bankAccounts = [],
-  companyName,
+  companyName: _companyNameIgnored,
   tt,
   onOpenChange,
   onCreated,
 }: PaymentVoucherCreateSheetProps) {
+  void _companyNameIgnored
   const [paymentDate, setPaymentDate] = React.useState(todayBkk)
   const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethod>("transfer")
   /** 기본: 선택 전체를 1장 상세로 (เลขที่อ้างอิง은 각 건 유지) */
@@ -93,17 +94,13 @@ export function PaymentVoucherCreateSheet({
     if (!open) return
     setPaymentDate(todayBkk())
     setPaymentMethod("transfer")
-    setGroupMode(multiStore ? "by_payee" : "combine_all")
+    setGroupMode("combine_all")
     setError("")
     const memos = rows.map((r) => String(r.memo || "").trim()).filter(Boolean)
     setDescription(memos.length === 1 ? memos[0] : "")
     const matched = findBankAccountForStore(bankAccounts, primaryStoreName(rows))
     setBankAccountId(matched?.id ? String(matched.id) : "")
-  }, [open, rows, bankAccounts, multiStore])
-
-  React.useEffect(() => {
-    if (multiStore && groupMode === "combine_all") setGroupMode("by_payee")
-  }, [multiStore, groupMode])
+  }, [open, rows, bankAccounts])
 
   const selectedBank = React.useMemo(
     () => bankAccounts.find((a) => String(a.id) === bankAccountId) || null,
@@ -164,7 +161,7 @@ export function PaymentVoucherCreateSheet({
         paymentMethod,
         groupMode,
         description: description.trim() || undefined,
-        companyName: companyName || undefined,
+        // 회사명은 서버가 매장 납세 프로필로 결정 (본사명 fallback 전달하지 않음)
         bankAccountId:
           needsBank && !multiStore && bankAccountId ? Number(bankAccountId) : undefined,
       })
@@ -204,7 +201,7 @@ export function PaymentVoucherCreateSheet({
               <p className="mb-2 text-xs text-amber-700">
                 {tt(
                   "pmvMultiStoreWarn",
-                  "Multiple stores selected — combine-all is disabled; each store uses its own bank credit."
+                  "Multiple stores — vouchers auto-split by store; each uses that store’s bank and company name."
                 )}
               </p>
             ) : null}
@@ -214,38 +211,43 @@ export function PaymentVoucherCreateSheet({
                   {
                     mode: "combine_all" as const,
                     title: tt("pmvCombineAll", "Combine all selected"),
-                    hint: tt(
-                      "pmvCombineAllHint",
-                      "Default · one voucher, each line keeps its own ref no."
-                    ),
-                    disabled: multiStore,
+                    hint: multiStore
+                      ? tt(
+                          "pmvCombineAllHintMulti",
+                          "Within each store · one voucher per store, lines keep own ref nos."
+                        )
+                      : tt(
+                          "pmvCombineAllHint",
+                          "Default · one voucher, each line keeps its own ref no."
+                        ),
                   },
                   {
                     mode: "by_payee" as const,
                     title: tt("pmvGroupByPayee", "Merge by same payee"),
-                    hint: tt("pmvGroupByPayeeHint", "Different payees still split"),
-                    disabled: false,
+                    hint: multiStore
+                      ? tt(
+                          "pmvGroupByPayeeHintMulti",
+                          "Same payee still splits by store"
+                        )
+                      : tt("pmvGroupByPayeeHint", "Different payees still split"),
                   },
                   {
                     mode: "separate" as const,
                     title: tt("pmvForceSeparate", "One voucher per item"),
                     hint: tt("pmvForceSeparateHint", "Use when you want a separate slip each"),
-                    disabled: false,
                   },
                 ] as const
               ).map((opt) => (
                 <button
                   key={opt.mode}
                   type="button"
-                  disabled={opt.disabled}
                   className={cn(
                     "rounded-md border px-3 py-2 text-left text-sm transition-colors",
-                    opt.disabled && "cursor-not-allowed opacity-50",
                     groupMode === opt.mode
                       ? "border-primary bg-primary/10 text-foreground"
                       : "border-border bg-background text-muted-foreground hover:bg-muted/40"
                   )}
-                  onClick={() => !opt.disabled && setGroupMode(opt.mode)}
+                  onClick={() => setGroupMode(opt.mode)}
                 >
                   <div className="font-medium">{opt.title}</div>
                   <div className="mt-0.5 text-xs opacity-80">{opt.hint}</div>

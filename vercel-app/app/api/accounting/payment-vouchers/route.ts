@@ -38,8 +38,8 @@ export async function GET(request: NextRequest) {
     const sp = request.nextUrl.searchParams
     let storeName = sp.get('storeName') || undefined
     if (!paymentVoucherCallerSeesAllStores(role)) {
-      const callerStore = String(auth.store || '').trim()
-      storeName = storeName || callerStore || undefined
+      // 매장 계정은 본인 매장만 — 쿼리로 타매장 조회 불가
+      storeName = String(auth.store || '').trim() || undefined
     }
     const list = await listPaymentVouchers({
       startStr: sp.get('startStr') || undefined,
@@ -110,12 +110,14 @@ export async function POST(request: NextRequest) {
       companyName: String(body.companyName || body.company_name || '').trim(),
       createdBy: String(auth.name || body.userName || '').trim() || undefined,
       bankAccountId: bankAccountId && bankAccountId > 0 ? bankAccountId : null,
+      callerRole: String(auth.role || ''),
+      callerStore: String(auth.store || '').trim() || null,
     })
     return NextResponse.json({ success: true, vouchers }, { headers })
   } catch (e) {
     console.error('POST payment-vouchers:', e)
     const msg = e instanceof Error ? e.message : 'create failed'
-    const status = /สร้างแล้ว|ALREADY|ไม่พบ|must be|Dr\/Cr|กรุณา|ไม่สามารถ|สถานะ|ยอด 0|หลายสาขา/i.test(
+    const status = /สร้างแล้ว|ALREADY|ไม่พบ|must be|Dr\/Cr|กรุณา|ไม่สามารถ|สถานะ|ยอด 0|หลายสาขา|สิทธิ์/i.test(
       msg
     )
       ? 400

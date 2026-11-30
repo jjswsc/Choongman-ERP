@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/verify-auth'
 import {
+  assertCallerCanAccessPaymentVoucherStore,
   canAccessPaymentVouchers,
   deletePaymentVoucher,
   getPaymentVoucherDetail,
@@ -41,6 +42,11 @@ export async function GET(request: NextRequest, ctx: Ctx) {
       return NextResponse.json({ success: false, message: 'id required' }, { status: 400, headers })
     }
     const detail = await getPaymentVoucherDetail(voucherId)
+    assertCallerCanAccessPaymentVoucherStore(
+      detail.store_name,
+      authResult.auth.store,
+      String(authResult.auth.role || '')
+    )
     const format = String(request.nextUrl.searchParams.get('format') || '').toLowerCase()
     if (format === 'html') {
       const html = paymentVoucherPrintHtml(detail)
@@ -56,7 +62,7 @@ export async function GET(request: NextRequest, ctx: Ctx) {
   } catch (e) {
     console.error('GET payment-vouchers/[id]:', e)
     const msg = e instanceof Error ? e.message : 'get failed'
-    const status = /ไม่พบ/.test(msg) ? 404 : 500
+    const status = /ไม่พบ/.test(msg) ? 404 : /สิทธิ์/.test(msg) ? 403 : 500
     return NextResponse.json({ success: false, message: msg }, { status, headers })
   }
 }
@@ -77,6 +83,12 @@ export async function PATCH(request: NextRequest, ctx: Ctx) {
     if (!voucherId) {
       return NextResponse.json({ success: false, message: 'id required' }, { status: 400, headers })
     }
+    const existing = await getPaymentVoucherDetail(voucherId)
+    assertCallerCanAccessPaymentVoucherStore(
+      existing.store_name,
+      authResult.auth.store,
+      String(authResult.auth.role || '')
+    )
     const body = await request.json()
     if (body.paymentMethod != null || body.payment_method != null) {
       return NextResponse.json(
@@ -96,7 +108,7 @@ export async function PATCH(request: NextRequest, ctx: Ctx) {
   } catch (e) {
     console.error('PATCH payment-vouchers/[id]:', e)
     const msg = e instanceof Error ? e.message : 'update failed'
-    const status = /ไม่สามารถ|ไม่พบ/.test(msg) ? 400 : 500
+    const status = /สิทธิ์/.test(msg) ? 403 : /ไม่สามารถ|ไม่พบ/.test(msg) ? 400 : 500
     return NextResponse.json({ success: false, message: msg }, { status, headers })
   }
 }
@@ -117,6 +129,12 @@ export async function DELETE(request: NextRequest, ctx: Ctx) {
     if (!voucherId) {
       return NextResponse.json({ success: false, message: 'id required' }, { status: 400, headers })
     }
+    const existing = await getPaymentVoucherDetail(voucherId)
+    assertCallerCanAccessPaymentVoucherStore(
+      existing.store_name,
+      authResult.auth.store,
+      String(authResult.auth.role || '')
+    )
     const result = await deletePaymentVoucher(voucherId)
     return NextResponse.json(
       { success: true, message: 'deleted', voucherNo: result.voucherNo },
@@ -125,7 +143,7 @@ export async function DELETE(request: NextRequest, ctx: Ctx) {
   } catch (e) {
     console.error('DELETE payment-vouchers/[id]:', e)
     const msg = e instanceof Error ? e.message : 'delete failed'
-    const status = /ไม่พบ/.test(msg) ? 404 : 500
+    const status = /ไม่พบ/.test(msg) ? 404 : /สิทธิ์/.test(msg) ? 403 : 500
     return NextResponse.json({ success: false, message: msg }, { status, headers })
   }
 }
