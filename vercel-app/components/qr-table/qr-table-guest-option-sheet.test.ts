@@ -72,14 +72,6 @@ const options = [
   },
 ] as PosMenuOption[]
 
-function clickButton(container: HTMLElement, text: string) {
-  const button = Array.from(container.querySelectorAll('button')).find((el) => el.textContent?.trim() === text)
-  if (!button) throw new Error(`missing button: ${text}`)
-  act(() => {
-    button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
-  })
-}
-
 describe('QR guest option sheet in Thai', () => {
   let container: HTMLDivElement
   let root: Root
@@ -95,7 +87,7 @@ describe('QR guest option sheet in Thai', () => {
     container.remove()
   })
 
-  it('shows translated skip, group names, localized option labels, and non-zero price deltas', () => {
+  it('shows translated skip, group names, localized labels, and absolute prices without +delta', () => {
     let picked: QrGuestOptionPick | null = null
     act(() => {
       root.render(
@@ -124,20 +116,36 @@ describe('QR guest option sheet in Thai', () => {
     expect(text).toContain('Combo')
     expect(text).toContain('A La Cart')
     expect(text).toContain('Set')
+    expect(text).toContain('199 ฿')
     expect(text).not.toContain('Combo +')
+    expect(text).not.toContain('+฿')
     expect(text).not.toContain('posOptionSkip')
 
-    clickButton(container, 'Combo')
+    const comboBtn = Array.from(container.querySelectorAll('button')).find((el) =>
+      el.textContent?.includes('Combo')
+    )
+    if (!comboBtn) throw new Error('missing Combo button')
+    act(() => {
+      comboBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    })
 
     const next = container.textContent || ''
     expect(next).toContain('เพิ่มเติม')
     expect(next).toContain('ไม่บังคับ')
     expect(next).not.toMatch(/\badd\b/)
-    expect(next).toContain('ข้าว +฿20')
+    expect(next).toContain('ข้าว')
+    expect(next).toContain('219 ฿')
+    expect(next).not.toContain('+฿20')
     expect(next).toContain('ข้าม')
     expect(next).not.toContain('posOptionSkip')
 
-    clickButton(container, 'ข้าว +฿20')
+    const riceBtn = Array.from(container.querySelectorAll('button')).find((el) =>
+      el.textContent?.includes('ข้าว')
+    )
+    if (!riceBtn) throw new Error('missing Rice button')
+    act(() => {
+      riceBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    })
     expect(picked).toBeTruthy()
     const pick = picked as QrGuestOptionPick | null
     expect(pick?.optionIds).toEqual([1, 4])

@@ -17,10 +17,7 @@ import {
 import { resolveMultistepStepDisplayLabel } from "@/lib/pos-chicken-option-inference"
 import { isPosCartOptionLabelMatchPickerEnabled } from "@/lib/pos-cart-option-label-rollout"
 import { normalizePosMenuImageUrl } from "@/lib/pos-menu-image-url"
-import {
-  appendQrGuestOptionDelta,
-  resolveQrGuestOptionStepPriceDelta,
-} from "@/lib/qr-table-guest-option-label"
+import { resolveQrGuestOptionStepPriceDelta } from "@/lib/qr-table-guest-option-label"
 
 export type PosChickenOptionPickerPanelProps = {
   menu: PosMenu
@@ -187,16 +184,13 @@ export function PosChickenOptionPickerPanel({
       </button>
     ) : null
 
-  const guestChoiceLabel = (label: string, delta: number) =>
-    tone === "guest" ? appendQrGuestOptionDelta(label, delta, formatPrice) : label
-
   const renderMPriceRows = (opts: PosMenuOption[], onPick: (opt: PosMenuOption) => void) => (
     <div className="flex flex-col gap-2">
       {opts.map((opt) => (
         <PosOptionPriceRow
           key={opt.id}
           opt={opt}
-          label={guestChoiceLabel(translateChickenPartLabel(opt.name), getOptionModifier(opt))}
+          label={translateChickenPartLabel(opt.name)}
           priceText={`${formatPrice(menuBasePrice + getOptionModifier(opt))} ฿`}
           description={optionDescription(opt) || undefined}
           onClick={() => act(() => onPick(opt))}
@@ -277,7 +271,7 @@ export function PosChickenOptionPickerPanel({
               <PosOptionPriceRow
                 key={opt.id}
                 opt={opt}
-                label={guestChoiceLabel(translateChickenPartLabel(opt.name), getOptionModifier(opt))}
+                label={translateChickenPartLabel(opt.name)}
                 priceText={`${formatPrice(
                   computeChickenOptionRowPrice({
                     menu,
@@ -295,6 +289,55 @@ export function PosChickenOptionPickerPanel({
               />
             ))}
           </div>
+        ) : tone === "guest" ? (
+          <div className="flex flex-col gap-2">
+            {stepValues.map((val) => {
+              const chipLabel = resolveMultistepStepDisplayLabel({
+                stepValue: val,
+                groupKey,
+                menuCode: menu.code,
+                options,
+              })
+              const shown = translateChickenPartLabel(chipLabel)
+              const delta = resolveQrGuestOptionStepPriceDelta({
+                options,
+                groupKey,
+                stepValue: val,
+                getModifier: getOptionModifier,
+              })
+              const wanted = String(val || "")
+                .trim()
+                .toLowerCase()
+              const matched =
+                options.find((opt) => {
+                  if (opt.optionType === "additive") return false
+                  const step = String(opt.optionStepValues?.[groupKey] ?? "")
+                    .trim()
+                    .toLowerCase()
+                  return step === wanted
+                }) ||
+                options.find((opt) => String(opt.name || "").trim().toLowerCase() === wanted) ||
+                ({
+                  id: `guest-step-${groupKey}-${val}`,
+                  menuId: menu.id,
+                  name: shown,
+                  priceModifier: delta,
+                  sortOrder: 0,
+                  optionType: "substitution" as const,
+                } satisfies PosMenuOption)
+              return (
+                <PosOptionPriceRow
+                  key={val}
+                  opt={matched}
+                  label={shown}
+                  priceText={`${formatPrice(menuBasePrice + delta)} ฿`}
+                  description={optionDescription(matched) || undefined}
+                  onClick={() => act(() => handleStepSelect(val))}
+                  tone={tone}
+                />
+              )
+            })}
+          </div>
         ) : (
           <div className="flex flex-wrap gap-2">
             {stepValues.map((val) => {
@@ -305,32 +348,15 @@ export function PosChickenOptionPickerPanel({
                 options,
               })
               const shown = translateChickenPartLabel(chipLabel)
-              const withPrice =
-                tone === "guest"
-                  ? appendQrGuestOptionDelta(
-                      shown,
-                      resolveQrGuestOptionStepPriceDelta({
-                        options,
-                        groupKey,
-                        stepValue: val,
-                        getModifier: getOptionModifier,
-                      }),
-                      formatPrice
-                    )
-                  : shown
               return (
-              <button
-                key={val}
-                type="button"
-                onClick={() => act(() => handleStepSelect(val))}
-                className={
-                  tone === 'guest'
-                    ? 'rounded-lg border border-stone-200 bg-[#faf7f2] px-4 py-3 text-stone-800 transition hover:border-amber-500 hover:bg-amber-50'
-                    : 'rounded-lg border border-slate-200 bg-white px-4 py-3 text-slate-800 transition hover:border-emerald-400 hover:bg-emerald-50'
-                }
-              >
-                {withPrice}
-              </button>
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => act(() => handleStepSelect(val))}
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-slate-800 transition hover:border-emerald-400 hover:bg-emerald-50"
+                >
+                  {shown}
+                </button>
               )
             })}
           </div>
