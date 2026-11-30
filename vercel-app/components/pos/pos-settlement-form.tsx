@@ -1284,7 +1284,14 @@ ${footerStamp}
 
     setSaving(true)
     try {
-      const openBusinessDate = openMode ? getPosBusinessDateStr() : settleDate
+      /**
+       * 개점 저장은 화면에 보이는 settleDate를 쓴다.
+       * getPosBusinessDateStr()를 다시 호출하면 clientOverride(매장 06:00 등)가
+       * 아직/일시적으로 기본 08:00이면 전날(이미 마감)로 저장되어 「ปิดยอดไปแล้ว」가 난다.
+       */
+      const openBusinessDate = openMode
+        ? String(settleDate || '').trim().slice(0, 10) || getPosBusinessDateStr()
+        : settleDate
       const openSettleDates =
         openMode && Number.isFinite(cashActualNum)
           ? resolvePosBusinessOpenSettleDates(openBusinessDate)
@@ -1338,7 +1345,8 @@ ${footerStamp}
         ) as Record<string, number>,
         cryptoAmt: cryptoAmtNum,
         memo,
-        closed,
+        /** 개점 화면에서는 절대 마감 플래그를 올리지 않음 */
+        closed: openMode ? false : closed,
       })
       const closePrintPopup = (p: Window | null) => {
         if (p && !p.closed) {

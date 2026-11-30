@@ -72,7 +72,7 @@
 > `npm run sql:index`로 갱신합니다. 이 구역은 직접 수정하지 마세요.
 > 유형은 파일명으로 추정: preview·verify·diagnose(읽기) / apply·backfill·bundle·rpc·rls(변경). `log` = 끝에 `sql_applied_log` 기록 블록 있음.
 
-- `sql/` 최상위: **890**개 · 접두어 그룹 **106**개
+- `sql/` 최상위: **895**개 · 접두어 그룹 **106**개
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
 - `sql/archive/` (진단 전용 등 보관): **79**개
 
@@ -589,7 +589,7 @@
 
 </details>
 
-<details><summary><code>diagnose_*</code> (18)</summary>
+<details><summary><code>diagnose_*</code> (19)</summary>
 
 - [`diagnose_banjoo_receipt_logo_biz_01.sql`](../sql/diagnose_banjoo_receipt_logo_biz_01.sql) — diagnose
 - [`diagnose_banjoo_receipt_logo_biz_02.sql`](../sql/diagnose_banjoo_receipt_logo_biz_02.sql) — diagnose
@@ -609,6 +609,7 @@
 - [`diagnose_omni_maru_banjoo_menu_image_cross_02_same_code.sql`](../sql/diagnose_omni_maru_banjoo_menu_image_cross_02_same_code.sql) — diagnose
 - [`diagnose_omni_maru_banjoo_menu_image_cross_03_audit_candidates.sql`](../sql/diagnose_omni_maru_banjoo_menu_image_cross_03_audit_candidates.sql) — diagnose
 - [`diagnose_omni_maru_menu_image_empty_01.sql`](../sql/diagnose_omni_maru_menu_image_empty_01.sql) — diagnose
+- [`diagnose_payment_voucher_03_bank_cols_01.sql`](../sql/diagnose_payment_voucher_03_bank_cols_01.sql) — diagnose
 
 </details>
 
@@ -727,6 +728,24 @@
 - [`kbank_true_digital_mid_01_preview.sql`](../sql/kbank_true_digital_mid_01_preview.sql) — preview
 - [`kbank_true_digital_mid_02_update.sql`](../sql/kbank_true_digital_mid_02_update.sql) — apply
 - [`kbank_true_digital_mid_03_verify.sql`](../sql/kbank_true_digital_mid_03_verify.sql) — verify
+
+</details>
+
+<details><summary><code>the_*</code> (13)</summary>
+
+- [`the_street_20261106_settlement_01_preview.sql`](../sql/the_street_20261106_settlement_01_preview.sql) — preview
+- [`the_street_20261106_settlement_02_unclose.sql`](../sql/the_street_20261106_settlement_02_unclose.sql) — log
+- [`the_street_20261201_settlement_01_preview.sql`](../sql/the_street_20261201_settlement_01_preview.sql) — preview
+- [`the_street_20261201_settlement_02_seed_open.sql`](../sql/the_street_20261201_settlement_02_seed_open.sql) — log
+- [`the_street_20261201_settlement_02_unclose.sql`](../sql/the_street_20261201_settlement_02_unclose.sql)
+- [`the_street_20261201_settlement_03_verify.sql`](../sql/the_street_20261201_settlement_03_verify.sql) — verify
+- [`the_street_customer_display_01_settings.sql`](../sql/the_street_customer_display_01_settings.sql)
+- [`the_street_customer_display_02_audit.sql`](../sql/the_street_customer_display_02_audit.sql) — diagnose
+- [`the_street_qr_carryover_floor_01_live_preview.sql`](../sql/the_street_qr_carryover_floor_01_live_preview.sql) — preview
+- [`the_street_qr_carryover_floor_02_live_bump_bizday.sql`](../sql/the_street_qr_carryover_floor_02_live_bump_bizday.sql) — log
+- [`the_street_qr_carryover_floor_02b_live_verify.sql`](../sql/the_street_qr_carryover_floor_02b_live_verify.sql) — verify
+- [`the_street_qr_carryover_floor_03_zombies_preview.sql`](../sql/the_street_qr_carryover_floor_03_zombies_preview.sql) — preview
+- [`the_street_qr_carryover_floor_04_zombies_close.sql`](../sql/the_street_qr_carryover_floor_04_zombies_close.sql) — log
 
 </details>
 
@@ -865,20 +884,6 @@
 - [`remove_ottogi_mayo_invoice_07_billing_preview.sql`](../sql/remove_ottogi_mayo_invoice_07_billing_preview.sql) — preview
 - [`remove_ottogi_mayo_invoice_08_billing_update.sql`](../sql/remove_ottogi_mayo_invoice_08_billing_update.sql) — apply
 - [`remove_ottogi_mayo_invoice_09_billing_verify.sql`](../sql/remove_ottogi_mayo_invoice_09_billing_verify.sql) — verify
-
-</details>
-
-<details><summary><code>the_*</code> (9)</summary>
-
-- [`the_street_20261106_settlement_01_preview.sql`](../sql/the_street_20261106_settlement_01_preview.sql) — preview
-- [`the_street_20261106_settlement_02_unclose.sql`](../sql/the_street_20261106_settlement_02_unclose.sql) — log
-- [`the_street_customer_display_01_settings.sql`](../sql/the_street_customer_display_01_settings.sql)
-- [`the_street_customer_display_02_audit.sql`](../sql/the_street_customer_display_02_audit.sql) — diagnose
-- [`the_street_qr_carryover_floor_01_live_preview.sql`](../sql/the_street_qr_carryover_floor_01_live_preview.sql) — preview
-- [`the_street_qr_carryover_floor_02_live_bump_bizday.sql`](../sql/the_street_qr_carryover_floor_02_live_bump_bizday.sql) — log
-- [`the_street_qr_carryover_floor_02b_live_verify.sql`](../sql/the_street_qr_carryover_floor_02b_live_verify.sql) — verify
-- [`the_street_qr_carryover_floor_03_zombies_preview.sql`](../sql/the_street_qr_carryover_floor_03_zombies_preview.sql) — preview
-- [`the_street_qr_carryover_floor_04_zombies_close.sql`](../sql/the_street_qr_carryover_floor_04_zombies_close.sql) — log
 
 </details>
 
