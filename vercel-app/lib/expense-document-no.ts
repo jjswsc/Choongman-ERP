@@ -1,9 +1,13 @@
 /** 지출·매입 문서번호: VAT 있으면 PV, 없으면 PP (일별장부 매입/지급과 동일 접두) */
+/** ใบสำคัญจ่าย: PMVyyyymmNNNN */
 
 /** PV / PP / 구형 EXP */
 const RE_VOUCHER_DOC_NO = /^(PV|PP|EXP)(\d{6})(\d{4,})$/i
+/** Payment Voucher (ใบสำคัญจ่าย) */
+const RE_PMV_DOC_NO = /^(PMV)(\d{6})(\d{4,})$/i
 
 export type ExpenseDocumentPrefix = 'PV' | 'PP'
+export type PaymentVoucherPrefix = 'PMV'
 
 export function bangkokYyyymmFromDate(dateStr?: string | null): string {
   const raw = String(dateStr || '').trim().slice(0, 10)
@@ -20,11 +24,35 @@ export function expenseDocumentPrefixForVat(vatAmount?: number | null): ExpenseD
   return v > 0 ? 'PV' : 'PP'
 }
 
-/** seq 테이블 키: PV202610 / PP202610 (접두별 월 순번) */
-export function expenseDocumentSeqKey(prefix: ExpenseDocumentPrefix, yyyymm: string): string {
+/** seq 테이블 키: PV202610 / PP202610 / PMV202611 (접두별 월 순번) */
+export function expenseDocumentSeqKey(
+  prefix: ExpenseDocumentPrefix | PaymentVoucherPrefix,
+  yyyymm: string
+): string {
   const ym = String(yyyymm || '').replace(/\D/g, '').slice(0, 6)
   const safeYm = ym.length === 6 ? ym : bangkokYyyymmFromDate(null)
   return `${prefix}${safeYm}`
+}
+
+export function buildPaymentVoucherNo(yyyymm: string, seq: number): string {
+  const ym = String(yyyymm || '').replace(/\D/g, '').slice(0, 6)
+  const safeYm = ym.length === 6 ? ym : bangkokYyyymmFromDate(null)
+  const n = Math.max(1, Math.floor(Number(seq) || 1))
+  return `PMV${safeYm}${String(n).padStart(4, '0')}`
+}
+
+export function isPaymentVoucherNo(value: string | undefined | null): boolean {
+  return RE_PMV_DOC_NO.test(String(value || '').trim())
+}
+
+export function parsePaymentVoucherNo(
+  value: string | undefined | null
+): { prefix: 'PMV'; yyyymm: string; seq: number } | null {
+  const m = String(value || '').trim().match(RE_PMV_DOC_NO)
+  if (!m) return null
+  const seq = Number(m[3])
+  if (!Number.isFinite(seq) || seq < 1) return null
+  return { prefix: 'PMV', yyyymm: m[2], seq }
 }
 
 export function buildExpenseDocumentNo(

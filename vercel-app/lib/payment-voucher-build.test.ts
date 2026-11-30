@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest'
+import {
+  groupAccrualsForPaymentVouchers,
+  normalizePayeeKey,
+  sumDrCr,
+} from './payment-voucher-build'
+import { buildPaymentVoucherNo, isPaymentVoucherNo, parsePaymentVoucherNo } from './expense-document-no'
+
+describe('payment voucher grouping', () => {
+  const base = {
+    amount: 54450,
+    vatAmount: 0,
+    whtAmount: 0,
+    accountCode: '115101',
+    accountName: 'Purchase Deposits',
+  }
+
+  it('groups same payee into one voucher', () => {
+    const groups = groupAccrualsForPaymentVouchers(
+      [
+        { id: 1, payeeCode: 'NEX', payeeName: 'NEX STEEL', documentNo: 'PV1', ...base },
+        { id: 2, payeeCode: 'NEX', payeeName: 'NEX STEEL', documentNo: 'PV2', amount: 3900 },
+      ],
+      { paymentMethod: 'transfer' }
+    )
+    expect(groups).toHaveLength(1)
+    expect(groups[0].lines).toHaveLength(2)
+    expect(groups[0].balanced).toBe(true)
+    expect(groups[0].lines[0].sourceDocumentNo).toBe('PV1')
+    expect(groups[0].lines[1].vatAmount).toBe(0)
+  })
+
+  it('auto-splits different payees', () => {
+    const groups = groupAccrualsForPaymentVouchers(
+      [
+        { id: 1, payeeCode: 'A', payeeName: 'Alpha', ...base },
+        { id: 2, payeeCode: 'B', payeeName: 'Beta', amount: 1000 },
+      ],
+      { paymentMethod: 'transfer' }
+    )
+    expect(groups).toHaveLength(2)
+    expect(groups.every((g) => g.balanced)).toBe(true)
+  })
+
+  it('forceSeparatePerItem creates one voucher each', () => {
+    const groups = groupAccrualsForPaymentVouchers(
+      [
+        { id: 1, payeeCode: 'A', payeeName: 'Alpha', ...base },
+        { id: 2, payeeCode: 'A', payeeName: 'Alpha', amount: 100 },
+      ],
+      { forceSeparatePerItem: true }
+    )
+    expect(groups).toHaveLength(2)
+  })
+
+  it('blocks already vouchered accruals', () => {
+    expect(() =>
+      groupAccrualsForPaymentVouchers([
+        { id: 9, payeeName: 'X', amount: 10, paymentVoucherId: 3 },
+      ])
+    ).toThrow(/ALREADY_VOUCHERED/)
+  })
+
+  it('keeps VAT and WHT per line and balances Dr/Cr', () => {
+    const groups = groupAccrualsForPaymentVouchers(
+      [
+        {
+          id: 1,
+          payeeName: 'Vendor',
+          amount: 1070,
+          vatAmount: 70,
+          whtAmount: 30,
+          accountCode: '5410',
+          accountName: 'Rent',
+          documentNo: 'PV2026110001',
+        },
+      ],
+      { paymentMethod: 'transfer' }
+    )
+    expect(groups).toHaveLength(1)
+    const line = groups[0].lines[0]
+    expect(line.vatAmount).toBe(70)
+    expect(line.whtAmount).toBe(30)
+    expect(line.netPayAmount).toBe(1040)
+    expect(groups[0].balanced).toBe(true)
+    const { drTotal, crTotal } = sumDrCr(groups[0].glLines)
+    expect(drTotal).toBe(crTotal)
+  })
+
+  it('normalizePayeeKey prefers vendor code', () => {
+    expect(normalizePayeeKey('ABC', 'Name')).toBe('code:abc')
+    expect(normalizePayeeKey('auto_1', 'Name')).toBe('name:name')
+  })
+})
+
+describe('PMV document no', () => {
+  it('builds and parses PMV numbers', () => {
+    const no = buildPaymentVoucherNo('202611', 1)
+    expect(no).toBe('PMV2026110001')
+    expect(isPaymentVoucherNo(no)).toBe(true)
+    expect(parsePaymentVoucherNo(no)).toEqual({ prefix: 'PMV', yyyymm: '202611', seq: 1 })
+  })
+})

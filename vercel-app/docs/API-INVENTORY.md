@@ -3,7 +3,7 @@
 > 이 파일은 `npm run api:inventory`로 생성합니다. 직접 수정하지 마세요.
 > 신규 라우트 규칙: [`.cursor/rules/api-route-conventions.mdc`](../../.cursor/rules/api-route-conventions.mdc) · 검사: `npm run api:check`
 
-- 라우트 수: **924**
+- 라우트 수: **929**
 - 도메인 그룹 수: **178** (평면 camelCase 라우트는 이름에서 동사를 뗀 첫 단어로 추정)
 - 외부 호출(웹훅·크론): **23** — 경로 변경 금지
 
@@ -44,8 +44,8 @@
 - [marketing](#marketing) (25)
 - [qr-table](#qr-table) (24)
 - [bank](#bank) (20)
+- [accounting](#accounting) (19)
 - [members](#members) (17)
-- [accounting](#accounting) (16)
 - [crm](#crm) (16)
 - [grab](#grab) (16)
 - [lineOa](#lineoa) (15)
@@ -56,13 +56,13 @@
 - [notice](#notice) (11)
 - [work](#work) (11)
 - [company](#company) (10)
+- [daily](#daily) (10)
 - [evaluation](#evaluation) (10)
 - [order](#order) (10)
+- [payroll](#payroll) (10)
 - [admin](#admin) (9)
 - [card](#card) (9)
-- [daily](#daily) (9)
 - [item](#item) (9)
-- [payroll](#payroll) (9)
 - [petty](#petty) (9)
 - [purchase](#purchase) (9)
 - [hr](#hr) (8)
@@ -587,6 +587,30 @@
 | `/api/updateBankTransaction` | POST |  |
 | `/api/updateBankTransactionInvoice` | POST |  |
 
+### accounting
+
+| 경로 | 메서드 | 비고 |
+|---|---|---|
+| `/api/accounting/audited-financial-statements` | GET |  |
+| `/api/accounting/backfill` | POST |  |
+| `/api/accounting/payment-vouchers` | OPTIONS, GET, POST |  |
+| `/api/accounting/payment-vouchers/[id]` | OPTIONS, GET, PATCH |  |
+| `/api/accounting/payment-vouchers/[id]/pdf` | OPTIONS, GET |  |
+| `/api/accounting/po-billing-rate-history` | GET |  |
+| `/api/exportAccountingComplianceAuditCsv` | GET |  |
+| `/api/getAccountingComplianceAuditLogs` | GET |  |
+| `/api/getAccountingComplianceAuditTrend` | GET |  |
+| `/api/getAccountingFilingPreferences` | GET |  |
+| `/api/getAccountingPeriodCloseStatus` | GET |  |
+| `/api/getAccountingPeriods` | GET |  |
+| `/api/getAccountingReconcile` | GET |  |
+| `/api/getAccountingReconciliation` | GET |  |
+| `/api/getAccountingWorkflowReminders` | GET |  |
+| `/api/getAccountingWorkflowStatus` | GET |  |
+| `/api/saveAccountingFilingPreferences` | POST |  |
+| `/api/saveAccountingWorkflowStatus` | POST |  |
+| `/api/setAccountingPeriodClosed` | POST |  |
+
 ### members
 
 | 경로 | 메서드 | 비고 |
@@ -608,27 +632,6 @@
 | `/api/members/line-sync` | POST |  |
 | `/api/members/point-line-notify` | GET, POST |  |
 | `/api/members/points-search` | GET |  |
-
-### accounting
-
-| 경로 | 메서드 | 비고 |
-|---|---|---|
-| `/api/accounting/audited-financial-statements` | GET |  |
-| `/api/accounting/backfill` | POST |  |
-| `/api/accounting/po-billing-rate-history` | GET |  |
-| `/api/exportAccountingComplianceAuditCsv` | GET |  |
-| `/api/getAccountingComplianceAuditLogs` | GET |  |
-| `/api/getAccountingComplianceAuditTrend` | GET |  |
-| `/api/getAccountingFilingPreferences` | GET |  |
-| `/api/getAccountingPeriodCloseStatus` | GET |  |
-| `/api/getAccountingPeriods` | GET |  |
-| `/api/getAccountingReconcile` | GET |  |
-| `/api/getAccountingReconciliation` | GET |  |
-| `/api/getAccountingWorkflowReminders` | GET |  |
-| `/api/getAccountingWorkflowStatus` | GET |  |
-| `/api/saveAccountingFilingPreferences` | POST |  |
-| `/api/saveAccountingWorkflowStatus` | POST |  |
-| `/api/setAccountingPeriodClosed` | POST |  |
 
 ### crm
 
@@ -812,6 +815,21 @@
 | `/api/saveCompanyHybridDocument` | POST |  |
 | `/api/saveCompanyHybridDocumentCategory` | POST |  |
 
+### daily
+
+| 경로 | 메서드 | 비고 |
+|---|---|---|
+| `/api/closeDailyPlan` | POST |  |
+| `/api/dailyPlanVisits` | GET, POST |  |
+| `/api/generateDailyPlans` | POST |  |
+| `/api/getDailyPlanBoard` | GET |  |
+| `/api/getDailyPlanScoreSummary` | GET |  |
+| `/api/getDailyPlanTimeSummary` | GET |  |
+| `/api/getDailyPlanWeek` | GET |  |
+| `/api/saveDailyPlanAssignment` | POST |  |
+| `/api/submitDailyClose` | POST |  |
+| `/api/updateDailyPlanItem` | POST |  |
+
 ### evaluation
 
 | 경로 | 메서드 | 비고 |
@@ -842,6 +860,21 @@
 | `/api/updateOrderDeliveryDates` | POST |  |
 | `/api/updateOrderDeliveryStatus` | POST |  |
 
+### payroll
+
+| 경로 | 메서드 | 비고 |
+|---|---|---|
+| `/api/getPayrollCalc` | GET |  |
+| `/api/getPayrollPreview` | GET |  |
+| `/api/getPayrollRecords` | GET |  |
+| `/api/getPayrollWhtTinGaps` | GET |  |
+| `/api/payrollCycle` | GET, POST |  |
+| `/api/payrollDutyScoreRules` | GET, POST |  |
+| `/api/payrollHazGradeRules` | GET, POST |  |
+| `/api/savePayroll` | POST |  |
+| `/api/sendPayrollStatementEmail` | POST |  |
+| `/api/syncPayrollSsoExpenseAccruals` | POST |  |
+
 ### admin
 
 | 경로 | 메서드 | 비고 |
@@ -870,20 +903,6 @@
 | `/api/saveCardBillAllocation` | POST |  |
 | `/api/saveCardTransaction` | POST |  |
 
-### daily
-
-| 경로 | 메서드 | 비고 |
-|---|---|---|
-| `/api/closeDailyPlan` | POST |  |
-| `/api/dailyPlanVisits` | GET, POST |  |
-| `/api/generateDailyPlans` | POST |  |
-| `/api/getDailyPlanBoard` | GET |  |
-| `/api/getDailyPlanTimeSummary` | GET |  |
-| `/api/getDailyPlanWeek` | GET |  |
-| `/api/saveDailyPlanAssignment` | POST |  |
-| `/api/submitDailyClose` | POST |  |
-| `/api/updateDailyPlanItem` | POST |  |
-
 ### item
 
 | 경로 | 메서드 | 비고 |
@@ -897,20 +916,6 @@
 | `/api/saveItemCategory` | POST |  |
 | `/api/saveItemVendors` | POST |  |
 | `/api/updateItemOrderDisabled` | POST |  |
-
-### payroll
-
-| 경로 | 메서드 | 비고 |
-|---|---|---|
-| `/api/getPayrollCalc` | GET |  |
-| `/api/getPayrollPreview` | GET |  |
-| `/api/getPayrollRecords` | GET |  |
-| `/api/getPayrollWhtTinGaps` | GET |  |
-| `/api/payrollCycle` | GET, POST |  |
-| `/api/payrollHazGradeRules` | GET, POST |  |
-| `/api/savePayroll` | POST |  |
-| `/api/sendPayrollStatementEmail` | POST |  |
-| `/api/syncPayrollSsoExpenseAccruals` | POST |  |
 
 ### petty
 

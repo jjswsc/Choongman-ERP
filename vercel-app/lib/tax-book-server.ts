@@ -81,12 +81,24 @@ export async function loadTaxBookJournalHeads(input: {
   yearMonth?: string
   fromMonth?: string
   toMonth?: string
+  /** 일 단위 시작 (YYYY-MM-DD) — 있으면면 월 범위보다 우선 */
+  fromDate?: string
+  /** 일 단위 종료 (YYYY-MM-DD) */
+  toDate?: string
 }): Promise<{ schemaReady: boolean; heads: JournalHead[] }> {
   const entity = String(input.taxEntityCode || '').trim()
-  const range = resolveTaxBookMonthRange(input.fromMonth || input.yearMonth || '', input.toMonth || input.yearMonth || input.fromMonth)
-  if (!range.ok) throw new Error(range.error)
-  const startStr = range.startDate
-  const endStr = range.endDate
+  let startStr = String(input.fromDate || '').slice(0, 10)
+  let endStr = String(input.toDate || '').slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startStr) || !/^\d{4}-\d{2}-\d{2}$/.test(endStr)) {
+    const range = resolveTaxBookMonthRange(
+      input.fromMonth || input.yearMonth || '',
+      input.toMonth || input.yearMonth || input.fromMonth
+    )
+    if (!range.ok) throw new Error(range.error)
+    startStr = range.startDate
+    endStr = range.endDate
+  }
+  if (endStr < startStr) throw new Error('RANGE_ORDER')
   if (!entity) return { schemaReady: true, heads: [] }
   const filter = [
     `book=eq.${TAX_BOOK}`,

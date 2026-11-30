@@ -70,6 +70,9 @@ import { ExpensePlanMobileList } from "@/components/erp/expense-plan-mobile-list
 import { ExpensePlanDesktopList } from "@/components/erp/expense-plan-desktop-list"
 import { ExpensePlanPaySheet } from "@/components/erp/expense-plan-pay-sheet"
 import { ExpenseBankTransferView } from "@/components/erp/expense-bank-transfer-view"
+import { PaymentVoucherCreateSheet } from "@/components/erp/payment-voucher-create-sheet"
+import { PaymentVoucherPreview } from "@/components/erp/payment-voucher-preview"
+import { PaymentVoucherHistoryTab } from "@/components/erp/payment-voucher-history-tab"
 import {
   findBankAccountForStore,
   formatBankAccountLabel,
@@ -146,8 +149,17 @@ export function ExpenseManagementTab() {
   const allowExpenseUrlSync =
     pageActive && (pathname || "").startsWith("/admin/expense-management")
 
-  const initialTab = searchParams.get("tab") === "expenseRegister" ? "expenseRegister" : searchParams.get("tab") === "expenseSearch" ? "expenseSearch" : searchParams.get("tab") === "card" ? "card" : "plan"
-  const [tab, setTab] = React.useState<"plan" | "expenseRegister" | "expenseSearch" | "card">(initialTab)
+  const initialTab =
+    searchParams.get("tab") === "expenseRegister"
+      ? "expenseRegister"
+      : searchParams.get("tab") === "expenseSearch"
+        ? "expenseSearch"
+        : searchParams.get("tab") === "card"
+          ? "card"
+          : searchParams.get("tab") === "pmv"
+            ? "pmv"
+            : "plan"
+  const [tab, setTab] = React.useState<"plan" | "expenseRegister" | "expenseSearch" | "card" | "pmv">(initialTab)
 
   React.useEffect(() => {
     // keep-alive 숨김·soft 표시 중에는 다른 탭 URL의 ?tab= 을 읽지 않음
@@ -156,6 +168,7 @@ export function ExpenseManagementTab() {
     if (tabParam === "expenseRegister") setTab("expenseRegister")
     else if (tabParam === "expenseSearch") setTab("expenseSearch")
     else if (tabParam === "card") setTab("card")
+    else if (tabParam === "pmv") setTab("pmv")
     else if (tabParam === "plan") setTab("plan")
   }, [allowExpenseUrlSync, searchParams])
 
@@ -207,6 +220,9 @@ export function ExpenseManagementTab() {
   const [cleaningNoStore, setCleaningNoStore] = React.useState(false)
   const [attachmentPreview, setAttachmentPreview] = React.useState<{ urls: string[]; title: string } | null>(null)
   const [updatingInvoiceAccrualId, setUpdatingInvoiceAccrualId] = React.useState<number | null>(null)
+  const [selectedPlanIds, setSelectedPlanIds] = React.useState<Set<number>>(() => new Set())
+  const [pmvCreateOpen, setPmvCreateOpen] = React.useState(false)
+  const [pmvPreviewId, setPmvPreviewId] = React.useState<number | null>(null)
   const [subjects, setSubjects] = React.useState<AccountSubjectItem[]>([])
   const [subjectEnglishNames, setSubjectEnglishNames] = React.useState<Record<number, string>>({})
   const [memoTransMap, setMemoTransMap] = React.useState<Record<string, string>>({})
@@ -1044,6 +1060,31 @@ export function ExpenseManagementTab() {
     })
   }, [])
 
+  const togglePlanSelect = React.useCallback((id: number, checked: boolean) => {
+    setSelectedPlanIds((prev) => {
+      const next = new Set(prev)
+      if (checked) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }, [])
+
+  const togglePlanSelectAll = React.useCallback((ids: number[], checked: boolean) => {
+    setSelectedPlanIds((prev) => {
+      const next = new Set(prev)
+      for (const id of ids) {
+        if (checked) next.add(id)
+        else next.delete(id)
+      }
+      return next
+    })
+  }, [])
+
+  const selectedPlanRows = React.useMemo(() => {
+    const all = [...expensePlans, ...purchasePlans]
+    return all.filter((r) => selectedPlanIds.has(r.id) && !r.paymentVoucherId)
+  }, [expensePlans, purchasePlans, selectedPlanIds])
+
   const expensePlanListSharedProps = {
     tt,
     getPayeeLine,
@@ -1058,6 +1099,10 @@ export function ExpenseManagementTab() {
     deletingPlanId,
     approvalEditById,
     updatingInvoiceAccrualId,
+    selectedIds: selectedPlanIds,
+    onToggleSelect: togglePlanSelect,
+    onToggleSelectAll: togglePlanSelectAll,
+    onOpenPaymentVoucher: (voucherId: number) => setPmvPreviewId(voucherId),
     onPlanDetail: setPlanDetailRow,
     onEdit: navigateToEditInRegister,
     onPay: openPaySheet,
@@ -1084,6 +1129,9 @@ export function ExpenseManagementTab() {
     deletingPlanId,
     approvalEditById,
     updatingInvoiceAccrualId,
+    selectedIds: selectedPlanIds,
+    onToggleSelect: togglePlanSelect,
+    onOpenPaymentVoucher: (voucherId: number) => setPmvPreviewId(voucherId),
     onPlanDetail: setPlanDetailRow,
     onEdit: navigateToEditInRegister,
     onPay: openPaySheet,
@@ -1127,7 +1175,12 @@ export function ExpenseManagementTab() {
 
   return (
     <div className="space-y-4">
-      <Tabs value={tab} onValueChange={(v) => setTab(v as "plan" | "expenseRegister" | "expenseSearch" | "card")} preserveInactiveTabs={false} className={adminTabsRootCn}>
+      <Tabs
+        value={tab}
+        onValueChange={(v) => setTab(v as "plan" | "expenseRegister" | "expenseSearch" | "card" | "pmv")}
+        preserveInactiveTabs={false}
+        className={adminTabsRootCn}
+      >
         <AdminTabsBarWithHelp>
               <TabsList className={adminTabsListRowCn}>
               <TabsTrigger value="plan" className={adminTabsTriggerCn}>
@@ -1138,6 +1191,9 @@ export function ExpenseManagementTab() {
               </TabsTrigger>
               <TabsTrigger value="expenseSearch" className={adminTabsTriggerCn}>
                 {tt("expenseRegisterSearchTab", "Expense Search")}
+              </TabsTrigger>
+              <TabsTrigger value="pmv" className={adminTabsTriggerCn}>
+                {tt("pmvHistoryTab", "Payment Vouchers")}
               </TabsTrigger>
               <TabsTrigger value="card" className={adminTabsTriggerCn}>
                 {tt("cardManagementTab", "Card Management")}
@@ -1380,6 +1436,25 @@ export function ExpenseManagementTab() {
                 {cleaningNoStore ? tt("loading", "...") : tt("expenseCleanNoStore", "Clean No-Store Plans")}
               </Button>
             ) : null}
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              {selectedPlanRows.length > 0 ? (
+                <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary tabular-nums">
+                  {tt("pmvSelectedCount", "{{n}} selected").replace(
+                    "{{n}}",
+                    String(selectedPlanRows.length)
+                  )}
+                </span>
+              ) : null}
+              <Button
+                size="sm"
+                variant={selectedPlanRows.length > 0 ? "default" : "secondary"}
+                className="h-9"
+                disabled={selectedPlanRows.length === 0}
+                onClick={() => setPmvCreateOpen(true)}
+              >
+                {tt("pmvCreateBtn", "Create Payment Voucher")}
+              </Button>
+            </div>
           </div>
 
           {planSegment === "pay" && payListMode === "transfer" ? (
@@ -1623,10 +1698,35 @@ export function ExpenseManagementTab() {
           <ExpenseRegisterSearchTab />
         </TabsContent>
 
+        <TabsContent value="pmv" className={adminTabsContentCn}>
+          <PaymentVoucherHistoryTab tt={tt} />
+        </TabsContent>
+
         <TabsContent value="card" className={adminTabsContentCn}>
           <CardManagementTab />
         </TabsContent>
       </Tabs>
+
+      <PaymentVoucherCreateSheet
+        open={pmvCreateOpen}
+        rows={selectedPlanRows}
+        companyName={transferCompanyName}
+        tt={tt}
+        onOpenChange={setPmvCreateOpen}
+        onCreated={(vouchers) => {
+          setSelectedPlanIds(new Set())
+          void loadPlans()
+          if (vouchers[0]?.id) setPmvPreviewId(vouchers[0].id)
+        }}
+      />
+      <PaymentVoucherPreview
+        open={pmvPreviewId != null}
+        voucherId={pmvPreviewId}
+        tt={tt}
+        onOpenChange={(o) => {
+          if (!o) setPmvPreviewId(null)
+        }}
+      />
 
       <Dialog open={payAllOpen} onOpenChange={(open) => !open && setPayAllOpen(false)}>
         <DialogContent className="max-w-md">

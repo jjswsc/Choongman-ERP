@@ -30,7 +30,9 @@ function isMissingAccountColumnError(e: unknown): boolean {
     msg.includes('42703') ||
     msg.includes('asset_account_code') ||
     msg.includes('accumulated_depreciation_account_code') ||
-    msg.includes('depreciation_expense_account_code')
+    msg.includes('depreciation_expense_account_code') ||
+    msg.includes('asset_type') ||
+    msg.includes('ready_to_use_date')
   )
 }
 
@@ -39,6 +41,8 @@ function stripAccountColumns<T extends Record<string, unknown>>(payload: T): T {
   delete next.asset_account_code
   delete next.accumulated_depreciation_account_code
   delete next.depreciation_expense_account_code
+  delete next.asset_type
+  delete next.ready_to_use_date
   return next
 }
 
@@ -97,6 +101,11 @@ export async function POST(request: NextRequest) {
       body.depreciationExpenseAccountCode || body.depreciation_expense_account_code,
       '5500'
     )
+    const assetType = String(body.assetType || body.asset_type || '').trim() || null
+    const readyToUseDateRaw = String(body.readyToUseDate || body.ready_to_use_date || '').slice(0, 10)
+    const readyToUseDate = /^\d{4}-\d{2}-\d{2}$/.test(readyToUseDateRaw)
+      ? readyToUseDateRaw
+      : acquisitionDate || null
 
     if (action === 'delete') {
       if (!hasOfficeStaffScope(authRole, authStore)) {
@@ -392,6 +401,8 @@ export async function POST(request: NextRequest) {
           asset_account_code: assetAccountCode,
           accumulated_depreciation_account_code: accumulatedDepreciationAccountCode,
           depreciation_expense_account_code: depreciationExpenseAccountCode,
+          asset_type: assetType,
+          ready_to_use_date: readyToUseDate,
           updated_at: new Date().toISOString(),
         })
       } catch (e) {
@@ -412,6 +423,8 @@ export async function POST(request: NextRequest) {
             asset_account_code: assetAccountCode,
             accumulated_depreciation_account_code: accumulatedDepreciationAccountCode,
             depreciation_expense_account_code: depreciationExpenseAccountCode,
+            asset_type: assetType,
+            ready_to_use_date: readyToUseDate,
             updated_at: new Date().toISOString(),
           })
         )
@@ -457,6 +470,8 @@ export async function POST(request: NextRequest) {
         asset_account_code: assetAccountCode,
         accumulated_depreciation_account_code: accumulatedDepreciationAccountCode,
         depreciation_expense_account_code: depreciationExpenseAccountCode,
+        asset_type: assetType,
+        ready_to_use_date: readyToUseDate,
       })) as { id?: number }[]
       insertedId = Number(inserted?.[0]?.id || 0)
     } catch (e) {
@@ -477,6 +492,8 @@ export async function POST(request: NextRequest) {
           asset_account_code: assetAccountCode,
           accumulated_depreciation_account_code: accumulatedDepreciationAccountCode,
           depreciation_expense_account_code: depreciationExpenseAccountCode,
+          asset_type: assetType,
+          ready_to_use_date: readyToUseDate,
         })
       )) as { id?: number }[]
       insertedId = Number(inserted?.[0]?.id || 0)

@@ -37,6 +37,8 @@ export async function saveFixedAsset(params: {
   assetAccountCode?: string
   accumulatedDepreciationAccountCode?: string
   depreciationExpenseAccountCode?: string
+  assetType?: string
+  readyToUseDate?: string
   /** true = 기초잔액 전용(지급예정·취득분개 없음) */
   openingBalanceOnly?: boolean
 }) {

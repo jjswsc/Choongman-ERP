@@ -34,7 +34,24 @@ import {
   ExternalLink,
   Link2,
   FileSpreadsheet,
+  CalendarRange,
 } from "lucide-react"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  FIXED_ASSET_TYPES,
+  buildDepreciationSchedule,
+  getFixedAssetType,
+  resolveFixedAssetTypeByAssetAccount,
+  straightLineDepreciationRatePct,
+  usefulLifeMonthsToYears,
+  usefulLifeYearsToMonths,
+  type FixedAssetTypeCode,
+} from "@/lib/fixed-asset-types"
 import { useStoreList } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
 import { useLang } from "@/lib/lang-context"
@@ -76,7 +93,10 @@ const EMPTY_ASSET_FORM = {
   acquisitionCost: "",
   residualRate: "0",
   usefulLifeMonths: "60",
-  assetAccountCode: "1460",
+  usefulLifeYears: "5",
+  assetType: "office_equipment" as FixedAssetTypeCode,
+  readyToUseDate: "",
+  assetAccountCode: "1461",
   accumulatedDepreciationAccountCode: "1470",
   depreciationExpenseAccountCode: "5500",
   memo: "",
@@ -90,6 +110,7 @@ type FixedAssetRow = {
   store_name?: string
   acquisition_date?: string
   acquisition_cost?: number
+  residual_rate?: number
   useful_life_months?: number
   status?: string
   disposed_at?: string | null
@@ -97,6 +118,8 @@ type FixedAssetRow = {
   asset_account_code?: string | null
   accumulated_depreciation_account_code?: string | null
   depreciation_expense_account_code?: string | null
+  asset_type?: string | null
+  ready_to_use_date?: string | null
   disposed_proceeds?: number | null
   disposal_gain_loss_amount?: number | null
   disposal_journal_entry_id?: number | null
@@ -161,6 +184,30 @@ export function DepreciationTab() {
   const [editingId, setEditingId] = React.useState<number | null>(null)
   const [form, setForm] = React.useState({ ...EMPTY_ASSET_FORM })
   const [saving, setSaving] = React.useState(false)
+  const [scheduleAsset, setScheduleAsset] = React.useState<FixedAssetRow | null>(null)
+
+  const assetTypeLabel = React.useCallback(
+    (code: string | null | undefined) => {
+      const def = getFixedAssetType(code)
+      if (lang === "th") return def.nameTh
+      if (lang === "en") return def.nameEn
+      return def.nameKo
+    },
+    [lang]
+  )
+
+  const applyAssetTypeToForm = React.useCallback((typeCode: FixedAssetTypeCode) => {
+    const def = getFixedAssetType(typeCode)
+    setForm((f) => ({
+      ...f,
+      assetType: def.code,
+      usefulLifeYears: String(def.defaultUsefulLifeYears),
+      usefulLifeMonths: String(usefulLifeYearsToMonths(def.defaultUsefulLifeYears)),
+      assetAccountCode: def.assetAccountCode,
+      accumulatedDepreciationAccountCode: def.accumDepAccountCode,
+      depreciationExpenseAccountCode: def.expenseAccountCode,
+    }))
+  }, [])
 
   const resetAssetForm = React.useCallback(() => {
     setEditingId(null)
@@ -171,17 +218,28 @@ export function DepreciationTab() {
   const fillFormFromAsset = React.useCallback((a: FixedAssetRow) => {
     setEditingId(a.id ?? null)
     setShowLegacyCreateForm(false)
+    const months = Number(a.useful_life_months) || 60
+    const typeDef = a.asset_type
+      ? getFixedAssetType(a.asset_type)
+      : resolveFixedAssetTypeByAssetAccount(a.asset_account_code)
     setForm({
       assetCode: a.asset_code || "",
       name: a.name || "",
       storeName: a.store_name || "All",
       acquisitionDate: a.acquisition_date || "",
       acquisitionCost: String(a.acquisition_cost ?? ""),
-      residualRate: "0",
-      usefulLifeMonths: String(a.useful_life_months ?? 60),
-      assetAccountCode: String(a.asset_account_code || "1460"),
-      accumulatedDepreciationAccountCode: String(a.accumulated_depreciation_account_code || "1470"),
-      depreciationExpenseAccountCode: String(a.depreciation_expense_account_code || "5500"),
+      residualRate: String(a.residual_rate ?? 0),
+      usefulLifeMonths: String(months),
+      usefulLifeYears: String(usefulLifeMonthsToYears(months)),
+      assetType: typeDef.code,
+      readyToUseDate: String(a.ready_to_use_date || a.acquisition_date || "").slice(0, 10),
+      assetAccountCode: String(a.asset_account_code || typeDef.assetAccountCode),
+      accumulatedDepreciationAccountCode: String(
+        a.accumulated_depreciation_account_code || typeDef.accumDepAccountCode
+      ),
+      depreciationExpenseAccountCode: String(
+        a.depreciation_expense_account_code || typeDef.expenseAccountCode
+      ),
       memo: a.memo || "",
       openingBalanceOnly: false,
     })
@@ -298,8 +356,13 @@ export function DepreciationTab() {
   const accountOptions = React.useMemo(() => {
     const uniq = new Map<string, AccountSubjectItem>()
     const defaultCodes: { code: string; type: string }[] = [
-      { code: "1460", type: "asset" },
+      { code: "1461", type: "asset" },
+      { code: "1462", type: "asset" },
+      { code: "1463", type: "asset" },
+      { code: "1490", type: "asset" },
       { code: "1470", type: "asset" },
+      { code: "1471", type: "asset" },
+      { code: "1473", type: "asset" },
       { code: "5500", type: "expense" },
       { code: "4110", type: "revenue" },
       { code: "5520", type: "expense" },
@@ -430,11 +493,13 @@ export function DepreciationTab() {
       tt("dep_assetName", "Asset name"),
       t("pL_store"),
       tt("dep_listStatus", "Status"),
+      tt("dep_assetType", "Asset type"),
       tt("dep_acquisitionDate", "Acquisition date"),
+      tt("dep_readyToUseDate", "Ready-to-use date"),
       tt("dep_acquisitionCost", "Acquisition cost"),
       tt("dep_accumDepreciation", "Accum. depreciation"),
       tt("dep_bookValue", "Book value"),
-      tt("dep_usefulLifeMonths", "Useful life (months)"),
+      tt("dep_usefulLifeYears", "Useful life (years)"),
       tt("dep_paymentPlanCol", "Payment plan"),
     ]
     const rows: (string | number)[][] = [headers]
@@ -453,11 +518,13 @@ export function DepreciationTab() {
         a.listStatus === "active"
           ? tt("dep_statusActive", "Active")
           : tt("dep_statusDisposed", "Disposed"),
+        assetTypeLabel(a.asset_type || a.asset_account_code),
         a.acquisition_date || "",
+        String(a.ready_to_use_date || a.acquisition_date || "").slice(0, 10),
         cost,
         accum,
         book,
-        a.useful_life_months ?? "",
+        usefulLifeMonthsToYears(Number(a.useful_life_months) || 0),
         linked
           ? tt("dep_paymentPlanLinked", "Linked")
           : tt("dep_paymentPlanUnlinked", "Unlinked"),
@@ -482,6 +549,7 @@ ${rows
     appliedAcqDateFrom,
     appliedAcqDateTo,
     normalizeAcqPeriod,
+    assetTypeLabel,
     t,
     tt,
   ])
@@ -583,10 +651,12 @@ ${rows
         acquisitionDate: form.acquisitionDate,
         acquisitionCost: cost,
         residualRate: Number(form.residualRate) || 0,
-        usefulLifeMonths: Number(form.usefulLifeMonths) || 60,
+        usefulLifeMonths: Number(form.usefulLifeMonths) || usefulLifeYearsToMonths(Number(form.usefulLifeYears) || 5),
         assetAccountCode: form.assetAccountCode,
         accumulatedDepreciationAccountCode: form.accumulatedDepreciationAccountCode,
         depreciationExpenseAccountCode: form.depreciationExpenseAccountCode,
+        assetType: form.assetType,
+        readyToUseDate: form.readyToUseDate || form.acquisitionDate,
         memo: form.memo.trim() || undefined,
         openingBalanceOnly: !editingId ? !!form.openingBalanceOnly : undefined,
       })
@@ -927,11 +997,13 @@ ${rows
                       <th className="py-2 px-2 text-left">{t("dep_assetName")}</th>
                       <th className="py-2 px-2 text-left">{t("pL_store")}</th>
                       <th className="py-2 px-2 text-center">{tt("dep_listStatus", "Status")}</th>
+                      <th className="py-2 px-2 text-left">{tt("dep_assetType", "Asset type")}</th>
                       <th className="py-2 px-2 text-right">{t("dep_acquisitionDate")}</th>
+                      <th className="py-2 px-2 text-right">{tt("dep_readyToUseDate", "Ready-to-use date")}</th>
                       <th className="py-2 px-2 text-right">{t("dep_acquisitionCost")}</th>
                       <th className="py-2 px-2 text-right">{tt("dep_accumDepreciation", "Accum. depreciation")}</th>
                       <th className="py-2 px-2 text-right">{tt("dep_bookValue", "Book value")}</th>
-                      <th className="py-2 px-2 text-right">{t("dep_usefulLifeMonths")}</th>
+                      <th className="py-2 px-2 text-right">{tt("dep_usefulLifeYears", "Useful life (years)")}</th>
                       <th className="py-2 px-2 text-center">{tt("dep_paymentPlanCol", "Payment plan")}</th>
                       <th className="py-2 px-2 text-left">{tt("dep_accountMapping", "Account Mapping")}</th>
                       <th className="py-2 px-2 text-center">{t("actions")}</th>
@@ -965,7 +1037,13 @@ ${rows
                               : tt("dep_statusDisposed", "Disposed")}
                           </span>
                         </td>
+                        <td className="py-2 px-2 whitespace-nowrap text-sm">
+                          {assetTypeLabel(a.asset_type || a.asset_account_code)}
+                        </td>
                         <td className="py-2 px-2 text-right whitespace-nowrap">{a.acquisition_date || "-"}</td>
+                        <td className="py-2 px-2 text-right whitespace-nowrap">
+                          {String(a.ready_to_use_date || a.acquisition_date || "-").slice(0, 10)}
+                        </td>
                         <td className="py-2 px-2 text-right font-mono whitespace-nowrap">
                           {formatBaht(cost)}
                         </td>
@@ -976,7 +1054,10 @@ ${rows
                           {formatBaht(book)}
                         </td>
                         <td className="py-2 px-2 text-right whitespace-nowrap">
-                          {a.useful_life_months} {t("dep_months")}
+                          {usefulLifeMonthsToYears(Number(a.useful_life_months) || 0)}
+                          <span className="ml-1 text-xs text-muted-foreground">
+                            ({a.useful_life_months} {t("dep_months")})
+                          </span>
                         </td>
                         <td className="py-2 px-2 text-center">
                           {a.listStatus === "active" && !paymentLinked ? (
@@ -1002,6 +1083,14 @@ ${rows
                         </td>
                         <td className="py-2 px-2 text-center">
                           <div className="inline-flex items-center justify-center gap-0.5">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setScheduleAsset(a)}
+                              title={tt("dep_viewSchedule", "Depreciation schedule")}
+                            >
+                              <CalendarRange className="h-4 w-4" />
+                            </Button>
                             <Button size="sm" variant="ghost" onClick={() => fillFormFromAsset(a)}>
                               <Pencil className="h-4 w-4" />
                             </Button>
@@ -1092,11 +1181,38 @@ ${rows
                         ))}
                       </SelectContent>
                     </Select>
+                    <Select
+                      value={form.assetType}
+                      onValueChange={(v) => applyAssetTypeToForm(v as FixedAssetTypeCode)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder={tt("dep_assetType", "Asset type")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {FIXED_ASSET_TYPES.map((type) => (
+                          <SelectItem key={type.code} value={type.code}>
+                            {assetTypeLabel(type.code)} ({type.assetAccountCode})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <Input
                       type="date"
                       placeholder={t("dep_acquisitionDate")}
                       value={form.acquisitionDate}
-                      onChange={(e) => setForm((f) => ({ ...f, acquisitionDate: e.target.value }))}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          acquisitionDate: e.target.value,
+                          readyToUseDate: f.readyToUseDate || e.target.value,
+                        }))
+                      }
+                    />
+                    <Input
+                      type="date"
+                      placeholder={tt("dep_readyToUseDate", "Ready-to-use date")}
+                      value={form.readyToUseDate}
+                      onChange={(e) => setForm((f) => ({ ...f, readyToUseDate: e.target.value }))}
                     />
                     <Input
                       placeholder={t("dep_acquisitionCost")}
@@ -1109,10 +1225,27 @@ ${rows
                       onChange={(e) => setForm((f) => ({ ...f, residualRate: e.target.value }))}
                     />
                     <Input
-                      placeholder={t("dep_usefulLifeMonths")}
-                      value={form.usefulLifeMonths}
-                      onChange={(e) => setForm((f) => ({ ...f, usefulLifeMonths: e.target.value }))}
+                      placeholder={tt("dep_usefulLifeYears", "Useful life (years)")}
+                      value={form.usefulLifeYears}
+                      onChange={(e) => {
+                        const years = e.target.value
+                        const months = usefulLifeYearsToMonths(Number(years) || 0)
+                        setForm((f) => ({
+                          ...f,
+                          usefulLifeYears: years,
+                          usefulLifeMonths: String(months),
+                        }))
+                      }}
                     />
+                    <div className="rounded-md border px-2 py-1.5 text-xs text-muted-foreground">
+                      {tt("dep_depRatePct", "Depreciation rate %")}:{" "}
+                      <span className="font-mono text-foreground">
+                        {straightLineDepreciationRatePct(Number(form.usefulLifeYears) || 5)}%
+                      </span>
+                      <span className="ml-2">
+                        ({form.usefulLifeMonths} {t("dep_months")})
+                      </span>
+                    </div>
                     <Select
                       value={form.assetAccountCode}
                       onValueChange={(v) => setForm((f) => ({ ...f, assetAccountCode: v }))}
@@ -1428,6 +1561,74 @@ ${rows
           </Tabs>
         </CardContent>
       </Card>
+
+      <Dialog open={scheduleAsset != null} onOpenChange={(open) => !open && setScheduleAsset(null)}>
+        <DialogContent className="max-h-[min(85vh,720px)] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {tt("dep_scheduleTitle", "Full-life depreciation schedule")}
+              {scheduleAsset?.name ? ` · ${scheduleAsset.name}` : ""}
+            </DialogTitle>
+          </DialogHeader>
+          {scheduleAsset ? (
+            (() => {
+              const ready = String(
+                scheduleAsset.ready_to_use_date || scheduleAsset.acquisition_date || ""
+              ).slice(0, 10)
+              const schedule = buildDepreciationSchedule({
+                acquisitionCost: Number(scheduleAsset.acquisition_cost) || 0,
+                residualRate: Number(scheduleAsset.residual_rate) || 0,
+                usefulLifeMonths: Number(scheduleAsset.useful_life_months) || 60,
+                readyToUseDate: ready,
+              })
+              return (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-3 text-sm">
+                    <span>
+                      {tt("dep_readyToUseDate", "Ready-to-use date")}:{" "}
+                      <span className="font-medium">{ready || "-"}</span>
+                    </span>
+                    <span>
+                      {tt("dep_scheduleEnd", "Depreciation end date")}:{" "}
+                      <span className="font-medium">{schedule.endDate}</span>
+                    </span>
+                    <span>
+                      {tt("dep_monthlyDep", "Monthly depreciation")}:{" "}
+                      <span className="font-mono font-medium">{formatBaht(schedule.monthlyFull)}</span>
+                    </span>
+                    <span>
+                      {tt("dep_yearlyDep", "Yearly depreciation")}:{" "}
+                      <span className="font-mono font-medium">{formatBaht(schedule.yearlyFull)}</span>
+                    </span>
+                  </div>
+                  <AdminTableScroll hint={false} className="max-h-[50vh] rounded-md border">
+                    <table className="w-full text-sm">
+                      <thead className="sticky top-0 bg-background">
+                        <tr className="border-b text-muted-foreground">
+                          <th className="px-2 py-1.5 text-left">{tt("dep_scheduleMonth", "Year-month")}</th>
+                          <th className="px-2 py-1.5 text-right">{tt("dep_scheduleAmount", "Month amount")}</th>
+                          <th className="px-2 py-1.5 text-right">{tt("dep_scheduleAccum", "Accumulated")}</th>
+                          <th className="px-2 py-1.5 text-right">{tt("dep_scheduleNbv", "Book value")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {schedule.rows.map((row) => (
+                          <tr key={row.yearMonth} className="border-b">
+                            <td className="px-2 py-1.5 tabular-nums">{row.yearMonth}</td>
+                            <td className="px-2 py-1.5 text-right font-mono">{formatBaht(row.amount)}</td>
+                            <td className="px-2 py-1.5 text-right font-mono">{formatBaht(row.accum)}</td>
+                            <td className="px-2 py-1.5 text-right font-mono">{formatBaht(row.nbv)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </AdminTableScroll>
+                </div>
+              )
+            })()
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

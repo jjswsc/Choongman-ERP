@@ -1,0 +1,49 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { requireAuth } from '@/lib/verify-auth'
+import { getPaymentVoucherDetail } from '@/lib/payment-voucher-server'
+import { buildPaymentVoucherPdfPack } from '@/lib/payment-voucher-pdf'
+
+type Ctx = { params: Promise<{ id: string }> }
+
+export async function OPTIONS() {
+  return new NextResponse(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    },
+  })
+}
+
+export async function GET(request: NextRequest, ctx: Ctx) {
+  try {
+    const authResult = await requireAuth(request, 'any')
+    if (authResult.errorResponse) {
+      authResult.errorResponse.headers.set('Access-Control-Allow-Origin', '*')
+      return authResult.errorResponse
+    }
+    const { id } = await ctx.params
+    const voucherId = Math.floor(Number(id) || 0)
+    if (!voucherId) {
+      return NextResponse.json({ success: false, message: 'id required' }, { status: 400 })
+    }
+    const detail = await getPaymentVoucherDetail(voucherId)
+    const pack = await buildPaymentVoucherPdfPack(detail)
+    return new NextResponse(Buffer.from(pack.bytes), {
+      status: 200,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="${pack.filename}"`,
+        'X-PMV-Warnings': pack.warnings.slice(0, 5).join('|'),
+      },
+    })
+  } catch (e) {
+    console.error('GET payment-vouchers/[id]/pdf:', e)
+    return NextResponse.json(
+      { success: false, message: e instanceof Error ? e.message : 'pdf failed' },
+      { status: 500, headers: { 'Access-Control-Allow-Origin': '*' } }
+    )
+  }
+}

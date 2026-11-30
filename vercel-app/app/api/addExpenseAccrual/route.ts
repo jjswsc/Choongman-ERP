@@ -520,6 +520,9 @@ export async function POST(request: NextRequest) {
           acquisitionDate: expenseDate,
           acquisitionCost: amount,
           usefulLifeMonths,
+          usefulLifeYears: body.usefulLifeYears != null ? Number(body.usefulLifeYears) : undefined,
+          assetType: body.assetType || body.asset_type || null,
+          readyToUseDate: String(body.readyToUseDate || body.ready_to_use_date || expenseDate).slice(0, 10),
           memo: memo || null,
           assetAccountCode: subjectCode || '1490',
         })

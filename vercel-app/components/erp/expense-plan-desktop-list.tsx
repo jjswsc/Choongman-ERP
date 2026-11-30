@@ -35,6 +35,10 @@ export type ExpensePlanDesktopListProps = {
   deletingPlanId: number | null
   approvalEditById: Record<number, boolean>
   updatingInvoiceAccrualId: number | null
+  selectedIds?: Set<number>
+  onToggleSelect?: (id: number, checked: boolean) => void
+  onToggleSelectAll?: (ids: number[], checked: boolean) => void
+  onOpenPaymentVoucher?: (voucherId: number) => void
   onPlanDetail: (r: ExpenseAccrualPlanItem) => void
   onEdit: (r: ExpenseAccrualPlanItem) => void
   onPay: (r: ExpenseAccrualPlanItem) => void
@@ -62,6 +66,10 @@ export function ExpensePlanDesktopList({
   deletingPlanId,
   approvalEditById,
   updatingInvoiceAccrualId,
+  selectedIds,
+  onToggleSelect,
+  onToggleSelectAll,
+  onOpenPaymentVoucher,
   onPlanDetail,
   onEdit,
   onPay,
@@ -72,6 +80,12 @@ export function ExpensePlanDesktopList({
   onInvoiceToggle,
 }: ExpensePlanDesktopListProps) {
   const flatCount = plansByStore.reduce((s, [, rows]) => s + rows.length, 0)
+  const selectableIds = plansByStore
+    .flatMap(([, rows]) => rows)
+    .filter((r) => !(r.paymentVoucherId && r.paymentVoucherId > 0))
+    .map((r) => r.id)
+  const allSelected =
+    selectableIds.length > 0 && selectableIds.every((id) => selectedIds?.has(id))
   if (flatCount === 0) {
     return (
       <div className="rounded-md border border-border/60 p-4">
@@ -101,6 +115,16 @@ export function ExpensePlanDesktopList({
               <table className="w-full min-w-[960px] text-sm">
                 <thead>
                   <tr className="border-b bg-muted/30">
+                    {onToggleSelect ? (
+                      <th className="w-10 px-1 py-2 text-center">
+                        <Checkbox
+                          checked={allSelected}
+                          disabled={selectableIds.length === 0}
+                          onCheckedChange={(v) => onToggleSelectAll?.(selectableIds, v === true)}
+                          aria-label={tt("pmvSelectAll", "Select all")}
+                        />
+                      </th>
+                    ) : null}
                     <th className="w-[110px] px-2 py-2 text-center">{tt("expenseDocumentNo", "Doc No.")}</th>
                     <th className="w-[72px] px-2 py-2 text-center">{tt("bankCategoryLabel", "Category")}</th>
                     <th className="min-w-[120px] px-2 py-2 text-left">{tt("vendor", "Vendor")}</th>
@@ -122,6 +146,7 @@ export function ExpensePlanDesktopList({
                     const urls = r.attachmentUrls || []
                     const missingBank = !String(r.payeeBankAccountNo || "").trim()
                     const bankLine = [r.payeeBankName, r.payeeBankAccountNo].filter(Boolean).join(" · ")
+                    const alreadyPmv = Boolean(r.paymentVoucherId && r.paymentVoucherId > 0)
                     return (
                       <tr
                         key={r.id}
@@ -131,8 +156,30 @@ export function ExpensePlanDesktopList({
                           expensePlanRowToneClass(r.status)
                         )}
                       >
+                        {onToggleSelect ? (
+                          <td className="px-1 py-2 text-center align-middle">
+                            <Checkbox
+                              checked={selectedIds?.has(r.id) === true}
+                              disabled={alreadyPmv}
+                              onCheckedChange={(v) => onToggleSelect(r.id, v === true)}
+                              aria-label={tt("pmvSelectRow", "Select row")}
+                            />
+                          </td>
+                        ) : null}
                         <td className="px-2 py-2 text-center align-middle text-xs tabular-nums whitespace-nowrap">
-                          {r.documentNo || "—"}
+                          <div>{r.documentNo || "—"}</div>
+                          {alreadyPmv && r.paymentVoucherNo ? (
+                            <button
+                              type="button"
+                              className="mt-0.5 block w-full truncate text-[10px] text-primary hover:underline"
+                              title={r.paymentVoucherNo}
+                              onClick={() =>
+                                r.paymentVoucherId && onOpenPaymentVoucher?.(r.paymentVoucherId)
+                              }
+                            >
+                              {r.paymentVoucherNo}
+                            </button>
+                          ) : null}
                         </td>
                         <td className="px-2 py-2 text-center align-middle">
                           <div>{renderWithdrawalType(r.withdrawalCategory)}</div>

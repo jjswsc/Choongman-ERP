@@ -34,6 +34,13 @@ export type WithdrawalFixedAssetFieldsProps = {
   tt: (key: string, fallback: string) => string
   usefulLifeMonths: string
   vendors: WithdrawalVendorOption[]
+  assetType?: string
+  setAssetType?: React.Dispatch<React.SetStateAction<string>>
+  readyToUseDate?: string
+  setReadyToUseDate?: React.Dispatch<React.SetStateAction<string>>
+  usefulLifeYears?: string
+  setUsefulLifeYears?: React.Dispatch<React.SetStateAction<string>>
+  depRatePct?: string
 }
 
 export function WithdrawalFixedAssetFields({
@@ -56,6 +63,13 @@ export function WithdrawalFixedAssetFields({
   tt,
   usefulLifeMonths,
   vendors,
+  assetType,
+  setAssetType,
+  readyToUseDate,
+  setReadyToUseDate,
+  usefulLifeYears,
+  setUsefulLifeYears,
+  depRatePct,
 }: WithdrawalFixedAssetFieldsProps) {
   return (
     <ExpenseRegisterSection>
@@ -76,6 +90,48 @@ export function WithdrawalFixedAssetFields({
           className="h-9 w-full"
         />
       </ExpenseRegisterField>
+      {setAssetType ? (
+        <ExpenseRegisterField label={tt("wm_assetType", "Asset type")}>
+          <Select value={assetType || "legacy_other"} onValueChange={(v) => setAssetType(v)}>
+            <SelectTrigger className="h-9 w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="office_equipment">1461 อุปกรณ์สำนักงาน</SelectItem>
+              <SelectItem value="computer">1462 คอมพิวเตอร์</SelectItem>
+              <SelectItem value="office_furniture">1463 เครื่องตกแต่งสำนักงาน</SelectItem>
+              <SelectItem value="legacy_other">1490 สินทรัพย์ถาวรอื่น</SelectItem>
+            </SelectContent>
+          </Select>
+        </ExpenseRegisterField>
+      ) : null}
+      {setReadyToUseDate ? (
+        <ExpenseRegisterField label={tt("wm_readyToUseDate", "Ready-to-use date")}>
+          <Input
+            type="date"
+            value={readyToUseDate || ""}
+            onChange={(e) => setReadyToUseDate(e.target.value)}
+            className="h-9 w-full"
+          />
+        </ExpenseRegisterField>
+      ) : null}
+      {setUsefulLifeYears ? (
+        <ExpenseRegisterField label={tt("wm_usefulLifeYears", "Useful life (years)")}>
+          <Input
+            value={usefulLifeYears || ""}
+            onChange={(e) => setUsefulLifeYears(e.target.value)}
+            type="number"
+            min={0.1}
+            step={0.1}
+            className="h-9 w-full max-w-[140px]"
+          />
+        </ExpenseRegisterField>
+      ) : null}
+      {depRatePct ? (
+        <ExpenseRegisterField label={tt("wm_depRatePct", "Depreciation rate %")}>
+          <Input value={depRatePct} readOnly className="h-9 w-full max-w-[140px] bg-muted" />
+        </ExpenseRegisterField>
+      ) : null}
       <ExpenseRegisterField label={tt("wm_usefulLife", "Useful Life (months)")}>
         <Input
           value={usefulLifeMonths}

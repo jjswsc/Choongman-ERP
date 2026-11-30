@@ -7,6 +7,7 @@ import {
   supabaseUpdate,
 } from '@/lib/supabase-server'
 import { postDepreciationJournal } from '@/lib/accounting-posting'
+import { proRateMonthAmount } from '@/lib/fixed-asset-types'
 
 export type FixedAsset = {
   id: number
@@ -24,6 +25,8 @@ export type FixedAsset = {
   asset_account_code?: string | null
   accumulated_depreciation_account_code?: string | null
   depreciation_expense_account_code?: string | null
+  asset_type?: string | null
+  ready_to_use_date?: string | null
 }
 
 /** 정액법 월 상각액 */
@@ -36,6 +39,12 @@ function straightLineMonthly(
   return usefulLifeMonths > 0 ? Math.round((depreciable / usefulLifeMonths) * 100) / 100 : 0
 }
 
+function assetStartDate(a: FixedAsset): string {
+  const ready = String(a.ready_to_use_date || '').slice(0, 10)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(ready)) return ready
+  return String(a.acquisition_date || '').slice(0, 10)
+}
+
 /** 해당 월에 상각 가능한 자산 목록 + 이미 상각된 월 제외 */
 export async function getDepreciableAssetsForMonth(yearMonth: string): Promise<
   (FixedAsset & { monthly_amount: number; already_posted: boolean })[]
@@ -44,11 +53,20 @@ export async function getDepreciableAssetsForMonth(yearMonth: string): Promise<
   const lastDay = new Date(y, m, 0).getDate()
   const lastDayStr = `${yearMonth}-${String(lastDay).padStart(2, '0')}`
 
-  const assets = (await supabaseSelectFilter(
-    'fixed_assets',
-    `status=eq.active&acquisition_date=lte.${lastDayStr}`,
-    { select: '*', limit: 500 }
-  )) as (FixedAsset & { acquisition_date?: string })[]
+  let assets: FixedAsset[]
+  try {
+    assets = (await supabaseSelectFilter(
+      'fixed_assets',
+      `status=eq.active&or=(ready_to_use_date.lte.${lastDayStr},and(ready_to_use_date.is.null,acquisition_date.lte.${lastDayStr}))`,
+      { select: '*', limit: 500 }
+    )) as FixedAsset[]
+  } catch {
+    assets = (await supabaseSelectFilter(
+      'fixed_assets',
+      `status=eq.active&acquisition_date=lte.${lastDayStr}`,
+      { select: '*', limit: 500 }
+    )) as FixedAsset[]
+  }
 
   const existing = (await supabaseSelectFilter(
     'depreciation_entries',
@@ -59,27 +77,24 @@ export async function getDepreciableAssetsForMonth(yearMonth: string): Promise<
 
   const result: (FixedAsset & { monthly_amount: number; already_posted: boolean })[] = []
   for (const a of assets || []) {
-    const acqDate = String(a.acquisition_date || '').slice(0, 10)
-    const acqY = Number(acqDate.slice(0, 4))
-    const acqM = Number(acqDate.slice(5, 7))
-    const monthsFromAcq =
-      acqY < y ? (y - acqY) * 12 + (m - acqM) : acqY === y ? m - acqM : 0
-    if (monthsFromAcq < 0) continue
-    if (monthsFromAcq >= (a.useful_life_months || 60)) continue
+    const startDate = assetStartDate(a)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) continue
+    if (startDate > lastDayStr) continue
+    const startY = Number(startDate.slice(0, 4))
+    const startM = Number(startDate.slice(5, 7))
+    const monthsFromStart =
+      startY < y ? (y - startY) * 12 + (m - startM) : startY === y ? m - startM : -1
+    if (monthsFromStart < 0) continue
+    if (monthsFromStart >= (a.useful_life_months || 60)) continue
 
+    const fullMonthly = straightLineMonthly(
+      a.acquisition_cost,
+      a.residual_rate,
+      a.useful_life_months
+    )
+    if (fullMonthly <= 0) continue
     const monthly =
-      a.depreciation_method === 'declining_balance'
-        ? straightLineMonthly(
-            a.acquisition_cost,
-            a.residual_rate,
-            a.useful_life_months
-          )
-        : straightLineMonthly(
-            a.acquisition_cost,
-            a.residual_rate,
-            a.useful_life_months
-          )
-    if (monthly <= 0) continue
+      monthsFromStart === 0 ? proRateMonthAmount(fullMonthly, startDate, yearMonth) : fullMonthly
 
     result.push({
       ...a,

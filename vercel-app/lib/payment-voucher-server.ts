@@ -1,0 +1,467 @@
+import {
+  supabaseInsert,
+  supabaseInsertMany,
+  supabaseSelectFilter,
+  supabaseUpdate,
+} from '@/lib/supabase-server'
+import { mergeExpenseAttachmentUrlSources } from '@/lib/expense-attachment-urls'
+import { allocatePaymentVoucherNo } from '@/lib/payment-voucher-allocate'
+import {
+  groupAccrualsForPaymentVouchers,
+  type PaymentMethod,
+  type PaymentVoucherAccrualInput,
+  type PaymentVoucherGroupDraft,
+} from '@/lib/payment-voucher-build'
+import {
+  buildPaymentVoucherHtml,
+  type PaymentVoucherHtmlModel,
+} from '@/lib/payment-voucher-html'
+
+export type PaymentVoucherRow = {
+  id: number
+  voucher_no: string
+  payment_date: string
+  payee_name: string
+  payee_code: string
+  store_name: string
+  description: string
+  payment_method: PaymentMethod
+  net_amount: number
+  company_name: string
+  created_by?: string | null
+  created_at?: string
+  updated_at?: string
+}
+
+export type PaymentVoucherDetail = PaymentVoucherRow & {
+  lines: {
+    id?: number
+    expenseAccrualId: number
+    sourceDocumentNo: string
+    accountCode: string
+    accountName: string
+    amount: number
+    vatAmount: number
+    whtAmount: number
+    netPayAmount: number
+    lineMemo: string
+    sortOrder: number
+  }[]
+  glLines: {
+    id?: number
+    accountCode: string
+    accountName: string
+    dr: number
+    cr: number
+    sortOrder: number
+  }[]
+  attachmentUrls: string[]
+  drTotal: number
+  crTotal: number
+  balanced: boolean
+}
+
+type AccrualDbRow = {
+  id?: number
+  payee_code?: string | null
+  payee_name?: string | null
+  store_name?: string | null
+  document_no?: string | null
+  memo?: string | null
+  amount?: number | null
+  vat_amount?: number | null
+  withholding_tax_amount?: number | null
+  account_subject_id?: number | null
+  payment_voucher_id?: number | null
+  attachment_urls?: string | null
+  invoice_photo_url?: string | null
+  status?: string | null
+}
+
+type SubjectRow = { id?: number; code?: string; name?: string; name_th?: string | null }
+
+function round2(n: number): number {
+  return Math.round((Number(n) || 0) * 100) / 100
+}
+
+async function loadSubjectsByIds(ids: number[]): Promise<Map<number, SubjectRow>> {
+  const map = new Map<number, SubjectRow>()
+  const unique = [...new Set(ids.filter((id) => id > 0))]
+  if (unique.length === 0) return map
+  const inList = unique.join(',')
+  const rows = (await supabaseSelectFilter('account_subjects', `id=in.(${inList})`, {
+    select: 'id,code,name,name_th',
+    limit: unique.length,
+  })) as SubjectRow[]
+  for (const r of rows || []) {
+    const id = Number(r.id || 0)
+    if (id > 0) map.set(id, r)
+  }
+  return map
+}
+
+export async function loadAccrualInputsForVoucher(
+  accrualIds: number[]
+): Promise<PaymentVoucherAccrualInput[]> {
+  const ids = [...new Set(accrualIds.map((n) => Math.floor(Number(n) || 0)).filter((n) => n > 0))]
+  if (ids.length === 0) return []
+  const inList = ids.join(',')
+  let rows: AccrualDbRow[]
+  try {
+    rows = (await supabaseSelectFilter('expense_accruals', `id=in.(${inList})`, {
+      select:
+        'id,payee_code,payee_name,store_name,document_no,memo,amount,vat_amount,withholding_tax_amount,account_subject_id,payment_voucher_id,attachment_urls,invoice_photo_url,status',
+      limit: ids.length,
+    })) as AccrualDbRow[]
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (!/payment_voucher_id|column/i.test(msg)) throw e
+    rows = (await supabaseSelectFilter('expense_accruals', `id=in.(${inList})`, {
+      select:
+        'id,payee_code,payee_name,store_name,document_no,memo,amount,vat_amount,withholding_tax_amount,account_subject_id,attachment_urls,invoice_photo_url,status',
+      limit: ids.length,
+    })) as AccrualDbRow[]
+  }
+  const subjectMap = await loadSubjectsByIds(
+    (rows || []).map((r) => Number(r.account_subject_id || 0))
+  )
+  return (rows || []).map((r) => {
+    const sid = Number(r.account_subject_id || 0)
+    const sub = subjectMap.get(sid)
+    const nameTh = String(sub?.name_th || '').trim()
+    const nameKo = String(sub?.name || '').trim()
+    return {
+      id: Number(r.id || 0),
+      payeeCode: r.payee_code,
+      payeeName: r.payee_name,
+      storeName: r.store_name,
+      documentNo: r.document_no,
+      memo: r.memo,
+      amount: Math.abs(Number(r.amount || 0)),
+      vatAmount: Math.max(0, Number(r.vat_amount || 0)),
+      whtAmount: Math.max(0, Number(r.withholding_tax_amount || 0)),
+      accountCode: String(sub?.code || '').trim() || '5520',
+      accountName: nameTh || nameKo || String(sub?.code || '5520'),
+      paymentVoucherId: r.payment_voucher_id != null ? Number(r.payment_voucher_id) : null,
+    }
+  })
+}
+
+async function persistGroup(params: {
+  group: PaymentVoucherGroupDraft
+  paymentDate: string
+  paymentMethod: PaymentMethod
+  companyName: string
+  descriptionOverride?: string
+  createdBy?: string
+}): Promise<PaymentVoucherDetail> {
+  const { group } = params
+  if (!group.balanced) {
+    throw new Error(`Dr/Cr ไม่เท่ากัน (ผลต่าง ${round2(group.drTotal - group.crTotal)})`)
+  }
+  const voucherNo = await allocatePaymentVoucherNo(params.paymentDate)
+  const description = String(
+    params.descriptionOverride != null ? params.descriptionOverride : group.description || ''
+  ).trim()
+  const inserted = (await supabaseInsert('payment_vouchers', {
+    voucher_no: voucherNo,
+    payment_date: params.paymentDate,
+    payee_name: group.payeeName,
+    payee_code: group.payeeCode,
+    store_name: group.storeName,
+    description,
+    payment_method: params.paymentMethod,
+    net_amount: group.netAmount,
+    company_name: params.companyName || '',
+    created_by: params.createdBy || null,
+    updated_at: new Date().toISOString(),
+  })) as { id?: number }[]
+  const voucherId = Number(inserted?.[0]?.id || 0)
+  if (!voucherId) throw new Error('payment_vouchers insert failed')
+
+  await supabaseInsertMany(
+    'payment_voucher_lines',
+    group.lines.map((l) => ({
+      voucher_id: voucherId,
+      expense_accrual_id: l.expenseAccrualId,
+      source_document_no: l.sourceDocumentNo,
+      account_code: l.accountCode,
+      account_name: l.accountName,
+      amount: l.amount,
+      vat_amount: l.vatAmount,
+      wht_amount: l.whtAmount,
+      net_pay_amount: l.netPayAmount,
+      line_memo: l.lineMemo,
+      sort_order: l.sortOrder,
+    }))
+  )
+  await supabaseInsertMany(
+    'payment_voucher_gl_lines',
+    group.glLines.map((l) => ({
+      voucher_id: voucherId,
+      account_code: l.accountCode,
+      account_name: l.accountName,
+      dr: l.dr,
+      cr: l.cr,
+      sort_order: l.sortOrder,
+    }))
+  )
+
+  for (const line of group.lines) {
+    try {
+      await supabaseUpdate('expense_accruals', line.expenseAccrualId, {
+        payment_voucher_id: voucherId,
+        updated_at: new Date().toISOString(),
+      })
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      if (/payment_voucher_id|column/i.test(msg)) {
+        throw new Error(
+          'payment_voucher_id column missing — run sql/payment_voucher_01_tables.sql first'
+        )
+      }
+      throw e
+    }
+  }
+
+  return getPaymentVoucherDetail(voucherId)
+}
+
+export async function createPaymentVouchersFromAccruals(params: {
+  expenseAccrualIds: number[]
+  paymentDate: string
+  paymentMethod?: PaymentMethod
+  forceSeparatePerItem?: boolean
+  description?: string
+  companyName?: string
+  createdBy?: string
+}): Promise<PaymentVoucherDetail[]> {
+  const paymentDate = String(params.paymentDate || '').slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) {
+    throw new Error('paymentDate must be YYYY-MM-DD')
+  }
+  const method: PaymentMethod =
+    params.paymentMethod === 'cash' || params.paymentMethod === 'cheque'
+      ? params.paymentMethod
+      : 'transfer'
+
+  const inputs = await loadAccrualInputsForVoucher(params.expenseAccrualIds)
+  if (inputs.length === 0) throw new Error('ไม่พบรายการค่าใช้จ่ายที่เลือก')
+  if (inputs.length !== params.expenseAccrualIds.filter((id) => Number(id) > 0).length) {
+    const found = new Set(inputs.map((i) => i.id))
+    const missing = params.expenseAccrualIds.filter((id) => !found.has(Number(id)))
+    throw new Error(`ไม่พบรายการ: ${missing.join(', ')}`)
+  }
+
+  let groups: PaymentVoucherGroupDraft[]
+  try {
+    groups = groupAccrualsForPaymentVouchers(inputs, {
+      forceSeparatePerItem: params.forceSeparatePerItem === true,
+      paymentMethod: method,
+    })
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (msg.startsWith('ALREADY_VOUCHERED:')) {
+      throw new Error(`มีรายการที่สร้างใบสำคัญจ่ายแล้ว: ${msg.slice('ALREADY_VOUCHERED:'.length)}`)
+    }
+    throw e
+  }
+
+  const out: PaymentVoucherDetail[] = []
+  const descOverride =
+    groups.length === 1 && params.description != null ? String(params.description) : undefined
+  for (const group of groups) {
+    out.push(
+      await persistGroup({
+        group,
+        paymentDate,
+        paymentMethod: method,
+        companyName: params.companyName || '',
+        descriptionOverride: descOverride,
+        createdBy: params.createdBy,
+      })
+    )
+  }
+  return out
+}
+
+export async function listPaymentVouchers(params: {
+  startStr?: string
+  endStr?: string
+  payee?: string
+  storeName?: string
+  voucherNo?: string
+  sourceDocumentNo?: string
+  limit?: number
+}): Promise<PaymentVoucherRow[]> {
+  const limit = Math.min(500, Math.max(1, Number(params.limit) || 200))
+  const filters: string[] = []
+  if (params.startStr && /^\d{4}-\d{2}-\d{2}$/.test(params.startStr)) {
+    filters.push(`payment_date=gte.${params.startStr}`)
+  }
+  if (params.endStr && /^\d{4}-\d{2}-\d{2}$/.test(params.endStr)) {
+    filters.push(`payment_date=lte.${params.endStr}`)
+  }
+  if (params.voucherNo) {
+    filters.push(`voucher_no=ilike.*${encodeURIComponent(String(params.voucherNo).trim())}*`)
+  }
+  if (params.payee) {
+    filters.push(`payee_name=ilike.*${encodeURIComponent(String(params.payee).trim())}*`)
+  }
+  if (params.storeName) {
+    filters.push(`store_name=ilike.*${encodeURIComponent(String(params.storeName).trim())}*`)
+  }
+  const filter = filters.length ? filters.join('&') : 'id=gte.0'
+  let rows = (await supabaseSelectFilter('payment_vouchers', filter, {
+    select:
+      'id,voucher_no,payment_date,payee_name,payee_code,store_name,description,payment_method,net_amount,company_name,created_by,created_at,updated_at',
+    order: 'payment_date.desc,id.desc',
+    limit,
+  })) as PaymentVoucherRow[]
+
+  const src = String(params.sourceDocumentNo || '').trim()
+  if (src) {
+    const lineRows = (await supabaseSelectFilter(
+      'payment_voucher_lines',
+      `source_document_no=ilike.*${encodeURIComponent(src)}*`,
+      { select: 'voucher_id', limit: 500 }
+    )) as { voucher_id?: number }[]
+    const want = new Set(lineRows.map((r) => Number(r.voucher_id || 0)).filter((n) => n > 0))
+    rows = (rows || []).filter((r) => want.has(Number(r.id)))
+  }
+  return rows || []
+}
+
+export async function getPaymentVoucherDetail(voucherId: number): Promise<PaymentVoucherDetail> {
+  const id = Math.floor(Number(voucherId) || 0)
+  if (!id) throw new Error('voucher id required')
+  const vouchers = (await supabaseSelectFilter('payment_vouchers', `id=eq.${id}`, {
+    select:
+      'id,voucher_no,payment_date,payee_name,payee_code,store_name,description,payment_method,net_amount,company_name,created_by,created_at,updated_at',
+    limit: 1,
+  })) as PaymentVoucherRow[]
+  const v = vouchers?.[0]
+  if (!v?.id) throw new Error('ไม่พบใบสำคัญจ่าย')
+
+  const lineRows = (await supabaseSelectFilter('payment_voucher_lines', `voucher_id=eq.${id}`, {
+    select:
+      'id,expense_accrual_id,source_document_no,account_code,account_name,amount,vat_amount,wht_amount,net_pay_amount,line_memo,sort_order',
+    order: 'sort_order.asc,id.asc',
+    limit: 500,
+  })) as Record<string, unknown>[]
+
+  const glRows = (await supabaseSelectFilter('payment_voucher_gl_lines', `voucher_id=eq.${id}`, {
+    select: 'id,account_code,account_name,dr,cr,sort_order',
+    order: 'sort_order.asc,id.asc',
+    limit: 500,
+  })) as Record<string, unknown>[]
+
+  const lines = (lineRows || []).map((r) => ({
+    id: Number(r.id || 0) || undefined,
+    expenseAccrualId: Number(r.expense_accrual_id || 0),
+    sourceDocumentNo: String(r.source_document_no || ''),
+    accountCode: String(r.account_code || ''),
+    accountName: String(r.account_name || ''),
+    amount: Number(r.amount || 0),
+    vatAmount: Number(r.vat_amount || 0),
+    whtAmount: Number(r.wht_amount || 0),
+    netPayAmount: Number(r.net_pay_amount || 0),
+    lineMemo: String(r.line_memo || ''),
+    sortOrder: Number(r.sort_order || 0),
+  }))
+  const glLines = (glRows || []).map((r) => ({
+    id: Number(r.id || 0) || undefined,
+    accountCode: String(r.account_code || ''),
+    accountName: String(r.account_name || ''),
+    dr: Number(r.dr || 0),
+    cr: Number(r.cr || 0),
+    sortOrder: Number(r.sort_order || 0),
+  }))
+  const drTotal = round2(glLines.reduce((s, l) => s + l.dr, 0))
+  const crTotal = round2(glLines.reduce((s, l) => s + l.cr, 0))
+
+  const accrualIds = lines.map((l) => l.expenseAccrualId).filter((n) => n > 0)
+  const attachmentUrls: string[] = []
+  if (accrualIds.length) {
+    const accruals = (await supabaseSelectFilter(
+      'expense_accruals',
+      `id=in.(${accrualIds.join(',')})`,
+      { select: 'id,attachment_urls,invoice_photo_url', limit: accrualIds.length }
+    )) as AccrualDbRow[]
+    for (const a of accruals || []) {
+      const urls = mergeExpenseAttachmentUrlSources([a.attachment_urls], [
+        a.invoice_photo_url ? String(a.invoice_photo_url) : null,
+      ])
+      for (const u of urls) {
+        if (u && !attachmentUrls.includes(u)) attachmentUrls.push(u)
+      }
+    }
+  }
+
+  return {
+    ...v,
+    id,
+    payment_method: (v.payment_method as PaymentMethod) || 'transfer',
+    net_amount: Number(v.net_amount || 0),
+    lines,
+    glLines,
+    attachmentUrls,
+    drTotal,
+    crTotal,
+    balanced: Math.abs(drTotal - crTotal) < 0.005,
+  }
+}
+
+export async function updatePaymentVoucherMeta(
+  voucherId: number,
+  patch: { description?: string; paymentMethod?: PaymentMethod; paymentDate?: string }
+): Promise<PaymentVoucherDetail> {
+  const id = Math.floor(Number(voucherId) || 0)
+  if (!id) throw new Error('voucher id required')
+  const row: Record<string, unknown> = { updated_at: new Date().toISOString() }
+  if (patch.description != null) row.description = String(patch.description)
+  if (patch.paymentMethod === 'cash' || patch.paymentMethod === 'transfer' || patch.paymentMethod === 'cheque') {
+    row.payment_method = patch.paymentMethod
+  }
+  if (patch.paymentDate && /^\d{4}-\d{2}-\d{2}$/.test(patch.paymentDate)) {
+    row.payment_date = patch.paymentDate
+  }
+  await supabaseUpdate('payment_vouchers', id, row)
+  return getPaymentVoucherDetail(id)
+}
+
+export function detailToHtmlModel(detail: PaymentVoucherDetail): PaymentVoucherHtmlModel {
+  return {
+    companyName: detail.company_name || '',
+    voucherNo: detail.voucher_no,
+    paymentDate: String(detail.payment_date || '').slice(0, 10),
+    payeeName: detail.payee_name,
+    storeName: detail.store_name,
+    description: detail.description,
+    paymentMethod: detail.payment_method || 'transfer',
+    netAmount: Number(detail.net_amount || 0),
+    lines: detail.lines.map((l) => ({
+      sourceDocumentNo: l.sourceDocumentNo,
+      accountCode: l.accountCode,
+      accountName: l.accountName,
+      amount: l.amount,
+      vatAmount: l.vatAmount,
+      whtAmount: l.whtAmount,
+      netPayAmount: l.netPayAmount,
+      lineMemo: l.lineMemo,
+    })),
+    glLines: detail.glLines.map((l) => ({
+      accountCode: l.accountCode,
+      accountName: l.accountName,
+      dr: l.dr,
+      cr: l.cr,
+    })),
+    drTotal: detail.drTotal,
+    crTotal: detail.crTotal,
+    balanced: detail.balanced,
+  }
+}
+
+export function paymentVoucherPrintHtml(detail: PaymentVoucherDetail): string {
+  return buildPaymentVoucherHtml(detailToHtmlModel(detail))
+}

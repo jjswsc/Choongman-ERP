@@ -30,6 +30,9 @@ export type ExpensePlanMobileListProps = {
   deletingPlanId: number | null
   approvalEditById: Record<number, boolean>
   updatingInvoiceAccrualId?: number | null
+  selectedIds?: Set<number>
+  onToggleSelect?: (id: number, checked: boolean) => void
+  onOpenPaymentVoucher?: (voucherId: number) => void
   onPlanDetail: (r: ExpenseAccrualPlanItem) => void
   onEdit: (r: ExpenseAccrualPlanItem) => void
   onPay: (r: ExpenseAccrualPlanItem) => void
@@ -57,6 +60,9 @@ export function ExpensePlanMobileList({
   deletingPlanId,
   approvalEditById,
   updatingInvoiceAccrualId,
+  selectedIds,
+  onToggleSelect,
+  onOpenPaymentVoucher,
   onPlanDetail,
   onEdit,
   onPay,
@@ -96,6 +102,7 @@ export function ExpensePlanMobileList({
                   r.status !== "paid"
                 const missingBank =
                   canPay && !String(r.payeeBankAccountNo || "").trim()
+                const alreadyPmv = Boolean(r.paymentVoucherId && r.paymentVoucherId > 0)
                 return (
                   <div
                     key={r.id}
@@ -106,6 +113,15 @@ export function ExpensePlanMobileList({
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-start gap-2">
+                        {onToggleSelect ? (
+                          <Checkbox
+                            className="mt-1"
+                            checked={selectedIds?.has(r.id) === true}
+                            disabled={alreadyPmv}
+                            onCheckedChange={(v) => onToggleSelect(r.id, v === true)}
+                          />
+                        ) : null}
                       <div className="min-w-0 space-y-0.5">
                         <p className="text-sm font-semibold leading-snug text-foreground">
                           {getPayeeLine(r.payeeName || "", codeLabel)}
@@ -114,10 +130,25 @@ export function ExpensePlanMobileList({
                           {r.documentNo || `#${r.id}`}
                           {" · "}
                           {renderWithdrawalType(r.withdrawalCategory)}
+                          {alreadyPmv && r.paymentVoucherNo ? (
+                            <>
+                              {" · "}
+                              <button
+                                type="button"
+                                className="text-primary"
+                                onClick={() =>
+                                  r.paymentVoucherId && onOpenPaymentVoucher?.(r.paymentVoucherId)
+                                }
+                              >
+                                {r.paymentVoucherNo}
+                              </button>
+                            </>
+                          ) : null}
                         </p>
                         <p className="text-[11px] text-muted-foreground">
                           {accountSubjectLabel(r.accountSubjectId) || "-"}
                         </p>
+                      </div>
                       </div>
                       <ExpensePlanStatusBadge status={r.status} />
                     </div>

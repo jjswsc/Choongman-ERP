@@ -5,7 +5,11 @@ import { AdminTableScroll } from "@/components/erp/admin-responsive-list"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { getBangkokTodayDateString } from "@/lib/bangkok-time"
+import {
+  getBangkokMonthRange,
+  getBangkokMonthRangeWithOffset,
+  getBangkokTodayDateString,
+} from "@/lib/bangkok-time"
 import { isPvPpDocumentNo, normalizeVoucherDocumentNo } from "@/lib/expense-document-no"
 import { suggestAccountCodes } from "@/lib/tax-book-account-suggest"
 import { useLang } from "@/lib/lang-context"
@@ -64,6 +68,11 @@ import { linesWithPaidBankCredit } from "@/lib/paid-bank-credit"
 import { taxBookCompanyNameFromScope } from "@/lib/tax-entity-scope-label"
 import type { TaxEntityScopeOption } from "@/components/admin/tax-filing/tax-entity-store-scope-filters"
 import {
+  ExtendedTrialBalanceTable,
+  buildExtendedTrialBalanceHtml,
+  useExtendedTrialLabels,
+} from "@/components/admin/tax-filing/extended-trial-balance-table"
+import {
   isTaxBooksView,
   patchTaxFilingViewCache,
   readTaxBooksResultCache,
@@ -90,6 +99,31 @@ function lineLabel(t: (k: string) => string, key: TaxBridgeLineKey): string {
 type AdjLine = { accountCode: string; side: "debit" | "credit"; amount: string }
 
 type BooksQuery = { from: string; to: string; scope: string; tick: number }
+
+type TrialDatePreset = "month" | "quarter" | "year" | "custom"
+
+function pad2Local(n: number): string {
+  return String(n).padStart(2, "0")
+}
+
+/** 방콕 기준 시산 기간 프리셋 */
+function trialPresetRange(kind: Exclude<TrialDatePreset, "custom">): { from: string; to: string } {
+  if (kind === "month") {
+    const r = getBangkokMonthRangeWithOffset(0)
+    return { from: r.start, to: r.end }
+  }
+  const today = getBangkokTodayDateString()
+  const y = Number(today.slice(0, 4))
+  const m = Number(today.slice(5, 7))
+  if (kind === "quarter") {
+    const qStart = Math.floor((m - 1) / 3) * 3 + 1
+    const from = `${y}-${pad2Local(qStart)}-01`
+    const endYm = `${y}-${pad2Local(qStart + 2)}`
+    const end = getBangkokMonthRange(endYm).endStr
+    return { from, to: end }
+  }
+  return { from: `${y}-01-01`, to: `${y}-12-31` }
+}
 
 function isoDayBefore(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
@@ -125,6 +159,7 @@ export function TaxFilingBooksTab(props: {
 }) {
   const { lang } = useLang()
   const t = useT(lang)
+  const extendedTrialLabels = useExtendedTrialLabels()
   const [accountSubjects, setAccountSubjects] = React.useState<TaxBookAccountSubjectLabel[]>([])
   React.useEffect(() => {
     let cancelled = false
@@ -209,6 +244,13 @@ export function TaxFilingBooksTab(props: {
   const [openingDate, setOpeningDate] = React.useState("2026-07-01")
   const [trialUploadRows, setTrialUploadRows] = React.useState<ExternalTrialBalanceRow[] | null>(null)
   const [trialUploadName, setTrialUploadName] = React.useState<string | null>(null)
+  const [trialPreset, setTrialPreset] = React.useState<TrialDatePreset>("month")
+  const [trialDateDraftFrom, setTrialDateDraftFrom] = React.useState("")
+  const [trialDateDraftTo, setTrialDateDraftTo] = React.useState("")
+  const [trialDateAppliedFrom, setTrialDateAppliedFrom] = React.useState("")
+  const [trialDateAppliedTo, setTrialDateAppliedTo] = React.useState("")
+  const trialDateAppliedRef = React.useRef({ from: "", to: "" })
+  trialDateAppliedRef.current = { from: trialDateAppliedFrom, to: trialDateAppliedTo }
   const loadSeqRef = React.useRef(0)
   const lastEnsureTickRef = React.useRef(0)
   const searchPropsRef = React.useRef({
@@ -314,11 +356,20 @@ export function TaxFilingBooksTab(props: {
           setBridge(null)
         }
         const entryView = view === "vouchers" || view === "ledger" ? view : "trial"
+        const periodFrom = `${q.from}-01`
+        const periodToRange = resolveTaxBookMonthRange(q.from, q.to)
+        const periodTo = periodToRange.ok ? periodToRange.endDate : `${q.to}-28`
+        const applied = trialDateAppliedRef.current
+        const trialFrom = entryView === "trial" && applied.from ? applied.from : periodFrom
+        const trialTo = entryView === "trial" && applied.to ? applied.to : periodTo
         const book = await getTaxBookEntries({
           fromMonth: q.from,
           toMonth: q.to,
           scopeFilter: q.scope,
           view: entryView,
+          ...(entryView === "trial"
+            ? { dateFrom: trialFrom, dateTo: trialTo, extendedTrial: true }
+            : {}),
         })
         if (seq !== loadSeqRef.current) return
         if (book.error && !book.trial?.length && !book.vouchers?.length && !book.ledger?.length) {
@@ -334,6 +385,19 @@ export function TaxFilingBooksTab(props: {
     },
     [view]
   )
+
+  React.useEffect(() => {
+    if (!query) return
+    const periodToRange = resolveTaxBookMonthRange(query.from, query.to)
+    const from = `${query.from}-01`
+    const to = periodToRange.ok ? periodToRange.endDate : `${query.to}-28`
+    setTrialPreset("custom")
+    setTrialDateDraftFrom(from)
+    setTrialDateDraftTo(to)
+    setTrialDateAppliedFrom(from)
+    setTrialDateAppliedTo(to)
+    trialDateAppliedRef.current = { from, to }
+  }, [query])
 
   React.useEffect(() => {
     if (!query) return
@@ -812,10 +876,17 @@ export function TaxFilingBooksTab(props: {
     let inner = ""
     let filename = ""
     if (kind === "trial") {
-      inner = buildFlowTrialBalanceHtml(reportMeta, localizedTrial, {
-        debit: entries?.totalDebit || 0,
-        credit: entries?.totalCredit || 0,
-      })
+      inner = entries?.extendedTrial
+        ? buildExtendedTrialBalanceHtml(
+            reportMeta.companyName,
+            reportMeta.asOfLabel || reportMeta.periodLabel || ymLabel,
+            entries.extendedTrial,
+            extendedTrialLabels
+          )
+        : buildFlowTrialBalanceHtml(reportMeta, localizedTrial, {
+            debit: entries?.totalDebit || 0,
+            credit: entries?.totalCredit || 0,
+          })
       filename = `tax-trial-flow-${ymLabel}.xls`
     } else if (kind === "income") {
       inner = buildFlowIncomeStatementHtml(reportMeta, statements)
@@ -830,16 +901,45 @@ export function TaxFilingBooksTab(props: {
   const printFlow = (kind: "trial" | "income" | "balance") => {
     let inner = ""
     if (kind === "trial") {
-      inner = buildFlowTrialBalanceHtml(reportMeta, localizedTrial, {
-        debit: entries?.totalDebit || 0,
-        credit: entries?.totalCredit || 0,
-      })
+      inner = entries?.extendedTrial
+        ? buildExtendedTrialBalanceHtml(
+            reportMeta.companyName,
+            reportMeta.asOfLabel || reportMeta.periodLabel || ymLabel,
+            entries.extendedTrial,
+            extendedTrialLabels
+          )
+        : buildFlowTrialBalanceHtml(reportMeta, localizedTrial, {
+            debit: entries?.totalDebit || 0,
+            credit: entries?.totalCredit || 0,
+          })
     } else if (kind === "income") {
       inner = buildFlowIncomeStatementHtml(reportMeta, statements)
     } else {
       inner = buildFlowBalanceSheetHtml(reportMeta, statements)
     }
     printFlowReportHtml(inner)
+  }
+
+  const applyTrialDates = (from: string, to: string, preset: TrialDatePreset) => {
+    let a = from.slice(0, 10)
+    let b = to.slice(0, 10)
+    if (a && b && a > b) {
+      const swap = a
+      a = b
+      b = swap
+    }
+    setTrialPreset(preset)
+    setTrialDateDraftFrom(a)
+    setTrialDateDraftTo(b)
+    setTrialDateAppliedFrom(a)
+    setTrialDateAppliedTo(b)
+    trialDateAppliedRef.current = { from: a, to: b }
+    if (query) void load(query)
+  }
+
+  const applyTrialPreset = (preset: Exclude<TrialDatePreset, "custom">) => {
+    const range = trialPresetRange(preset)
+    applyTrialDates(range.from, range.to, preset)
   }
 
   return (
@@ -1288,6 +1388,76 @@ export function TaxFilingBooksTab(props: {
 
       {view === "trial" && entries?.trial ? (
         <div className="space-y-2">
+          <div className="flex flex-wrap items-end gap-2 rounded-md border bg-muted/20 p-2 no-print">
+            <div className="space-y-1">
+              <div className="text-xs font-medium text-muted-foreground">{t("taxBooksTrialPeriodBar")}</div>
+              <div className="flex flex-wrap gap-1">
+                {(
+                  [
+                    { id: "month" as const, label: t("taxBooksTrialPresetMonth") },
+                    { id: "quarter" as const, label: t("taxBooksTrialPresetQuarter") },
+                    { id: "year" as const, label: t("taxBooksTrialPresetYear") },
+                    { id: "custom" as const, label: t("taxBooksTrialPresetCustom") },
+                  ] as const
+                ).map((p) => (
+                  <Button
+                    key={p.id}
+                    type="button"
+                    size="sm"
+                    variant={trialPreset === p.id ? "default" : "outline"}
+                    className="h-8"
+                    onClick={() => {
+                      if (p.id === "custom") {
+                        setTrialPreset("custom")
+                        return
+                      }
+                      applyTrialPreset(p.id)
+                    }}
+                  >
+                    {p.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1">
+              <div className="text-xs text-muted-foreground">{t("taxBooksTrialDateFrom")}</div>
+              <Input
+                type="date"
+                className="h-8 w-[150px]"
+                value={trialDateDraftFrom}
+                onChange={(e) => {
+                  setTrialPreset("custom")
+                  setTrialDateDraftFrom(e.target.value)
+                }}
+              />
+            </div>
+            <div className="space-y-1">
+              <div className="text-xs text-muted-foreground">{t("taxBooksTrialDateTo")}</div>
+              <Input
+                type="date"
+                className="h-8 w-[150px]"
+                value={trialDateDraftTo}
+                onChange={(e) => {
+                  setTrialPreset("custom")
+                  setTrialDateDraftTo(e.target.value)
+                }}
+              />
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              className="h-8"
+              disabled={!trialDateDraftFrom || !trialDateDraftTo}
+              onClick={() => applyTrialDates(trialDateDraftFrom, trialDateDraftTo, "custom")}
+            >
+              {t("taxBooksTrialApplyDates")}
+            </Button>
+            {(trialDateAppliedFrom || trialDateAppliedTo) && (
+              <span className="pb-1 text-xs text-muted-foreground tabular-nums">
+                {trialDateAppliedFrom} ~ {trialDateAppliedTo}
+              </span>
+            )}
+          </div>
           <div className="flex flex-wrap gap-2 no-print">
             <Button type="button" size="sm" variant="outline" onClick={() => exportFlow("trial")}>
               {t("taxBooksExportExcel")}
@@ -1295,26 +1465,63 @@ export function TaxFilingBooksTab(props: {
             <Button type="button" size="sm" variant="outline" onClick={() => printFlow("trial")}>
               {t("taxBooksPrint")}
             </Button>
+            {entries.extendedTrial ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  const html = buildExtendedTrialBalanceHtml(
+                    reportMeta.companyName,
+                    `${trialDateAppliedFrom || ""} ~ ${trialDateAppliedTo || ""}` ||
+                      reportMeta.asOfLabel ||
+                      reportMeta.periodLabel ||
+                      "",
+                    entries.extendedTrial!,
+                    extendedTrialLabels
+                  )
+                  const w = window.open("", "_blank")
+                  if (!w) return
+                  w.document.write(html)
+                  w.document.close()
+                  w.focus()
+                  w.print()
+                }}
+              >
+                {t("taxBooksPrintPdf6col")}
+              </Button>
+            ) : null}
           </div>
           <p className="text-xs text-muted-foreground no-print">{t("taxBooksTrialDrillHint")}</p>
-          <style dangerouslySetInnerHTML={{ __html: taxBookFlowReportScreenCss() }} />
-          <div
-            dangerouslySetInnerHTML={{
-              __html: buildFlowTrialBalanceHtml(reportMeta, localizedTrial, {
-                debit: entries.totalDebit || 0,
-                credit: entries.totalCredit || 0,
-              }),
-            }}
-          />
-          <div className="no-print rounded-md border border-dashed p-2">
-            <p className="mb-2 text-xs font-medium text-muted-foreground">{t("taxBooksLedgerFilter")}</p>
-            <ClickableTrialTable
+          {entries.extendedTrial ? (
+            <ExtendedTrialBalanceTable
+              data={entries.extendedTrial}
               empty={t("taxBooksNoRows")}
-              rows={localizedTrial}
-              headers={[t("taxBooksAccount"), t("taxBooksColItem"), t("taxBooksDebit"), t("taxBooksCredit")]}
               onAccountClick={drillToLedger}
+              labels={extendedTrialLabels}
             />
-          </div>
+          ) : (
+            <>
+              <style dangerouslySetInnerHTML={{ __html: taxBookFlowReportScreenCss() }} />
+              <div
+                dangerouslySetInnerHTML={{
+                  __html: buildFlowTrialBalanceHtml(reportMeta, localizedTrial, {
+                    debit: entries.totalDebit || 0,
+                    credit: entries.totalCredit || 0,
+                  }),
+                }}
+              />
+              <div className="no-print rounded-md border border-dashed p-2">
+                <p className="mb-2 text-xs font-medium text-muted-foreground">{t("taxBooksLedgerFilter")}</p>
+                <ClickableTrialTable
+                  empty={t("taxBooksNoRows")}
+                  rows={localizedTrial}
+                  headers={[t("taxBooksAccount"), t("taxBooksColItem"), t("taxBooksDebit"), t("taxBooksCredit")]}
+                  onAccountClick={drillToLedger}
+                />
+              </div>
+            </>
+          )}
         </div>
       ) : null}
 

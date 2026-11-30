@@ -57,6 +57,7 @@ type ExpenseAccrualRow = {
   invoice_no?: string | null
   invoice_photo_url?: string | null
   document_no?: string | null
+  payment_voucher_id?: number | null
   payee_account_holder?: string | null
   payee_bank_name?: string | null
   payee_bank_account_no?: string | null
@@ -113,13 +114,19 @@ function isPurchaseWithdrawalCategory(cat: string | undefined): boolean {
 }
 
 const ACCRUAL_PLAN_SELECT_WHT_ITEMS =
-  'id,payee_code,payee_name,amount,vat_amount,withholding_tax_amount,withholding_tax_items,expense_date,due_date,memo,account_subject_id,store_name,status,created_at,approved_by,approved_at,approval_note,rejected_by,rejected_at,rejection_note,attachment_urls,invoice_received,invoice_no,invoice_photo_url,document_no,payee_account_holder,payee_bank_name,payee_bank_account_no'
+  'id,payee_code,payee_name,amount,vat_amount,withholding_tax_amount,withholding_tax_items,expense_date,due_date,memo,account_subject_id,store_name,status,created_at,approved_by,approved_at,approval_note,rejected_by,rejected_at,rejection_note,attachment_urls,invoice_received,invoice_no,invoice_photo_url,document_no,payee_account_holder,payee_bank_name,payee_bank_account_no,payment_voucher_id'
 
 const ACCRUAL_PLAN_SELECT =
-  'id,payee_code,payee_name,amount,vat_amount,withholding_tax_amount,expense_date,due_date,memo,account_subject_id,store_name,status,created_at,approved_by,approved_at,approval_note,rejected_by,rejected_at,rejection_note,attachment_urls,invoice_received,invoice_no,invoice_photo_url,document_no,payee_account_holder,payee_bank_name,payee_bank_account_no'
+  'id,payee_code,payee_name,amount,vat_amount,withholding_tax_amount,expense_date,due_date,memo,account_subject_id,store_name,status,created_at,approved_by,approved_at,approval_note,rejected_by,rejected_at,rejection_note,attachment_urls,invoice_received,invoice_no,invoice_photo_url,document_no,payee_account_holder,payee_bank_name,payee_bank_account_no,payment_voucher_id'
 
 const ACCRUAL_PLAN_SELECT_LEGACY =
   'id,payee_code,payee_name,amount,vat_amount,withholding_tax_amount,expense_date,due_date,memo,account_subject_id,store_name,status,created_at,approved_by,approved_at,approval_note,rejected_by,rejected_at,rejection_note,attachment_urls,invoice_received,invoice_no,invoice_photo_url,document_no'
+
+const ACCRUAL_PLAN_SELECT_WHT_ITEMS_NO_PMV =
+  'id,payee_code,payee_name,amount,vat_amount,withholding_tax_amount,withholding_tax_items,expense_date,due_date,memo,account_subject_id,store_name,status,created_at,approved_by,approved_at,approval_note,rejected_by,rejected_at,rejection_note,attachment_urls,invoice_received,invoice_no,invoice_photo_url,document_no,payee_account_holder,payee_bank_name,payee_bank_account_no'
+
+const ACCRUAL_PLAN_SELECT_NO_PMV =
+  'id,payee_code,payee_name,amount,vat_amount,withholding_tax_amount,expense_date,due_date,memo,account_subject_id,store_name,status,created_at,approved_by,approved_at,approval_note,rejected_by,rejected_at,rejection_note,attachment_urls,invoice_received,invoice_no,invoice_photo_url,document_no,payee_account_holder,payee_bank_name,payee_bank_account_no'
 
 async function fetchExpenseAccrualsForPlanRange(
   startStr: string,
@@ -150,11 +157,44 @@ async function fetchExpenseAccrualsForPlanRange(
     return await run(ACCRUAL_PLAN_SELECT_WHT_ITEMS)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
+    if (/payment_voucher_id/i.test(msg)) {
+      try {
+        return await run(ACCRUAL_PLAN_SELECT_WHT_ITEMS_NO_PMV)
+      } catch (ePmv) {
+        const msgPmv = ePmv instanceof Error ? ePmv.message : String(ePmv)
+        if (/withholding_tax_items/i.test(msgPmv)) {
+          try {
+            return await run(ACCRUAL_PLAN_SELECT_NO_PMV)
+          } catch (e2) {
+            const msg2 = e2 instanceof Error ? e2.message : String(e2)
+            if (/payee_bank|payee_account|column/i.test(msg2)) {
+              return await run(ACCRUAL_PLAN_SELECT_LEGACY)
+            }
+            throw e2
+          }
+        }
+        if (/payee_bank|payee_account|column/i.test(msgPmv)) {
+          return await run(ACCRUAL_PLAN_SELECT_LEGACY)
+        }
+        throw ePmv
+      }
+    }
     if (/withholding_tax_items/i.test(msg)) {
       try {
         return await run(ACCRUAL_PLAN_SELECT)
       } catch (e2) {
         const msg2 = e2 instanceof Error ? e2.message : String(e2)
+        if (/payment_voucher_id/i.test(msg2)) {
+          try {
+            return await run(ACCRUAL_PLAN_SELECT_NO_PMV)
+          } catch (e3) {
+            const msg3 = e3 instanceof Error ? e3.message : String(e3)
+            if (/payee_bank|payee_account|column/i.test(msg3)) {
+              return await run(ACCRUAL_PLAN_SELECT_LEGACY)
+            }
+            throw e3
+          }
+        }
         if (/payee_bank|payee_account|column/i.test(msg2)) {
           return await run(ACCRUAL_PLAN_SELECT_LEGACY)
         }
@@ -340,6 +380,31 @@ export async function GET(request: NextRequest) {
       scopedAccruals.map((r) => decodePayeeCode(r.payee_code).payeeCode)
     )
 
+    const pmvIds = [
+      ...new Set(
+        scopedAccruals
+          .map((r) => Number(r.payment_voucher_id || 0))
+          .filter((n) => n > 0)
+      ),
+    ]
+    const pmvNoById = new Map<number, string>()
+    if (pmvIds.length > 0) {
+      try {
+        const pmvRows = (await supabaseSelectFilter(
+          'payment_vouchers',
+          `id=in.(${pmvIds.join(',')})`,
+          { select: 'id,voucher_no', limit: pmvIds.length }
+        )) as { id?: number; voucher_no?: string }[]
+        for (const pv of pmvRows || []) {
+          const pid = Number(pv.id || 0)
+          const no = String(pv.voucher_no || '').trim()
+          if (pid > 0 && no) pmvNoById.set(pid, no)
+        }
+      } catch {
+        /* PMV 테이블 미배포 시 무시 */
+      }
+    }
+
     const mappedAccrualPlans = scopedAccruals
       .map((r) => {
         const decoded = decodePayeeCode(r.payee_code)
@@ -352,6 +417,10 @@ export async function GET(request: NextRequest) {
         const remaining = Math.max(0, planned - paid)
         const attachmentUrls = parseAttachmentUrls(r.attachment_urls)
         const bankFields = resolvePayeeBankFields(r, decoded.payeeCode || '', vendorMap)
+        const paymentVoucherId =
+          r.payment_voucher_id != null && Number(r.payment_voucher_id) > 0
+            ? Number(r.payment_voucher_id)
+            : null
         return {
           id,
           payeeCode: decoded.payeeCode || '',
@@ -394,6 +463,8 @@ export async function GET(request: NextRequest) {
           rejectionNote: r.rejection_note || null,
           storeName: r.store_name || '',
           documentNo: String(r.document_no || '').trim() || null,
+          paymentVoucherId,
+          paymentVoucherNo: paymentVoucherId ? pmvNoById.get(paymentVoucherId) || null : null,
           ...bankFields,
         }
       })

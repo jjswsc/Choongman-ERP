@@ -1,0 +1,92 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { requireAuth } from '@/lib/verify-auth'
+import {
+  createPaymentVouchersFromAccruals,
+  listPaymentVouchers,
+} from '@/lib/payment-voucher-server'
+import type { PaymentMethod } from '@/lib/payment-voucher-build'
+
+function corsHeaders() {
+  const headers = new Headers()
+  headers.set('Access-Control-Allow-Origin', '*')
+  headers.set('Content-Type', 'application/json')
+  return headers
+}
+
+export async function OPTIONS() {
+  const headers = corsHeaders()
+  headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+  headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+  return new NextResponse(null, { status: 204, headers })
+}
+
+export async function GET(request: NextRequest) {
+  const headers = corsHeaders()
+  try {
+    const authResult = await requireAuth(request, 'any')
+    if (authResult.errorResponse) {
+      authResult.errorResponse.headers.set('Access-Control-Allow-Origin', '*')
+      return authResult.errorResponse
+    }
+    const sp = request.nextUrl.searchParams
+    const list = await listPaymentVouchers({
+      startStr: sp.get('startStr') || undefined,
+      endStr: sp.get('endStr') || undefined,
+      payee: sp.get('payee') || undefined,
+      storeName: sp.get('storeName') || undefined,
+      voucherNo: sp.get('voucherNo') || undefined,
+      sourceDocumentNo: sp.get('sourceDocumentNo') || undefined,
+      limit: Number(sp.get('limit') || 200),
+    })
+    return NextResponse.json({ success: true, list }, { headers })
+  } catch (e) {
+    console.error('GET payment-vouchers:', e)
+    return NextResponse.json(
+      { success: false, message: e instanceof Error ? e.message : 'list failed' },
+      { status: 500, headers }
+    )
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const headers = corsHeaders()
+  try {
+    const authResult = await requireAuth(request, 'any')
+    if (authResult.errorResponse) {
+      authResult.errorResponse.headers.set('Access-Control-Allow-Origin', '*')
+      return authResult.errorResponse
+    }
+    const auth = authResult.auth
+    const body = await request.json()
+    const idsRaw = body.expenseAccrualIds ?? body.expense_accrual_ids ?? []
+    const expenseAccrualIds = (Array.isArray(idsRaw) ? idsRaw : [idsRaw])
+      .map((x) => Math.floor(Number(x) || 0))
+      .filter((n) => n > 0)
+    if (expenseAccrualIds.length === 0) {
+      return NextResponse.json(
+        { success: false, message: 'expenseAccrualIds required' },
+        { status: 400, headers }
+      )
+    }
+    const paymentDate = String(body.paymentDate || body.payment_date || '').slice(0, 10)
+    const methodRaw = String(body.paymentMethod || body.payment_method || 'transfer').toLowerCase()
+    const paymentMethod: PaymentMethod =
+      methodRaw === 'cash' || methodRaw === 'cheque' ? methodRaw : 'transfer'
+
+    const vouchers = await createPaymentVouchersFromAccruals({
+      expenseAccrualIds,
+      paymentDate,
+      paymentMethod,
+      forceSeparatePerItem: body.forceSeparatePerItem === true || body.force_separate_per_item === true,
+      description: body.description != null ? String(body.description) : undefined,
+      companyName: String(body.companyName || body.company_name || '').trim(),
+      createdBy: String(auth.name || body.userName || '').trim() || undefined,
+    })
+    return NextResponse.json({ success: true, vouchers }, { headers })
+  } catch (e) {
+    console.error('POST payment-vouchers:', e)
+    const msg = e instanceof Error ? e.message : 'create failed'
+    const status = /สร้างแล้ว|ALREADY|ไม่พบ|must be|Dr\/Cr/i.test(msg) ? 400 : 500
+    return NextResponse.json({ success: false, message: msg }, { status, headers })
+  }
+}

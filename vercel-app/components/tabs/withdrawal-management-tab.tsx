@@ -132,6 +132,11 @@ import { WithdrawalSubTypeFields } from "./withdrawal-management-sub-type-fields
 import { WithdrawalPurchaseExpenseFields } from "./withdrawal-management-purchase-expense-fields"
 import { WithdrawalTransferFields } from "./withdrawal-management-transfer-fields"
 import { WithdrawalFixedAssetFields } from "./withdrawal-management-fixed-asset-fields"
+import {
+  getFixedAssetType,
+  straightLineDepreciationRatePct,
+  usefulLifeYearsToMonths,
+} from "@/lib/fixed-asset-types"
 import { WithdrawalAmountFields } from "./withdrawal-management-amount-fields"
 import { WithdrawalSubmitActions } from "./withdrawal-management-submit-actions"
 import { WithdrawalCardBillPickDialog } from "./withdrawal-management-card-bill-pick-dialog"
@@ -174,6 +179,9 @@ export function WithdrawalManagementTab({ onAccrualSaved, onBatchWithdrawalSaved
   const [assetName, setAssetName] = React.useState("")
   const [assetCode, setAssetCode] = React.useState("")
   const [usefulLifeMonths, setUsefulLifeMonths] = React.useState("60")
+  const [assetType, setAssetType] = React.useState("office_equipment")
+  const [readyToUseDate, setReadyToUseDate] = React.useState("")
+  const [usefulLifeYears, setUsefulLifeYears] = React.useState("5")
   const [invoiceReceived, setInvoiceReceived] = React.useState(false)
   const [documentType, setDocumentType] = React.useState<ExpenseDocumentType | "">("")
   const [invoiceNo, setInvoiceNo] = React.useState("")
@@ -609,13 +617,29 @@ export function WithdrawalManagementTab({ onAccrualSaved, onBatchWithdrawalSaved
 
   React.useEffect(() => {
     if (categoryMain !== "fixed_asset") return
-    if (accountSubjectId && assetSubjectOptions.some((s) => String(s.id) === accountSubjectId)) return
+    const def = getFixedAssetType(assetType)
+    setUsefulLifeYears(String(def.defaultUsefulLifeYears))
+    setUsefulLifeMonths(String(usefulLifeYearsToMonths(def.defaultUsefulLifeYears)))
     const preferred =
+      assetSubjectOptions.find((s) => String(s.code || "").trim() === def.assetAccountCode) ||
       assetSubjectOptions.find((s) => String(s.code || "").trim() === "1490") ||
       assetSubjectOptions.find((s) => String(s.code || "").trim() === "1460") ||
       assetSubjectOptions[0]
     if (preferred?.id != null) setAccountSubjectId(String(preferred.id))
-  }, [categoryMain, assetSubjectOptions, accountSubjectId])
+  }, [assetType, categoryMain, assetSubjectOptions])
+
+  React.useEffect(() => {
+    if (categoryMain !== "fixed_asset") return
+    const y = Number(usefulLifeYears)
+    if (!Number.isFinite(y) || y <= 0) return
+    setUsefulLifeMonths(String(usefulLifeYearsToMonths(y)))
+  }, [usefulLifeYears, categoryMain])
+
+  const faDepRatePct = String(
+    straightLineDepreciationRatePct(
+      Number(usefulLifeYears) || getFixedAssetType(assetType).defaultUsefulLifeYears
+    )
+  )
 
   React.useEffect(() => {
     if (categoryMain !== "purchase") return
@@ -1311,6 +1335,9 @@ export function WithdrawalManagementTab({ onAccrualSaved, onBatchWithdrawalSaved
                 assetName: assetName.trim() || undefined,
                 assetCode: assetCode.trim() || undefined,
                 usefulLifeMonths: Number(usefulLifeMonths) || 60,
+                usefulLifeYears: Number(usefulLifeYears) || undefined,
+                assetType,
+                readyToUseDate: (readyToUseDate || transDate || "").slice(0, 10) || undefined,
               }
             : {}),
           ...(payeeAccountHolder.trim()
@@ -2966,6 +2993,13 @@ export function WithdrawalManagementTab({ onAccrualSaved, onBatchWithdrawalSaved
               tt={tt}
               usefulLifeMonths={usefulLifeMonths}
               vendors={vendors}
+              assetType={assetType}
+              setAssetType={setAssetType}
+              readyToUseDate={readyToUseDate || transDate}
+              setReadyToUseDate={setReadyToUseDate}
+              usefulLifeYears={usefulLifeYears}
+              setUsefulLifeYears={setUsefulLifeYears}
+              depRatePct={faDepRatePct}
             />
           )}
 

@@ -42,6 +42,9 @@ export interface ExpenseAccrualPlanItem {
   storeName?: string
   /** FlowAccount식 EXPyyyymmNNNN */
   documentNo?: string | null
+  /** ใบสำคัญจ่าย(PMV) 연결 — 있으면 재생성 불가 */
+  paymentVoucherId?: number | null
+  paymentVoucherNo?: string | null
   /** 이체용 예금주 (스냅샷 또는 거래처) */
   payeeAccountHolder?: string | null
   /** 이체용 은행명 */
@@ -134,6 +137,9 @@ export async function addExpenseAccrual(params: {
   assetName?: string
   assetCode?: string
   usefulLifeMonths?: number
+  usefulLifeYears?: number
+  assetType?: string
+  readyToUseDate?: string
   /** 인보이스·영수증 등 (data URL 또는 https) */
   attachmentUrls?: string[]
   /** 세금계산서(텍스 인보이스) 수령 여부 */
@@ -362,6 +368,124 @@ export async function getExpensePaymentPlan(params: {
   // 지급예정은 오프라인 큐/캐시 없이 항상 서버 조회 (검색·탭 전환 시 최신 데이터)
   const res = await apiFetch(`/api/getExpensePaymentPlan?${q}`)
   return res.json() as Promise<ExpensePaymentPlanResponse>
+}
+
+export type PaymentVoucherListItem = {
+  id: number
+  voucher_no: string
+  payment_date: string
+  payee_name: string
+  payee_code: string
+  store_name: string
+  description: string
+  payment_method: string
+  net_amount: number
+  company_name: string
+  created_by?: string | null
+  created_at?: string
+}
+
+export type PaymentVoucherDetailClient = PaymentVoucherListItem & {
+  lines: {
+    expenseAccrualId: number
+    sourceDocumentNo: string
+    accountCode: string
+    accountName: string
+    amount: number
+    vatAmount: number
+    whtAmount: number
+    netPayAmount: number
+    lineMemo: string
+    sortOrder: number
+  }[]
+  glLines: {
+    accountCode: string
+    accountName: string
+    dr: number
+    cr: number
+    sortOrder: number
+  }[]
+  attachmentUrls: string[]
+  drTotal: number
+  crTotal: number
+  balanced: boolean
+}
+
+export async function listPaymentVouchers(params: {
+  startStr?: string
+  endStr?: string
+  payee?: string
+  storeName?: string
+  voucherNo?: string
+  sourceDocumentNo?: string
+}) {
+  const q = new URLSearchParams()
+  if (params.startStr) q.set('startStr', params.startStr)
+  if (params.endStr) q.set('endStr', params.endStr)
+  if (params.payee) q.set('payee', params.payee)
+  if (params.storeName) q.set('storeName', params.storeName)
+  if (params.voucherNo) q.set('voucherNo', params.voucherNo)
+  if (params.sourceDocumentNo) q.set('sourceDocumentNo', params.sourceDocumentNo)
+  const res = await apiFetch(`/api/accounting/payment-vouchers?${q}`)
+  return res.json() as Promise<{ success: boolean; message?: string; list?: PaymentVoucherListItem[] }>
+}
+
+export async function createPaymentVouchers(params: {
+  expenseAccrualIds: number[]
+  paymentDate: string
+  paymentMethod?: 'cash' | 'transfer' | 'cheque'
+  forceSeparatePerItem?: boolean
+  description?: string
+  companyName?: string
+}) {
+  const res = await apiFetch('/api/accounting/payment-vouchers', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  })
+  return res.json() as Promise<{
+    success: boolean
+    message?: string
+    vouchers?: PaymentVoucherDetailClient[]
+  }>
+}
+
+export async function getPaymentVoucherHtml(id: number): Promise<{ success: boolean; html: string }> {
+  const res = await apiFetch(`/api/accounting/payment-vouchers/${id}?format=html`)
+  return { success: res.ok, html: await res.text() }
+}
+
+export async function getPaymentVoucher(id: number): Promise<{
+  success: boolean
+  message?: string
+  voucher?: PaymentVoucherDetailClient
+}> {
+  const res = await apiFetch(`/api/accounting/payment-vouchers/${id}`)
+  return res.json() as Promise<{
+    success: boolean
+    message?: string
+    voucher?: PaymentVoucherDetailClient
+  }>
+}
+
+export async function updatePaymentVoucher(
+  id: number,
+  patch: { description?: string; paymentMethod?: string; paymentDate?: string }
+) {
+  const res = await apiFetch(`/api/accounting/payment-vouchers/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  })
+  return res.json() as Promise<{
+    success: boolean
+    message?: string
+    voucher?: PaymentVoucherDetailClient
+  }>
+}
+
+export function paymentVoucherPdfUrl(id: number): string {
+  return `/api/accounting/payment-vouchers/${id}/pdf`
 }
 
 export async function executeExpensePayment(params: {
@@ -734,6 +858,9 @@ export async function executeWithdrawal(params: {
   assetName?: string
   assetCode?: string
   usefulLifeMonths?: number
+  usefulLifeYears?: number
+  assetType?: string
+  readyToUseDate?: string
   residualRate?: number
   invoiceReceived?: boolean
   documentType?: 'invoice' | 'tax_invoice' | 'receipt' | null

@@ -3,6 +3,7 @@ import type { TaxBridgeLine, TaxBridgeReport } from '@/lib/tax-management-bridge
 import type { TaxBookEntryRow, TaxBookLedgerLine } from '@/lib/tax-book-server'
 import type { ExternalTrialBalanceRow } from '@/lib/tax-book-opening'
 import type { TrialBalanceRow } from '@/lib/trial-balance-report'
+import type { ExtendedTrialBalanceResult } from '@/lib/tax-book-trial-extended'
 
 export type TaxManagementBridgeResponse = {
   yearMonth: string
@@ -37,6 +38,9 @@ export type TaxBookEntriesResponse = {
   totalCredit?: number
   diff?: number
   accountCode?: string | null
+  dateFrom?: string
+  dateTo?: string
+  extendedTrial?: ExtendedTrialBalanceResult | null
 }
 
 export type TaxBookVoucherLine = {
@@ -84,6 +88,9 @@ export async function getTaxBookEntries(params: {
   yearMonth?: string
   fromMonth?: string
   toMonth?: string
+  dateFrom?: string
+  dateTo?: string
+  extendedTrial?: boolean
   scopeFilter: string
   view: 'vouchers' | 'ledger' | 'trial'
   accountCode?: string
@@ -98,6 +105,9 @@ export async function getTaxBookEntries(params: {
     view: params.view,
   })
   if (params.accountCode) q.set('accountCode', params.accountCode)
+  if (params.dateFrom) q.set('dateFrom', params.dateFrom)
+  if (params.dateTo) q.set('dateTo', params.dateTo)
+  if (params.extendedTrial || (params.dateFrom && params.dateTo)) q.set('extendedTrial', '1')
   const res = await apiFetchWithOffline(`/api/getTaxBookEntries?${q}`)
   return res.json() as Promise<TaxBookEntriesResponse>
 }

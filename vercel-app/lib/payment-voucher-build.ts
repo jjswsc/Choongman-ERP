@@ -1,0 +1,270 @@
+/**
+ * ใบสำคัญจ่าย(PMV) — 수취인 그룹핑·줄별 세금·표시용 Dr/Cr 조립 (순수 로직)
+ */
+import { TAX_ACCOUNTS } from '@/lib/tax-book'
+
+export type PaymentMethod = 'cash' | 'transfer' | 'cheque'
+
+export type PaymentVoucherAccrualInput = {
+  id: number
+  payeeCode?: string | null
+  payeeName?: string | null
+  storeName?: string | null
+  documentNo?: string | null
+  memo?: string | null
+  amount: number
+  vatAmount?: number | null
+  whtAmount?: number | null
+  accountCode?: string | null
+  accountName?: string | null
+  paymentVoucherId?: number | null
+}
+
+export type PaymentVoucherLineDraft = {
+  expenseAccrualId: number
+  sourceDocumentNo: string
+  accountCode: string
+  accountName: string
+  amount: number
+  vatAmount: number
+  whtAmount: number
+  netPayAmount: number
+  lineMemo: string
+  sortOrder: number
+}
+
+export type PaymentVoucherGlLineDraft = {
+  accountCode: string
+  accountName: string
+  dr: number
+  cr: number
+  sortOrder: number
+}
+
+export type PaymentVoucherGroupDraft = {
+  payeeKey: string
+  payeeCode: string
+  payeeName: string
+  storeName: string
+  lines: PaymentVoucherLineDraft[]
+  glLines: PaymentVoucherGlLineDraft[]
+  netAmount: number
+  description: string
+  drTotal: number
+  crTotal: number
+  balanced: boolean
+}
+
+function round2(n: number): number {
+  return Math.round((Number(n) || 0) * 100) / 100
+}
+
+export function normalizePayeeKey(payeeCode?: string | null, payeeName?: string | null): string {
+  const code = String(payeeCode || '')
+    .trim()
+    .toLowerCase()
+  const name = String(payeeName || '')
+    .trim()
+    .toLowerCase()
+  if (code && !code.startsWith('auto_')) return `code:${code}`
+  if (name) return `name:${name}`
+  return 'name:'
+}
+
+export function creditAccountForPaymentMethod(method: PaymentMethod): {
+  code: string
+  name: string
+} {
+  if (method === 'cash') {
+    return { code: '1010', name: 'เงินสด / Cash' }
+  }
+  return { code: '1110', name: 'เงินฝากธนาคาร / Cash at Bank' }
+}
+
+/** 항목별 Dr/Cr 원시 라인 (집계 전) */
+function glPiecesForAccrual(
+  input: PaymentVoucherAccrualInput,
+  credit: { code: string; name: string }
+): { accountCode: string; accountName: string; dr: number; cr: number }[] {
+  const gross = round2(Math.abs(Number(input.amount) || 0))
+  const vat = round2(Math.min(gross, Math.max(0, Number(input.vatAmount) || 0)))
+  const wht = round2(Math.min(gross, Math.max(0, Number(input.whtAmount) || 0)))
+  const netPay = round2(Math.max(0, gross - wht))
+  const expenseNet = round2(Math.max(0, gross - vat))
+  const debitCode = String(input.accountCode || '').trim() || '5520'
+  const debitName = String(input.accountName || '').trim() || debitCode
+  const pieces: { accountCode: string; accountName: string; dr: number; cr: number }[] = []
+
+  if (expenseNet > 0) {
+    pieces.push({ accountCode: debitCode, accountName: debitName, dr: expenseNet, cr: 0 })
+  }
+  if (vat > 0) {
+    pieces.push({
+      accountCode: TAX_ACCOUNTS.inputVat,
+      accountName: 'ภาษีซื้อ / Input VAT',
+      dr: vat,
+      cr: 0,
+    })
+  }
+  if (wht > 0) {
+    pieces.push({
+      accountCode: TAX_ACCOUNTS.wht,
+      accountName: 'ภาษีหัก ณ ที่จ่าย / WHT Payable',
+      dr: 0,
+      cr: wht,
+    })
+  }
+  if (netPay > 0) {
+    pieces.push({
+      accountCode: credit.code,
+      accountName: credit.name,
+      dr: 0,
+      cr: netPay,
+    })
+  }
+  return pieces
+}
+
+export function aggregateGlLines(
+  pieces: { accountCode: string; accountName: string; dr: number; cr: number }[]
+): PaymentVoucherGlLineDraft[] {
+  const map = new Map<string, { accountCode: string; accountName: string; dr: number; cr: number }>()
+  for (const p of pieces) {
+    const key = p.accountCode
+    const cur = map.get(key)
+    if (!cur) {
+      map.set(key, {
+        accountCode: p.accountCode,
+        accountName: p.accountName,
+        dr: round2(p.dr),
+        cr: round2(p.cr),
+      })
+    } else {
+      cur.dr = round2(cur.dr + p.dr)
+      cur.cr = round2(cur.cr + p.cr)
+      if (!cur.accountName && p.accountName) cur.accountName = p.accountName
+    }
+  }
+  const lines = [...map.values()].map((row, i) => {
+    const netDr = round2(Math.max(0, row.dr - row.cr))
+    const netCr = round2(Math.max(0, row.cr - row.dr))
+    return {
+      accountCode: row.accountCode,
+      accountName: row.accountName,
+      dr: netDr,
+      cr: netCr,
+      sortOrder: i,
+    }
+  })
+  // Dr first, then Cr; within side by account code
+  lines.sort((a, b) => {
+    const aSide = a.dr > 0 ? 0 : 1
+    const bSide = b.dr > 0 ? 0 : 1
+    if (aSide !== bSide) return aSide - bSide
+    return a.accountCode.localeCompare(b.accountCode)
+  })
+  return lines.map((l, i) => ({ ...l, sortOrder: i }))
+}
+
+export function sumDrCr(glLines: PaymentVoucherGlLineDraft[]): {
+  drTotal: number
+  crTotal: number
+  balanced: boolean
+} {
+  const drTotal = round2(glLines.reduce((s, l) => s + (l.dr || 0), 0))
+  const crTotal = round2(glLines.reduce((s, l) => s + (l.cr || 0), 0))
+  return { drTotal, crTotal, balanced: Math.abs(drTotal - crTotal) < 0.005 }
+}
+
+export function buildLineDraft(
+  input: PaymentVoucherAccrualInput,
+  sortOrder: number
+): PaymentVoucherLineDraft {
+  const gross = round2(Math.abs(Number(input.amount) || 0))
+  const vat = round2(Math.min(gross, Math.max(0, Number(input.vatAmount) || 0)))
+  const wht = round2(Math.min(gross, Math.max(0, Number(input.whtAmount) || 0)))
+  return {
+    expenseAccrualId: input.id,
+    sourceDocumentNo: String(input.documentNo || '').trim(),
+    accountCode: String(input.accountCode || '').trim() || '5520',
+    accountName: String(input.accountName || '').trim() || '5520',
+    amount: gross,
+    vatAmount: vat,
+    whtAmount: wht,
+    netPayAmount: round2(Math.max(0, gross - wht)),
+    lineMemo: String(input.memo || '').trim(),
+    sortOrder,
+  }
+}
+
+/**
+ * forceSeparatePerItem=true → 항목마다 1장
+ * 아니면 동일 수취인끼리 묶고, 다른 수취인은 자동 분리
+ */
+export function groupAccrualsForPaymentVouchers(
+  accruals: PaymentVoucherAccrualInput[],
+  opts: {
+    forceSeparatePerItem?: boolean
+    paymentMethod?: PaymentMethod
+  } = {}
+): PaymentVoucherGroupDraft[] {
+  const credit = creditAccountForPaymentMethod(opts.paymentMethod || 'transfer')
+  const already = accruals.filter((a) => a.paymentVoucherId != null && Number(a.paymentVoucherId) > 0)
+  if (already.length > 0) {
+    const ids = already.map((a) => a.id).join(', ')
+    throw new Error(`ALREADY_VOUCHERED:${ids}`)
+  }
+
+  type Bucket = { key: string; items: PaymentVoucherAccrualInput[] }
+  const buckets: Bucket[] = []
+
+  if (opts.forceSeparatePerItem) {
+    for (const a of accruals) {
+      buckets.push({
+        key: `item:${a.id}`,
+        items: [a],
+      })
+    }
+  } else {
+    const byPayee = new Map<string, PaymentVoucherAccrualInput[]>()
+    for (const a of accruals) {
+      const key = normalizePayeeKey(a.payeeCode, a.payeeName)
+      const list = byPayee.get(key) || []
+      list.push(a)
+      byPayee.set(key, list)
+    }
+    for (const [key, items] of byPayee) {
+      buckets.push({ key, items })
+    }
+  }
+
+  return buckets.map((bucket) => {
+    const first = bucket.items[0]
+    const lines = bucket.items.map((a, i) => buildLineDraft(a, i))
+    const pieces = bucket.items.flatMap((a) => glPiecesForAccrual(a, credit))
+    const glLines = aggregateGlLines(pieces)
+    const { drTotal, crTotal, balanced } = sumDrCr(glLines)
+    const netAmount = round2(lines.reduce((s, l) => s + l.netPayAmount, 0))
+    const memos = lines.map((l) => l.lineMemo).filter(Boolean)
+    const description =
+      memos.length === 1
+        ? memos[0]
+        : memos.length > 1
+          ? memos.slice(0, 3).join(' / ') + (memos.length > 3 ? ' …' : '')
+          : ''
+    const stores = [...new Set(bucket.items.map((a) => String(a.storeName || '').trim()).filter(Boolean))]
+    return {
+      payeeKey: bucket.key,
+      payeeCode: String(first.payeeCode || '').trim(),
+      payeeName: String(first.payeeName || first.payeeCode || '').trim() || '—',
+      storeName: stores.length === 1 ? stores[0] : stores.join(', '),
+      lines,
+      glLines,
+      netAmount,
+      description,
+      drTotal,
+      crTotal,
+      balanced,
+    }
+  })
+}
