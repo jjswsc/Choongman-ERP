@@ -76,12 +76,20 @@ export function normalizePayeeKey(payeeCode?: string | null, payeeName?: string 
   return 'name:'
 }
 
-export function creditAccountForPaymentMethod(method: PaymentMethod): {
+export function creditAccountForPaymentMethod(
+  method: PaymentMethod,
+  bankCredit?: { code?: string; name?: string } | null
+): {
   code: string
   name: string
 } {
   if (method === 'cash') {
     return { code: '1010', name: 'เงินสด / Cash' }
+  }
+  const bankName = String(bankCredit?.name || '').trim()
+  const bankCode = String(bankCredit?.code || '').trim() || '1110'
+  if (bankName) {
+    return { code: bankCode, name: bankName }
   }
   return { code: '1110', name: 'เงินฝากธนาคาร / Cash at Bank' }
 }
@@ -211,9 +219,11 @@ export function groupAccrualsForPaymentVouchers(
   opts: {
     forceSeparatePerItem?: boolean
     paymentMethod?: PaymentMethod
+    /** โอน/เช็ค 시 매장 통장 대변 (없으면 1110 일반) */
+    bankCredit?: { code?: string; name?: string } | null
   } = {}
 ): PaymentVoucherGroupDraft[] {
-  const credit = creditAccountForPaymentMethod(opts.paymentMethod || 'transfer')
+  const credit = creditAccountForPaymentMethod(opts.paymentMethod || 'transfer', opts.bankCredit)
   const already = accruals.filter((a) => a.paymentVoucherId != null && Number(a.paymentVoucherId) > 0)
   if (already.length > 0) {
     const ids = already.map((a) => a.id).join(', ')

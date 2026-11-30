@@ -1710,6 +1710,7 @@ export function ExpenseManagementTab() {
       <PaymentVoucherCreateSheet
         open={pmvCreateOpen}
         rows={selectedPlanRows}
+        bankAccounts={bankAccounts}
         companyName={transferCompanyName}
         tt={tt}
         onOpenChange={setPmvCreateOpen}

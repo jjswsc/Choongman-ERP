@@ -27,6 +27,8 @@ export type PaymentVoucherHtmlModel = {
   storeName: string
   description: string
   paymentMethod: PaymentMethod
+  /** โอน/เช็ค 시 대변 통장 표시 */
+  bankAccountLabel?: string
   netAmount: number
   lines: PaymentVoucherHtmlLine[]
   glLines: PaymentVoucherHtmlGlLine[]
@@ -174,6 +176,11 @@ export function buildPaymentVoucherHtml(model: PaymentVoucherHtmlModel): string 
     <span>${methodChecked(model.paymentMethod, 'cash')} เงินสด</span>
     <span>${methodChecked(model.paymentMethod, 'transfer')} โอนเงิน</span>
     <span>${methodChecked(model.paymentMethod, 'cheque')} เช็ค</span>
+    ${
+      model.bankAccountLabel
+        ? `<div style="margin-top:6px"><b>บัญชีเครดิต (ธนาคารสาขา)</b> ${esc(model.bankAccountLabel)}</div>`
+        : ''
+    }
   </div>
 
   <table class="signs">

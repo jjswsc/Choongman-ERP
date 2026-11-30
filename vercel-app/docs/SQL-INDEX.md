@@ -72,7 +72,7 @@
 > `npm run sql:index`로 갱신합니다. 이 구역은 직접 수정하지 마세요.
 > 유형은 파일명으로 추정: preview·verify·diagnose(읽기) / apply·backfill·bundle·rpc·rls(변경). `log` = 끝에 `sql_applied_log` 기록 블록 있음.
 
-- `sql/` 최상위: **885**개 · 접두어 그룹 **105**개
+- `sql/` 최상위: **889**개 · 접두어 그룹 **106**개
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
 - `sql/archive/` (진단 전용 등 보관): **79**개
 
@@ -1112,6 +1112,14 @@
 
 </details>
 
+<details><summary><code>fixed_*</code> (3)</summary>
+
+- [`fixed_assets_account_mapping.sql`](../sql/fixed_assets_account_mapping.sql)
+- [`fixed_assets_expense_accrual_id.sql`](../sql/fixed_assets_expense_accrual_id.sql)
+- [`fixed_assets_types_ready_date_01_apply.sql`](../sql/fixed_assets_types_ready_date_01_apply.sql) — apply, log
+
+</details>
+
 <details><summary><code>inbound_*</code> (3)</summary>
 
 - [`inbound_batches_discount_amt.sql`](../sql/inbound_batches_discount_amt.sql) — log
@@ -1174,6 +1182,13 @@
 
 </details>
 
+<details><summary><code>coa_*</code> (2)</summary>
+
+- [`coa_building_improvements_1464_01_upsert.sql`](../sql/coa_building_improvements_1464_01_upsert.sql) — apply, log
+- [`coa_fixed_asset_accounts_146x_01_upsert.sql`](../sql/coa_fixed_asset_accounts_146x_01_upsert.sql) — apply, log
+
+</details>
+
 <details><summary><code>complaint_*</code> (2)</summary>
 
 - [`complaint_logs_customer_reply.sql`](../sql/complaint_logs_customer_reply.sql)
@@ -1192,13 +1207,6 @@
 
 - [`daw_hq_expense_approve_01_lookup.sql`](../sql/daw_hq_expense_approve_01_lookup.sql) — diagnose
 - [`daw_hq_expense_approve_02_enable.sql`](../sql/daw_hq_expense_approve_02_enable.sql)
-
-</details>
-
-<details><summary><code>fixed_*</code> (2)</summary>
-
-- [`fixed_assets_account_mapping.sql`](../sql/fixed_assets_account_mapping.sql)
-- [`fixed_assets_expense_accrual_id.sql`](../sql/fixed_assets_expense_accrual_id.sql)
 
 </details>
 
@@ -1248,6 +1256,13 @@
 
 - [`office_inbound_location_unify.sql`](../sql/office_inbound_location_unify.sql)
 - [`office_store_unify_cm_office.sql`](../sql/office_store_unify_cm_office.sql)
+
+</details>
+
+<details><summary><code>payment_*</code> (2)</summary>
+
+- [`payment_voucher_01_tables.sql`](../sql/payment_voucher_01_tables.sql) — log
+- [`payment_voucher_02_allocate_pmv.sql`](../sql/payment_voucher_02_allocate_pmv.sql) — log
 
 </details>
 
@@ -1339,12 +1354,6 @@
 <details><summary><code>chicken_*</code> (1)</summary>
 
 - [`chicken_option_groups_part_only.sql`](../sql/chicken_option_groups_part_only.sql)
-
-</details>
-
-<details><summary><code>coa_*</code> (1)</summary>
-
-- [`coa_building_improvements_1464_01_upsert.sql`](../sql/coa_building_improvements_1464_01_upsert.sql) — apply, log
 
 </details>
 

@@ -381,6 +381,8 @@ export type PaymentVoucherListItem = {
   payment_method: string
   net_amount: number
   company_name: string
+  bank_account_id?: number | null
+  bank_account_label?: string | null
   created_by?: string | null
   created_at?: string
 }
@@ -437,6 +439,8 @@ export async function createPaymentVouchers(params: {
   forceSeparatePerItem?: boolean
   description?: string
   companyName?: string
+  /** โอน/เช็ค 대변 — bank_accounts.id */
+  bankAccountId?: number | null
 }) {
   const res = await apiFetch('/api/accounting/payment-vouchers', {
     method: 'POST',

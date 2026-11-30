@@ -12,9 +12,15 @@ import {
 } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
-import type { ExpenseAccrualPlanItem } from "@/lib/api-client"
+import type { BankAccount, ExpenseAccrualPlanItem } from "@/lib/api-client"
 import { createPaymentVouchers, type PaymentVoucherDetailClient } from "@/lib/api-client"
 import {
+  findBankAccountForStore,
+  formatBankAccountLabel,
+} from "@/lib/bank-account-display"
+import { formatPaidBankAccountName } from "@/lib/paid-bank-credit"
+import {
+  creditAccountForPaymentMethod,
   groupAccrualsForPaymentVouchers,
   normalizePayeeKey,
   type PaymentMethod,
@@ -27,9 +33,28 @@ function todayBkk() {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" })
 }
 
+function primaryStoreName(rows: ExpenseAccrualPlanItem[]): string {
+  const counts = new Map<string, number>()
+  for (const r of rows) {
+    const s = String(r.storeName || "").trim()
+    if (!s) continue
+    counts.set(s, (counts.get(s) || 0) + 1)
+  }
+  let best = ""
+  let bestN = 0
+  for (const [s, n] of counts) {
+    if (n > bestN) {
+      best = s
+      bestN = n
+    }
+  }
+  return best || String(rows[0]?.storeName || "").trim()
+}
+
 export type PaymentVoucherCreateSheetProps = {
   open: boolean
   rows: ExpenseAccrualPlanItem[]
+  bankAccounts?: BankAccount[]
   companyName?: string
   tt: Tt
   onOpenChange: (open: boolean) => void
@@ -39,6 +64,7 @@ export type PaymentVoucherCreateSheetProps = {
 export function PaymentVoucherCreateSheet({
   open,
   rows,
+  bankAccounts = [],
   companyName,
   tt,
   onOpenChange,
@@ -48,9 +74,13 @@ export function PaymentVoucherCreateSheet({
   const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethod>("transfer")
   /** false = รวมตามผู้รับเงิน, true = แยกทุกรายการ */
   const [forceSeparate, setForceSeparate] = React.useState(false)
+  const [bankAccountId, setBankAccountId] = React.useState("")
   const [description, setDescription] = React.useState("")
   const [submitting, setSubmitting] = React.useState(false)
   const [error, setError] = React.useState("")
+
+  const needsBank = paymentMethod === "transfer" || paymentMethod === "cheque"
+  const storeHint = primaryStoreName(rows)
 
   React.useEffect(() => {
     if (!open) return
@@ -60,7 +90,23 @@ export function PaymentVoucherCreateSheet({
     setError("")
     const memos = rows.map((r) => String(r.memo || "").trim()).filter(Boolean)
     setDescription(memos.length === 1 ? memos[0] : "")
-  }, [open, rows])
+    const matched = findBankAccountForStore(bankAccounts, primaryStoreName(rows))
+    setBankAccountId(matched?.id ? String(matched.id) : "")
+  }, [open, rows, bankAccounts])
+
+  const selectedBank = React.useMemo(
+    () => bankAccounts.find((a) => String(a.id) === bankAccountId) || null,
+    [bankAccounts, bankAccountId]
+  )
+
+  const bankCredit = React.useMemo(() => {
+    if (!needsBank || !selectedBank) return null
+    const name = formatPaidBankAccountName({
+      name: selectedBank.name,
+      bankName: selectedBank.bankName,
+    })
+    return name ? { code: "1110", name } : null
+  }, [needsBank, selectedBank])
 
   const previewGroups = React.useMemo(() => {
     try {
@@ -79,19 +125,25 @@ export function PaymentVoucherCreateSheet({
           accountName: null,
           paymentVoucherId: r.paymentVoucherId,
         })),
-        { forceSeparatePerItem: forceSeparate, paymentMethod }
+        { forceSeparatePerItem: forceSeparate, paymentMethod, bankCredit }
       )
     } catch {
       return []
     }
-  }, [rows, forceSeparate, paymentMethod])
+  }, [rows, forceSeparate, paymentMethod, bankCredit])
 
   const payeeCount = React.useMemo(() => {
     const keys = new Set(rows.map((r) => normalizePayeeKey(r.payeeCode, r.payeeName)))
     return keys.size
   }, [rows])
 
+  const creditPreview = creditAccountForPaymentMethod(paymentMethod, bankCredit)
+
   const handleSubmit = async () => {
+    if (needsBank && !bankAccountId) {
+      setError(tt("pmvBankAccountRequired", "Select the branch bank account to credit."))
+      return
+    }
     setSubmitting(true)
     setError("")
     try {
@@ -102,6 +154,7 @@ export function PaymentVoucherCreateSheet({
         forceSeparatePerItem: forceSeparate,
         description: description.trim() || undefined,
         companyName: companyName || undefined,
+        bankAccountId: needsBank && bankAccountId ? Number(bankAccountId) : undefined,
       })
       if (!res.success || !res.vouchers?.length) {
         setError(res.message || tt("processFail", "Failed"))
@@ -195,6 +248,39 @@ export function PaymentVoucherCreateSheet({
               </SelectContent>
             </Select>
           </div>
+          {needsBank ? (
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">
+                {tt("pmvBankAccountCredit", "Credit bank account (branch)")}
+              </label>
+              <Select value={bankAccountId || undefined} onValueChange={setBankAccountId}>
+                <SelectTrigger>
+                  <SelectValue
+                    placeholder={tt("pmvBankAccountPlaceholder", "Select branch bank account")}
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {bankAccounts.map((a) => (
+                    <SelectItem key={a.id} value={String(a.id)}>
+                      {formatBankAccountLabel(a)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {tt(
+                  "pmvBankAccountHint",
+                  "Cr. uses this account for the branch. Default matches the selected store."
+                )}
+                {storeHint ? ` (${storeHint})` : ""}
+              </p>
+              {bankCredit ? (
+                <p className="mt-1 text-xs tabular-nums text-foreground">
+                  Cr {creditPreview.code} · {creditPreview.name}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           <div>
             <label className="mb-1 block text-xs text-muted-foreground">
               {tt("pmvDescription", "Description (editable)")}
@@ -212,6 +298,7 @@ export function PaymentVoucherCreateSheet({
             <thead>
               <tr className="border-b bg-muted/40">
                 <th className="px-2 py-1 text-left">{tt("pmvPayee", "Payee")}</th>
+                <th className="px-2 py-1 text-left">{tt("store", "Store")}</th>
                 <th className="px-2 py-1 text-right">{tt("receivPayCount", "items")}</th>
                 <th className="px-2 py-1 text-right">{tt("pmvNetPay", "Net")}</th>
                 <th className="px-2 py-1 text-center">Dr=Cr</th>
@@ -221,6 +308,7 @@ export function PaymentVoucherCreateSheet({
               {previewGroups.map((g) => (
                 <tr key={g.payeeKey} className="border-b">
                   <td className="px-2 py-1">{g.payeeName}</td>
+                  <td className="px-2 py-1">{g.storeName || "—"}</td>
                   <td className="px-2 py-1 text-right tabular-nums">{g.lines.length}</td>
                   <td className="px-2 py-1 text-right tabular-nums">
                     ฿{g.netAmount.toLocaleString()}
@@ -238,7 +326,12 @@ export function PaymentVoucherCreateSheet({
           </Button>
           <Button
             className="flex-1"
-            disabled={submitting || rows.length === 0 || previewGroups.some((g) => !g.balanced)}
+            disabled={
+              submitting ||
+              rows.length === 0 ||
+              previewGroups.some((g) => !g.balanced) ||
+              (needsBank && !bankAccountId)
+            }
             onClick={() => void handleSubmit()}
           >
             {submitting

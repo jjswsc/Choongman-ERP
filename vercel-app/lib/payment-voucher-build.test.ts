@@ -105,6 +105,20 @@ describe('payment voucher grouping', () => {
     expect(groups).toHaveLength(1)
     expect(groups[0].lines).toHaveLength(2)
   })
+
+  it('uses selected branch bank label on credit for transfer', () => {
+    const groups = groupAccrualsForPaymentVouchers(
+      [{ id: 1, payeeName: 'Vendor', amount: 1000, accountCode: '5520' }],
+      {
+        paymentMethod: 'transfer',
+        bankCredit: { code: '1110', name: 'Kasikorn · 123-4-56789-0' },
+      }
+    )
+    const cr = groups[0].glLines.find((l) => l.cr > 0)
+    expect(cr?.accountCode).toBe('1110')
+    expect(cr?.accountName).toBe('Kasikorn · 123-4-56789-0')
+    expect(groups[0].balanced).toBe(true)
+  })
 })
 
 describe('PMV document no', () => {

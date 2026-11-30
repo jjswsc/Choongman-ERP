@@ -7,6 +7,8 @@ import {
   supabaseUpdateByFilter,
 } from '@/lib/supabase-server'
 import { mergeExpenseAttachmentUrlSources } from '@/lib/expense-attachment-urls'
+import { findBankAccountForStore } from '@/lib/bank-account-display'
+import { formatPaidBankAccountName } from '@/lib/paid-bank-credit'
 import { allocatePaymentVoucherNo } from '@/lib/payment-voucher-allocate'
 import {
   groupAccrualsForPaymentVouchers,
@@ -30,9 +32,24 @@ export type PaymentVoucherRow = {
   payment_method: PaymentMethod
   net_amount: number
   company_name: string
+  bank_account_id?: number | null
+  bank_account_label?: string | null
   created_by?: string | null
   created_at?: string
   updated_at?: string
+}
+
+type BankAccountDbRow = {
+  id?: number
+  name?: string | null
+  bank_name?: string | null
+  store?: string | null
+}
+
+type ResolvedBankCredit = {
+  bankAccountId: number
+  label: string
+  credit: { code: string; name: string }
 }
 
 export type PaymentVoucherDetail = PaymentVoucherRow & {
@@ -149,6 +166,56 @@ export async function loadAccrualInputsForVoucher(
   })
 }
 
+function bankCreditFromRow(row: BankAccountDbRow): ResolvedBankCredit | null {
+  const id = Math.floor(Number(row.id || 0))
+  if (id <= 0) return null
+  const label = formatPaidBankAccountName({ name: row.name, bankName: row.bank_name })
+  if (!label) return null
+  return {
+    bankAccountId: id,
+    label,
+    credit: { code: '1110', name: label },
+  }
+}
+
+async function loadBankAccounts(): Promise<BankAccountDbRow[]> {
+  try {
+    return ((await supabaseSelectFilter('bank_accounts', 'id=gte.0', {
+      select: 'id,name,bank_name,store',
+      order: 'store.asc,id.asc',
+      limit: 2000,
+    })) || []) as BankAccountDbRow[]
+  } catch (e) {
+    console.warn('loadBankAccounts for PMV:', e)
+    return []
+  }
+}
+
+async function resolveBankCreditForVoucher(params: {
+  paymentMethod: PaymentMethod
+  bankAccountId?: number | null
+  storeName?: string | null
+  accounts: BankAccountDbRow[]
+}): Promise<ResolvedBankCredit | null> {
+  if (params.paymentMethod === 'cash') return null
+  const wantId = Math.floor(Number(params.bankAccountId || 0))
+  if (wantId > 0) {
+    const hit = params.accounts.find((a) => Number(a.id) === wantId)
+    const resolved = hit ? bankCreditFromRow(hit) : null
+    if (!resolved) throw new Error('ไม่พบบัญชีธนาคารที่เลือก')
+    return resolved
+  }
+  const matched = findBankAccountForStore(params.accounts, params.storeName)
+  const resolved = matched ? bankCreditFromRow(matched) : null
+  if (!resolved) {
+    const store = String(params.storeName || '').trim() || '—'
+    throw new Error(
+      `กรุณาเลือกบัญชีธนาคารสำหรับสาขา ${store} (โอนเงิน/เช็คต้องระบุเลขบัญชีเครดิต)`
+    )
+  }
+  return resolved
+}
+
 async function persistGroup(params: {
   group: PaymentVoucherGroupDraft
   paymentDate: string
@@ -156,6 +223,7 @@ async function persistGroup(params: {
   companyName: string
   descriptionOverride?: string
   createdBy?: string
+  bank?: ResolvedBankCredit | null
 }): Promise<PaymentVoucherDetail> {
   const { group } = params
   if (!group.balanced) {
@@ -165,7 +233,7 @@ async function persistGroup(params: {
   const description = String(
     params.descriptionOverride != null ? params.descriptionOverride : group.description || ''
   ).trim()
-  const inserted = (await supabaseInsert('payment_vouchers', {
+  const baseRow: Record<string, unknown> = {
     voucher_no: voucherNo,
     payment_date: params.paymentDate,
     payee_name: group.payeeName,
@@ -177,7 +245,21 @@ async function persistGroup(params: {
     company_name: params.companyName || '',
     created_by: params.createdBy || null,
     updated_at: new Date().toISOString(),
-  })) as { id?: number }[]
+  }
+  if (params.bank) {
+    baseRow.bank_account_id = params.bank.bankAccountId
+    baseRow.bank_account_label = params.bank.label
+  }
+  let inserted: { id?: number }[]
+  try {
+    inserted = (await supabaseInsert('payment_vouchers', baseRow)) as { id?: number }[]
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (!/bank_account/i.test(msg)) throw e
+    delete baseRow.bank_account_id
+    delete baseRow.bank_account_label
+    inserted = (await supabaseInsert('payment_vouchers', baseRow)) as { id?: number }[]
+  }
   const voucherId = Number(inserted?.[0]?.id || 0)
   if (!voucherId) throw new Error('payment_vouchers insert failed')
 
@@ -237,6 +319,8 @@ export async function createPaymentVouchersFromAccruals(params: {
   description?: string
   companyName?: string
   createdBy?: string
+  /** โอน/เช็ค 대변 통장. 없으면 그룹 매장으로 자동 매칭 */
+  bankAccountId?: number | null
 }): Promise<PaymentVoucherDetail[]> {
   const paymentDate = String(params.paymentDate || '').slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) {
@@ -255,9 +339,12 @@ export async function createPaymentVouchersFromAccruals(params: {
     throw new Error(`ไม่พบรายการ: ${missing.join(', ')}`)
   }
 
-  let groups: PaymentVoucherGroupDraft[]
+  const accounts = method === 'cash' ? [] : await loadBankAccounts()
+  const forcedBankId = Math.floor(Number(params.bankAccountId || 0)) || null
+
+  let roughGroups: PaymentVoucherGroupDraft[]
   try {
-    groups = groupAccrualsForPaymentVouchers(inputs, {
+    roughGroups = groupAccrualsForPaymentVouchers(inputs, {
       forceSeparatePerItem: params.forceSeparatePerItem === true,
       paymentMethod: method,
     })
@@ -271,8 +358,24 @@ export async function createPaymentVouchersFromAccruals(params: {
 
   const out: PaymentVoucherDetail[] = []
   const descOverride =
-    groups.length === 1 && params.description != null ? String(params.description) : undefined
-  for (const group of groups) {
+    roughGroups.length === 1 && params.description != null ? String(params.description) : undefined
+
+  for (const rough of roughGroups) {
+    const bank = await resolveBankCreditForVoucher({
+      paymentMethod: method,
+      bankAccountId: forcedBankId,
+      storeName: rough.storeName,
+      accounts,
+    })
+    const idSet = new Set(rough.lines.map((l) => l.expenseAccrualId))
+    const groupInputs = inputs.filter((i) => idSet.has(i.id))
+    const rebuilt = groupAccrualsForPaymentVouchers(groupInputs, {
+      forceSeparatePerItem: false,
+      paymentMethod: method,
+      bankCredit: bank?.credit || null,
+    })
+    const group = rebuilt[0]
+    if (!group) continue
     out.push(
       await persistGroup({
         group,
@@ -281,6 +384,7 @@ export async function createPaymentVouchersFromAccruals(params: {
         companyName: params.companyName || '',
         descriptionOverride: descOverride,
         createdBy: params.createdBy,
+        bank,
       })
     )
   }
@@ -314,12 +418,24 @@ export async function listPaymentVouchers(params: {
     filters.push(`store_name=ilike.*${encodeURIComponent(String(params.storeName).trim())}*`)
   }
   const filter = filters.length ? filters.join('&') : 'id=gte.0'
-  let rows = (await supabaseSelectFilter('payment_vouchers', filter, {
-    select:
-      'id,voucher_no,payment_date,payee_name,payee_code,store_name,description,payment_method,net_amount,company_name,created_by,created_at,updated_at',
-    order: 'payment_date.desc,id.desc',
-    limit,
-  })) as PaymentVoucherRow[]
+  let rows: PaymentVoucherRow[]
+  try {
+    rows = (await supabaseSelectFilter('payment_vouchers', filter, {
+      select:
+        'id,voucher_no,payment_date,payee_name,payee_code,store_name,description,payment_method,net_amount,company_name,bank_account_id,bank_account_label,created_by,created_at,updated_at',
+      order: 'payment_date.desc,id.desc',
+      limit,
+    })) as PaymentVoucherRow[]
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (!/bank_account/i.test(msg)) throw e
+    rows = (await supabaseSelectFilter('payment_vouchers', filter, {
+      select:
+        'id,voucher_no,payment_date,payee_name,payee_code,store_name,description,payment_method,net_amount,company_name,created_by,created_at,updated_at',
+      order: 'payment_date.desc,id.desc',
+      limit,
+    })) as PaymentVoucherRow[]
+  }
 
   const src = String(params.sourceDocumentNo || '').trim()
   if (src) {
@@ -337,11 +453,22 @@ export async function listPaymentVouchers(params: {
 export async function getPaymentVoucherDetail(voucherId: number): Promise<PaymentVoucherDetail> {
   const id = Math.floor(Number(voucherId) || 0)
   if (!id) throw new Error('voucher id required')
-  const vouchers = (await supabaseSelectFilter('payment_vouchers', `id=eq.${id}`, {
-    select:
-      'id,voucher_no,payment_date,payee_name,payee_code,store_name,description,payment_method,net_amount,company_name,created_by,created_at,updated_at',
-    limit: 1,
-  })) as PaymentVoucherRow[]
+  let vouchers: PaymentVoucherRow[]
+  try {
+    vouchers = (await supabaseSelectFilter('payment_vouchers', `id=eq.${id}`, {
+      select:
+        'id,voucher_no,payment_date,payee_name,payee_code,store_name,description,payment_method,net_amount,company_name,bank_account_id,bank_account_label,created_by,created_at,updated_at',
+      limit: 1,
+    })) as PaymentVoucherRow[]
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (!/bank_account/i.test(msg)) throw e
+    vouchers = (await supabaseSelectFilter('payment_vouchers', `id=eq.${id}`, {
+      select:
+        'id,voucher_no,payment_date,payee_name,payee_code,store_name,description,payment_method,net_amount,company_name,created_by,created_at,updated_at',
+      limit: 1,
+    })) as PaymentVoucherRow[]
+  }
   const v = vouchers?.[0]
   if (!v?.id) throw new Error('ไม่พบใบสำคัญจ่าย')
 
@@ -465,6 +592,7 @@ export function detailToHtmlModel(detail: PaymentVoucherDetail): PaymentVoucherH
     storeName: detail.store_name,
     description: detail.description,
     paymentMethod: detail.payment_method || 'transfer',
+    bankAccountLabel: String(detail.bank_account_label || '').trim(),
     netAmount: Number(detail.net_amount || 0),
     lines: detail.lines.map((l) => ({
       sourceDocumentNo: l.sourceDocumentNo,

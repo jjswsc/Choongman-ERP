@@ -73,6 +73,12 @@ export async function POST(request: NextRequest) {
     const paymentMethod: PaymentMethod =
       methodRaw === 'cash' || methodRaw === 'cheque' ? methodRaw : 'transfer'
 
+    const bankAccountIdRaw = body.bankAccountId ?? body.bank_account_id
+    const bankAccountId =
+      bankAccountIdRaw != null && String(bankAccountIdRaw).trim() !== ''
+        ? Math.floor(Number(bankAccountIdRaw) || 0)
+        : null
+
     const vouchers = await createPaymentVouchersFromAccruals({
       expenseAccrualIds,
       paymentDate,
@@ -81,12 +87,15 @@ export async function POST(request: NextRequest) {
       description: body.description != null ? String(body.description) : undefined,
       companyName: String(body.companyName || body.company_name || '').trim(),
       createdBy: String(auth.name || body.userName || '').trim() || undefined,
+      bankAccountId: bankAccountId && bankAccountId > 0 ? bankAccountId : null,
     })
     return NextResponse.json({ success: true, vouchers }, { headers })
   } catch (e) {
     console.error('POST payment-vouchers:', e)
     const msg = e instanceof Error ? e.message : 'create failed'
-    const status = /สร้างแล้ว|ALREADY|ไม่พบ|must be|Dr\/Cr/i.test(msg) ? 400 : 500
+    const status = /สร้างแล้ว|ALREADY|ไม่พบ|must be|Dr\/Cr|กรุณาเลือกบัญชี/i.test(msg)
+      ? 400
+      : 500
     return NextResponse.json({ success: false, message: msg }, { status, headers })
   }
 }
