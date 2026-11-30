@@ -77,3 +77,36 @@ export function renamePosCategoryTabOrderLabel(
     },
   }
 }
+
+/** 대분류·소분류 삭제 시 표시 순서에서도 같은 라벨을 제거한다. */
+export function removePosCategoryTabOrderLabel(
+  order: PosCategoryTabOrder | null | undefined,
+  name: string,
+  scope: { kind: 'main' } | { kind: 'sub'; main: string }
+): PosCategoryTabOrder {
+  const current = sanitizePosCategoryTabOrder(order)
+  const label = String(name ?? '').trim()
+  if (!label) return current
+  if (scope.kind === 'main') {
+    const main = normalizePromotionCategoryMain(label)
+    const { [main]: _removed, ...restSubs } = current.subsByMain
+    return {
+      mains: current.mains.filter((n) => n !== main),
+      subsByMain: restSubs,
+    }
+  }
+  const main = normalizePromotionCategoryMain(scope.main)
+  const sub =
+    main === PROMOTION_MAIN_CATEGORY ? normalizePromotionSubcategory(label) : label
+  const subs = current.subsByMain[main]
+  if (!subs) return current
+  const nextSubs = subs.filter((n) => n !== sub)
+  if (nextSubs.length === 0) {
+    const { [main]: _removed, ...restSubs } = current.subsByMain
+    return { mains: current.mains, subsByMain: restSubs }
+  }
+  return {
+    mains: current.mains,
+    subsByMain: { ...current.subsByMain, [main]: nextSubs },
+  }
+}

@@ -95,6 +95,10 @@ export const I18N_POS_TH: Record<string, string> = {
     posMenuCategoryAll: 'ทั้งหมด',
     posMenuCategoryMainAdd: 'เพิ่มหมวดหมู่หลัก',
     posMenuCategorySettings: 'ตั้งค่าหมวดหมู่',
+    posMenuCategoryDeleteConfirm:
+      'จะลบ「{name}」ไหมครับ? ลบออกจากรายการตั้งค่าเท่านั้น เมนูที่ใช้หมวดนี้อยู่แล้วยังคงค่าเดิมครับ',
+    posMenuCategoryDeletePromotionBlocked:
+      'หมวดหลัก Promotion ลบไม่ได้ครับ ลบได้เฉพาะหมวดย่อยครับ',
     posMenuCategoriesApplyPresets: 'นำค่าที่ตั้งไว้ไปใช้กับเมนูที่มีอยู่',
     posMenuKitchenPrinter: 'เครื่องพิมพ์ครัว',
     posMenuKitchenPrinterDefault: 'ค่าเริ่มต้น (ตามหมวดหมู่)',
@@ -195,7 +199,7 @@ export const I18N_POS_TH: Record<string, string> = {
     posMenuPriceApplyDelivery: 'ใช้ราคาแอปเดลิเวอรี',
     posMenuPriceApplyHint: 'ตั้งราคาห้องและเดลิเวอรีในแท็บข้อมูลเมนู หากไม่กำหนดราคาเดลิเวอรีจะใช้ราคาห้อง',
     posMenuTabCategories: 'หมวดหมู่',
-    posMenuTabCategoriesDesc: 'ลงทะเบียนและแก้ไขหมวดหมู่หลัก/ย่อย จะแสดงในเมนู dropdown',
+    posMenuTabCategoriesDesc: 'ลงทะเบียน แก้ไข และลบหมวดหมู่หลัก/ย่อย จะแสดงในเมนู dropdown',
     posMenuCategoriesApplyToMenus: 'นำไปใช้กับเมนูที่มีอยู่',
     posMenuTabToppingDesc: "เลือกสินค้าที่มีหมวดหมู่ 'POS추가옵션' เป็นตัวเลือกเพิ่มเติม",
     posMenuTabSetDesc:

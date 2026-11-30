@@ -2658,6 +2658,10 @@ export const I18N_POS_EN: Record<string, string> = {
     posMenuSubPromoDeliveryOnly: 'Delivery only',
     posMenuCategoryMainAdd: 'Add Main Category',
     posMenuCategorySettings: 'Category Settings',
+    posMenuCategoryDeleteConfirm:
+      'Delete "{name}"? It is removed from the settings list only; menus already using this category keep their value.',
+    posMenuCategoryDeletePromotionBlocked:
+      'The Promotion main category cannot be deleted. Delete its subcategories instead.',
     posMenuCategoriesApplyPresets: 'Apply presets to existing menus',
     posMenuKitchenPrinter: 'Kitchen Printer',
     posMenuKitchenPrinterDefault: 'Default (by category)',
@@ -3128,7 +3132,7 @@ export const I18N_POS_EN: Record<string, string> = {
     posMenuPriceApplyHint: 'Set Hall and Delivery app prices in the menu info tab. If no delivery price is set, hall price is used.',
     posPricingTabMenuHint: 'Per-store VAT, service, card fee and other rates applied to the final payment amount.',
     posMenuTabCategories: 'Categories',
-    posMenuTabCategoriesDesc: 'Register and edit main/sub categories. Reflected in the menu registration dropdown.',
+    posMenuTabCategoriesDesc: 'Register, edit, and delete main/sub categories. Reflected in the menu registration dropdown.',
     posMenuCategoriesApplyToMenus: 'Apply to existing menus',
     posMenuTabToppingDesc: "Items with category 'POS추가옵션' can be selected as additive options. Global topping settings are managed here.",
     posToppingPlaceholder: 'Topping management (coming soon)',

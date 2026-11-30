@@ -2647,6 +2647,10 @@ export const I18N_POS_KO: Record<string, string> = {
     posMenuSubPromoDeliveryOnly: 'Delivery only',
     posMenuCategoryMainAdd: '대분류 추가',
     posMenuCategorySettings: '카테고리 설정',
+    posMenuCategoryDeleteConfirm:
+      '「{name}」을(를) 삭제할까요? 설정 목록에서만 제거되며, 이미 이 카테고리인 메뉴는 그대로 남습니다.',
+    posMenuCategoryDeletePromotionBlocked:
+      'Promotion 대분류는 삭제할 수 없습니다. 하위 카테고리만 삭제하세요.',
     posMenuCategoriesApplyPresets: '기존 메뉴를 대분류·소분류에 맞게 변경',
     posMenuKitchenPrinter: '주방 프린터',
     posMenuKitchenPrinterDefault: '기본 (카테고리 기준)',
@@ -3253,7 +3257,7 @@ export const I18N_POS_KO: Record<string, string> = {
     posMenuPriceApplyHint: '메뉴 정보 탭에서 홀·배달앱 가격을 각각 설정할 수 있습니다. 배달앱 가격이 없으면 홀 가격이 적용됩니다.',
     posPricingTabMenuHint: '매장별 부가세·서비스·카드비 등 결제 시 최종 금액에 반영되는 비율 옵션입니다.',
     posMenuTabCategories: '카테고리',
-    posMenuTabCategoriesDesc: '대분류·소분류를 등록·수정합니다. 메뉴 등록 시 드롭다운에 반영됩니다.',
+    posMenuTabCategoriesDesc: '대분류·소분류를 등록·수정·삭제합니다. 메뉴 등록 시 드롭다운에 반영됩니다.',
     posMenuCategoriesApplyToMenus: '기존 메뉴에 적용',
     posMenuTabToppingDesc:
       "카테고리 'POS추가옵션' 품목은 POS 메뉴 옵션(추가형)에 붙이는 마스터일 뿐이며, 매장 발주 품목이 아닙니다. 고객에게 보이는 판매 단은 메뉴·옵션입니다. 전역 토핑 설정은 여기서 관리합니다.",

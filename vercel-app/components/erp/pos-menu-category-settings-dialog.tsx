@@ -1,7 +1,7 @@
 "use client"
 
 import { AdminTabsBarWithHelp } from "@/components/erp/admin-tabs-bar-with-help"
-import { appAlert } from "@/lib/app-message"
+import { appAlert, appConfirm } from "@/lib/app-message"
 
 import * as React from "react"
 import { useLang } from "@/lib/lang-context"
@@ -22,9 +22,18 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { getPosMenuCategoriesConfig, savePosMenuCategoriesConfig, type PosMenuCategoriesConfig } from "@/lib/api-client"
-import { renamePosCategoryTabOrderLabel, sanitizePosCategoryTabOrder, type PosCategoryTabOrder } from "@/lib/pos-category-tab-order"
-import { orderPosMainCategoryTabs, uniqueSubcategoriesForMainMenu } from "@/lib/pos-promo-constants"
-import { Pencil, FolderTree, ArrowUp, ArrowDown } from "lucide-react"
+import {
+  removePosCategoryTabOrderLabel,
+  renamePosCategoryTabOrderLabel,
+  sanitizePosCategoryTabOrder,
+  type PosCategoryTabOrder,
+} from "@/lib/pos-category-tab-order"
+import {
+  orderPosMainCategoryTabs,
+  PROMOTION_MAIN_CATEGORY,
+  uniqueSubcategoriesForMainMenu,
+} from "@/lib/pos-promo-constants"
+import { Pencil, FolderTree, ArrowUp, ArrowDown, Trash2 } from "lucide-react"
 import {
   adminTabsBarCn,
   adminTabsContentFlushCn,
@@ -290,6 +299,70 @@ export function PosMenuCategorySettingsDialog({
     }
   }
 
+  const deleteMainCategory = async (main: string) => {
+    if (!config) return
+    if (main === PROMOTION_MAIN_CATEGORY) {
+      await appAlert(
+        t("posMenuCategoryDeletePromotionBlocked") ||
+          "Promotion 대분류는 삭제할 수 없습니다. 하위 카테고리만 삭제하세요."
+      )
+      return
+    }
+    const msg = (t("posMenuCategoryDeleteConfirm") || "「{name}」을(를) 삭제할까요? 설정 목록에서만 제거되며, 이미 이 카테고리인 메뉴는 그대로 남습니다.")
+      .replace("{name}", main)
+    if (!(await appConfirm(msg))) return
+    const newCategoriesByMain = { ...config.categoriesByMain }
+    delete newCategoriesByMain[main]
+    const newPrefixes = { ...(config.codePrefixByMain || {}) }
+    delete newPrefixes[main]
+    setSaving(true)
+    try {
+      await saveConfig({
+        ...config,
+        mainCategories: config.mainCategories.filter((c) => c !== main),
+        categoriesByMain: newCategoriesByMain,
+        codePrefixByMain: newPrefixes,
+        tabOrder: removePosCategoryTabOrderLabel(config.tabOrder, main, { kind: "main" }),
+      })
+      if (editingMain === main) {
+        setEditingMain(null)
+        setFormMain("")
+      }
+    } catch (e) {
+      await appAlert(e instanceof Error ? e.message : (t("msg_save_fail_detail") || "저장에 실패했습니다."))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const deleteSubCategory = async (main: string, sub: string) => {
+    if (!config) return
+    const label = translatePosMenuCategoryLabel(sub, t)
+    const msg = (t("posMenuCategoryDeleteConfirm") || "「{name}」을(를) 삭제할까요? 설정 목록에서만 제거되며, 이미 이 카테고리인 메뉴는 그대로 남습니다.")
+      .replace("{name}", label)
+    if (!(await appConfirm(msg))) return
+    const newCategoriesByMain = {
+      ...config.categoriesByMain,
+      [main]: (config.categoriesByMain[main] || []).filter((c) => c !== sub),
+    }
+    setSaving(true)
+    try {
+      await saveConfig({
+        ...config,
+        categoriesByMain: newCategoriesByMain,
+        tabOrder: removePosCategoryTabOrderLabel(config.tabOrder, sub, { kind: "sub", main }),
+      })
+      if (editingSub?.main === main && editingSub.sub === sub) {
+        setEditingSub(null)
+        setFormSub({ main: "", name: "" })
+      }
+    } catch (e) {
+      await appAlert(e instanceof Error ? e.message : (t("msg_save_fail_detail") || "저장에 실패했습니다."))
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl sm:max-h-[85vh] flex flex-col">
@@ -372,6 +445,17 @@ export function PosMenuCategorySettingsDialog({
                         </Button>
                         <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => startEditMain(m)}>
                           <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-destructive hover:text-destructive"
+                          onClick={() => deleteMainCategory(m)}
+                          disabled={saving || m === PROMOTION_MAIN_CATEGORY}
+                          title={t("delete") || "삭제"}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </li>
@@ -483,6 +567,17 @@ export function PosMenuCategorySettingsDialog({
                             onClick={() => startEditSub(main, sub)}
                           >
                             <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-destructive hover:text-destructive"
+                            onClick={() => deleteSubCategory(main, sub)}
+                            disabled={saving}
+                            title={t("delete") || "삭제"}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
                       </li>
