@@ -2,12 +2,23 @@ import type { AccountSubjectItem } from '@/lib/api-client'
 
 /**
  * 통장 출금(경비)·지출등록(경비)에서 고르는 계정과목 — 단일 규칙.
- * getAccountSubjects(forExpense) 와 동일: type=expense, 매출원가(cost) 제외.
+ * 범주 1~5(자산·부채·자본·수익·비용) 말단. 매출원가(cost)·이체(transfer)·헤더는 제외.
+ * (매출원가는 매입 대금 전용, 이체는 이체 유형 전용)
  */
 export const EXPENSE_WITHDRAW_SUBJECT_FETCH = {
-  forExpense: true,
   excludeHeaders: true,
 } as const
+
+/** 경비 등록·통장 출금(경비) 계정과목 — COA 범주 1~5 */
+export const EXPENSE_WITHDRAW_SUBJECT_TYPES = [
+  'asset',
+  'liability',
+  'equity',
+  'revenue',
+  'expense',
+] as const
+
+export type ExpenseWithdrawSubjectType = (typeof EXPENSE_WITHDRAW_SUBJECT_TYPES)[number]
 
 export const TRANSFER_WITHDRAW_SUBJECT_FETCH = {
   forTransfer: true,
@@ -27,10 +38,37 @@ export const PURCHASE_WITHDRAW_SUBJECT_FETCH = {
 
 const PURCHASE_SUBJECT_CODES_HIDDEN = new Set(['5210'])
 
+const EXPENSE_WITHDRAW_TYPE_SET = new Set<string>(EXPENSE_WITHDRAW_SUBJECT_TYPES)
+
+export function isExpenseWithdrawAccountSubjectType(type: string | null | undefined): boolean {
+  return EXPENSE_WITHDRAW_TYPE_SET.has(String(type || '').trim().toLowerCase())
+}
+
 export function filterExpenseWithdrawAccountSubjects(
   items: AccountSubjectItem[]
 ): AccountSubjectItem[] {
-  return items.filter((x) => x.type === 'expense' && x.pAndLSection !== 'cost')
+  return items.filter((x) => {
+    if (x.isHeader) return false
+    const t = String(x.type || '').trim().toLowerCase()
+    if (!isExpenseWithdrawAccountSubjectType(t)) return false
+    // 매출원가(cost)는 매입 대금 전용
+    if (t === 'expense' && x.pAndLSection === 'cost') return false
+    return true
+  })
+}
+
+/** UI SelectGroup용 — 범주 1→5 순, 코드 순 */
+export function groupExpenseWithdrawAccountSubjects(
+  items: AccountSubjectItem[]
+): { type: ExpenseWithdrawSubjectType; items: AccountSubjectItem[] }[] {
+  const filtered = filterExpenseWithdrawAccountSubjects(items)
+  return EXPENSE_WITHDRAW_SUBJECT_TYPES.map((type) => ({
+    type,
+    items: filtered
+      .filter((x) => String(x.type || '').trim().toLowerCase() === type)
+      .slice()
+      .sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'en')),
+  })).filter((g) => g.items.length > 0)
 }
 
 /** 매입 대금에서 고르는 계정 — 매출원가(cost) 말단. 5110 헤더·중복 5210 제외. */

@@ -4,6 +4,7 @@ import {
   filterFixedAssetAccountSubjects,
   filterPurchaseWithdrawAccountSubjects,
   filterTransferWithdrawAccountSubjects,
+  groupExpenseWithdrawAccountSubjects,
 } from '@/lib/account-subject-withdraw-options'
 
 describe('account-subject-withdraw-options', () => {
@@ -17,10 +18,31 @@ describe('account-subject-withdraw-options', () => {
     { id: 7, code: '5110', name: '매출원가', type: 'expense', pAndLSection: 'cost', isHeader: true, sortOrder: 7 },
     { id: 8, code: '5112', name: '포장재', type: 'expense', pAndLSection: 'cost', sortOrder: 8 },
     { id: 9, code: '5210', name: '식품원재료', type: 'expense', pAndLSection: 'cost', sortOrder: 9 },
+    { id: 10, code: '2100', name: '매입채무', type: 'liability', sortOrder: 10 },
+    { id: 11, code: '3100', name: '자본금', type: 'equity', sortOrder: 11 },
+    { id: 12, code: '4110', name: '매출', type: 'revenue', sortOrder: 12 },
   ]
 
-  it('excludes cost expense accounts for withdraw expense picker', () => {
-    expect(filterExpenseWithdrawAccountSubjects(rows).map((r) => r.code)).toEqual(['5520', '5410'])
+  it('allows COA classes 1-5 for withdraw expense picker (excludes cost and transfer)', () => {
+    expect(filterExpenseWithdrawAccountSubjects(rows).map((r) => r.code)).toEqual([
+      '5520',
+      '5410',
+      '1490',
+      '1460',
+      '2100',
+      '3100',
+      '4110',
+    ])
+  })
+
+  it('groups expense withdraw subjects by class 1-5 order', () => {
+    expect(groupExpenseWithdrawAccountSubjects(rows).map((g) => [g.type, g.items.map((i) => i.code)])).toEqual([
+      ['asset', ['1460', '1490']],
+      ['liability', ['2100']],
+      ['equity', ['3100']],
+      ['revenue', ['4110']],
+      ['expense', ['5410', '5520']],
+    ])
   })
 
   it('keeps cost leaves for purchase payment and hides duplicate 5210', () => {

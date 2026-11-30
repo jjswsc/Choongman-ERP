@@ -20,17 +20,19 @@ describe('bank-query-filter-options', () => {
     expect(resolveBankQueryFilterCategories('deposit')).not.toContain('purchase_payment')
   })
 
-  it('returns expense subjects for expense category filter', () => {
+  it('returns class 1-5 subjects for expense category filter', () => {
     const rows = resolveBankQueryFilterAccountSubjects({
       filterTransType: 'withdraw',
       filterCategory: 'expense',
       accountSubjectOptions: [
         { id: 1, code: '1110', name: '이체', type: 'transfer', sortOrder: 1 },
         { id: 2, code: '5520', name: '기타경비', type: 'expense', sortOrder: 2 },
+        { id: 3, code: '1490', name: '기타유형자산', type: 'asset', sortOrder: 3 },
+        { id: 4, code: '2100', name: '매입채무', type: 'liability', sortOrder: 4 },
       ],
       revenueAccountOptions: [],
     })
-    expect(rows.map((r) => r.code)).toEqual(['5520'])
+    expect(rows.map((r) => r.code)).toEqual(['5520', '1490', '2100'])
   })
 
   it('matches amount filter by absolute value', () => {

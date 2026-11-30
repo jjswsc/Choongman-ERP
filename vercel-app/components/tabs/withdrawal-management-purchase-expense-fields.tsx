@@ -5,15 +5,38 @@ import {
   ExpenseRegisterFieldRow,
   ExpenseRegisterSection,
 } from "@/components/erp/expense-register-form-field"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Plus } from "lucide-react"
 import { QuickAddVendorTriggerButton } from "@/components/erp/quick-add-vendor-dialog"
 import { VendorRdSearchButton } from "@/components/erp/vendor-rd-search"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import type { AccountSubjectItem, InboundBatchForLink } from "@/lib/api-client"
+import {
+  groupExpenseWithdrawAccountSubjects,
+  type ExpenseWithdrawSubjectType,
+} from "@/lib/account-subject-withdraw-options"
 import type * as React from "react"
 import type { WithdrawalVendorOption, QuickAddVendorSeed } from "./withdrawal-management-tab-utils"
+
+function expenseSubjectGroupLabel(
+  type: ExpenseWithdrawSubjectType,
+  tt: (key: string, fallback: string) => string
+): string {
+  if (type === "asset") return `1 — ${tt("coaClass1", "Assets")}`
+  if (type === "liability") return `2 — ${tt("coaClass2", "Liabilities")}`
+  if (type === "equity") return `3 — ${tt("coaClass3", "Equity")}`
+  if (type === "revenue") return `4 — ${tt("coaClass4", "Revenue")}`
+  return `5 — ${tt("coaClass5", "Expenses")}`
+}
 
 export type WithdrawalPurchaseExpenseFieldsProps = {
   accountSubjectId: string
@@ -376,10 +399,15 @@ export function WithdrawalPurchaseExpenseFields({
               </SelectTrigger>
               <SelectContent>
                 {isLaterPayment ? <SelectItem value="__none__">-</SelectItem> : null}
-                {expenseSubjectOptions.map((s) => (
-                  <SelectItem key={s.id} value={String(s.id)}>
-                    {s.code} {getSubjectLabel(s)}
-                  </SelectItem>
+                {groupExpenseWithdrawAccountSubjects(expenseSubjectOptions).map((g) => (
+                  <SelectGroup key={g.type}>
+                    <SelectLabel className="text-[11px]">{expenseSubjectGroupLabel(g.type, tt)}</SelectLabel>
+                    {g.items.map((s) => (
+                      <SelectItem key={s.id} value={String(s.id)}>
+                        {s.code} {getSubjectLabel(s)}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 ))}
               </SelectContent>
             </Select>

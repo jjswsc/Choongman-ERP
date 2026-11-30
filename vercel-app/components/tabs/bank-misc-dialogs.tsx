@@ -6,7 +6,9 @@ import { Input } from "@/components/ui/input"
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
@@ -23,7 +25,21 @@ import { ImageViewerWithRotate } from "@/components/ui/image-viewer-with-rotate"
 import { ADMIN_BTN_XS_CN, ADMIN_DIALOG_SCROLL_CN } from "@/lib/admin-ui-standards"
 import { appAlert } from "@/lib/app-message"
 import { registerExpenseFromBankTransaction, type AccountSubjectItem } from "@/lib/api-client"
-import { filterExpenseWithdrawAccountSubjects } from "@/lib/account-subject-withdraw-options"
+import {
+  groupExpenseWithdrawAccountSubjects,
+  type ExpenseWithdrawSubjectType,
+} from "@/lib/account-subject-withdraw-options"
+
+function expenseSubjectGroupLabel(
+  type: ExpenseWithdrawSubjectType,
+  label: (key: string, fallback: string) => string
+): string {
+  if (type === "asset") return `1 — ${label("coaClass1", "Assets")}`
+  if (type === "liability") return `2 — ${label("coaClass2", "Liabilities")}`
+  if (type === "equity") return `3 — ${label("coaClass3", "Equity")}`
+  if (type === "revenue") return `4 — ${label("coaClass4", "Revenue")}`
+  return `5 — ${label("coaClass5", "Expenses")}`
+}
 import { translateApiMessage } from "@/lib/translate-api-message"
 import type { BankTransactionRow } from "./bank-transactions-tab-utils"
 import {
@@ -432,8 +448,15 @@ function RegisterExpenseDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none__">—</SelectItem>
-                {filterExpenseWithdrawAccountSubjects(accountSubjectOptions).map((a) => (
-                  <SelectItem key={a.id} value={String(a.id)}>{a.code} {getAccountSubjectLabel(a)}</SelectItem>
+                {groupExpenseWithdrawAccountSubjects(accountSubjectOptions).map((g) => (
+                  <SelectGroup key={g.type}>
+                    <SelectLabel className="text-[11px]">{expenseSubjectGroupLabel(g.type, tt)}</SelectLabel>
+                    {g.items.map((a) => (
+                      <SelectItem key={a.id} value={String(a.id)}>
+                        {a.code} {getAccountSubjectLabel(a)}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 ))}
               </SelectContent>
             </Select>
