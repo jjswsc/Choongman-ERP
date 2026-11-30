@@ -59,15 +59,20 @@ function round2(n: number): number {
   return Math.round((Number(n) || 0) * 100) / 100
 }
 
+/**
+ * PMV 묶음 키: 수취인 이름 우선(공백 정규화).
+ * 코드만 다르고 이름이 같으면 1장으로 합친다. 이름이 없을 때만 코드 사용.
+ */
 export function normalizePayeeKey(payeeCode?: string | null, payeeName?: string | null): string {
-  const code = String(payeeCode || '')
-    .trim()
-    .toLowerCase()
   const name = String(payeeName || '')
     .trim()
     .toLowerCase()
-  if (code && !code.startsWith('auto_')) return `code:${code}`
+    .replace(/\s+/g, ' ')
   if (name) return `name:${name}`
+  const code = String(payeeCode || '')
+    .trim()
+    .toLowerCase()
+  if (code && !code.startsWith('auto_')) return `code:${code}`
   return 'name:'
 }
 

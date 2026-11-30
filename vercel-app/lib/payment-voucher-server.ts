@@ -1,8 +1,10 @@
 import {
+  supabaseDeleteByFilter,
   supabaseInsert,
   supabaseInsertMany,
   supabaseSelectFilter,
   supabaseUpdate,
+  supabaseUpdateByFilter,
 } from '@/lib/supabase-server'
 import { mergeExpenseAttachmentUrlSources } from '@/lib/expense-attachment-urls'
 import { allocatePaymentVoucherNo } from '@/lib/payment-voucher-allocate'
@@ -428,6 +430,30 @@ export async function updatePaymentVoucherMeta(
   }
   await supabaseUpdate('payment_vouchers', id, row)
   return getPaymentVoucherDetail(id)
+}
+
+/** PMV 삭제 — 지출 발생의 payment_voucher_id 해제 후 전표·라인 CASCADE 삭제 */
+export async function deletePaymentVoucher(voucherId: number): Promise<{ voucherNo: string }> {
+  const id = Math.floor(Number(voucherId) || 0)
+  if (!id) throw new Error('voucher id required')
+  const vouchers = (await supabaseSelectFilter('payment_vouchers', `id=eq.${id}`, {
+    select: 'id,voucher_no',
+    limit: 1,
+  })) as { id?: number; voucher_no?: string }[]
+  const v = vouchers?.[0]
+  if (!v?.id) throw new Error('ไม่พบใบสำคัญจ่าย')
+  const voucherNo = String(v.voucher_no || '')
+  try {
+    await supabaseUpdateByFilter('expense_accruals', `payment_voucher_id=eq.${id}`, {
+      payment_voucher_id: null,
+      updated_at: new Date().toISOString(),
+    })
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (!/payment_voucher_id|column/i.test(msg)) throw e
+  }
+  await supabaseDeleteByFilter('payment_vouchers', `id=eq.${id}`)
+  return { voucherNo }
 }
 
 export function detailToHtmlModel(detail: PaymentVoucherDetail): PaymentVoucherHtmlModel {

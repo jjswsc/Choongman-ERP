@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -20,6 +19,7 @@ import {
   normalizePayeeKey,
   type PaymentMethod,
 } from "@/lib/payment-voucher-build"
+import { cn } from "@/lib/utils"
 
 type Tt = (key: string, fallback: string) => string
 
@@ -46,6 +46,7 @@ export function PaymentVoucherCreateSheet({
 }: PaymentVoucherCreateSheetProps) {
   const [paymentDate, setPaymentDate] = React.useState(todayBkk)
   const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethod>("transfer")
+  /** false = รวมตามผู้รับเงิน, true = แยกทุกรายการ */
   const [forceSeparate, setForceSeparate] = React.useState(false)
   const [description, setDescription] = React.useState("")
   const [submitting, setSubmitting] = React.useState(false)
@@ -80,7 +81,7 @@ export function PaymentVoucherCreateSheet({
         })),
         { forceSeparatePerItem: forceSeparate, paymentMethod }
       )
-    } catch (e) {
+    } catch {
       return []
     }
   }, [rows, forceSeparate, paymentMethod])
@@ -128,6 +129,49 @@ export function PaymentVoucherCreateSheet({
         </p>
         <div className="space-y-3">
           <div>
+            <label className="mb-1.5 block text-xs text-muted-foreground">
+              {tt("pmvGroupMode", "How to create vouchers")}
+            </label>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                className={cn(
+                  "rounded-md border px-3 py-2 text-left text-sm transition-colors",
+                  !forceSeparate
+                    ? "border-primary bg-primary/10 text-foreground"
+                    : "border-border bg-background text-muted-foreground hover:bg-muted/40"
+                )}
+                onClick={() => setForceSeparate(false)}
+              >
+                <div className="font-medium">{tt("pmvGroupByPayee", "Merge by same payee")}</div>
+                <div className="mt-0.5 text-xs opacity-80">
+                  {tt("pmvGroupByPayeeHint", "Default · different payees still split")}
+                </div>
+              </button>
+              <button
+                type="button"
+                className={cn(
+                  "rounded-md border px-3 py-2 text-left text-sm transition-colors",
+                  forceSeparate
+                    ? "border-primary bg-primary/10 text-foreground"
+                    : "border-border bg-background text-muted-foreground hover:bg-muted/40"
+                )}
+                onClick={() => setForceSeparate(true)}
+              >
+                <div className="font-medium">{tt("pmvForceSeparate", "One voucher per item")}</div>
+                <div className="mt-0.5 text-xs opacity-80">
+                  {tt("pmvForceSeparateHint", "Use when you want a separate slip each")}
+                </div>
+              </button>
+            </div>
+            <p className="mt-2 text-xs font-medium text-foreground">
+              {tt("pmvWillCreateCount", "Will create {{n}} voucher(s)").replace(
+                "{{n}}",
+                String(previewGroups.length)
+              )}
+            </p>
+          </div>
+          <div>
             <label className="mb-1 block text-xs text-muted-foreground">
               {tt("pmvPaymentDate", "Payment date")}
             </label>
@@ -151,13 +195,6 @@ export function PaymentVoucherCreateSheet({
               </SelectContent>
             </Select>
           </div>
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={forceSeparate}
-              onCheckedChange={(v) => setForceSeparate(v === true)}
-            />
-            {tt("pmvForceSeparate", "One voucher per item")}
-          </label>
           <div>
             <label className="mb-1 block text-xs text-muted-foreground">
               {tt("pmvDescription", "Description (editable)")}

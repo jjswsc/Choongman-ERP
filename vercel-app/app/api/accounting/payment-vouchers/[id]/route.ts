@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/verify-auth'
 import {
+  deletePaymentVoucher,
   getPaymentVoucherDetail,
   paymentVoucherPrintHtml,
   updatePaymentVoucherMeta,
@@ -18,7 +19,7 @@ type Ctx = { params: Promise<{ id: string }> }
 
 export async function OPTIONS() {
   const headers = corsHeaders()
-  headers.set('Access-Control-Allow-Methods', 'GET, PATCH, OPTIONS')
+  headers.set('Access-Control-Allow-Methods', 'GET, PATCH, DELETE, OPTIONS')
   headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization')
   return new NextResponse(null, { status: 204, headers })
 }
@@ -89,5 +90,31 @@ export async function PATCH(request: NextRequest, ctx: Ctx) {
       { success: false, message: e instanceof Error ? e.message : 'update failed' },
       { status: 500, headers }
     )
+  }
+}
+
+export async function DELETE(request: NextRequest, ctx: Ctx) {
+  const headers = corsHeaders()
+  try {
+    const authResult = await requireAuth(request, 'any')
+    if (authResult.errorResponse) {
+      authResult.errorResponse.headers.set('Access-Control-Allow-Origin', '*')
+      return authResult.errorResponse
+    }
+    const { id } = await ctx.params
+    const voucherId = Math.floor(Number(id) || 0)
+    if (!voucherId) {
+      return NextResponse.json({ success: false, message: 'id required' }, { status: 400, headers })
+    }
+    const result = await deletePaymentVoucher(voucherId)
+    return NextResponse.json(
+      { success: true, message: 'deleted', voucherNo: result.voucherNo },
+      { headers }
+    )
+  } catch (e) {
+    console.error('DELETE payment-vouchers/[id]:', e)
+    const msg = e instanceof Error ? e.message : 'delete failed'
+    const status = /ไม่พบ/.test(msg) ? 404 : 500
+    return NextResponse.json({ success: false, message: msg }, { status, headers })
   }
 }

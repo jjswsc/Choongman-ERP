@@ -484,6 +484,17 @@ export async function updatePaymentVoucher(
   }>
 }
 
+export async function deletePaymentVoucher(id: number) {
+  const res = await apiFetch(`/api/accounting/payment-vouchers/${id}`, {
+    method: 'DELETE',
+  })
+  return res.json() as Promise<{
+    success: boolean
+    message?: string
+    voucherNo?: string
+  }>
+}
+
 export function paymentVoucherPdfUrl(id: number): string {
   return `/api/accounting/payment-vouchers/${id}/pdf`
 }

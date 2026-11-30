@@ -87,9 +87,23 @@ describe('payment voucher grouping', () => {
     expect(drTotal).toBe(crTotal)
   })
 
-  it('normalizePayeeKey prefers vendor code', () => {
-    expect(normalizePayeeKey('ABC', 'Name')).toBe('code:abc')
+  it('normalizePayeeKey prefers payee name so same person merges', () => {
+    expect(normalizePayeeKey('ABC', 'Mr. Khun')).toBe('name:mr. khun')
+    expect(normalizePayeeKey('XYZ', 'Mr.  Khun')).toBe('name:mr. khun')
+    expect(normalizePayeeKey('ABC', '')).toBe('code:abc')
     expect(normalizePayeeKey('auto_1', 'Name')).toBe('name:name')
+  })
+
+  it('merges same display name even when payee codes differ', () => {
+    const groups = groupAccrualsForPaymentVouchers(
+      [
+        { id: 1, payeeCode: 'C1', payeeName: 'Mr. Khun Soe Myint', amount: 1000 },
+        { id: 2, payeeCode: 'C2', payeeName: 'Mr. Khun Soe Myint', amount: 1000 },
+      ],
+      { paymentMethod: 'transfer' }
+    )
+    expect(groups).toHaveLength(1)
+    expect(groups[0].lines).toHaveLength(2)
   })
 })
 

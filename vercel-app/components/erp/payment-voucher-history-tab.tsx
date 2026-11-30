@@ -6,12 +6,14 @@ import { Input } from "@/components/ui/input"
 import { AdminFilterBar, AdminFilterField } from "@/components/erp/admin-filter-bar"
 import { AdminTableScroll } from "@/components/erp/admin-responsive-list"
 import { PaymentVoucherPreview } from "@/components/erp/payment-voucher-preview"
+import { appAlert, appConfirm } from "@/lib/app-message"
 import {
+  deletePaymentVoucher,
   listPaymentVouchers,
   paymentVoucherPdfUrl,
   type PaymentVoucherListItem,
 } from "@/lib/api-client"
-import { Download, Eye, Printer, Search } from "lucide-react"
+import { Download, Eye, Printer, Search, Trash2 } from "lucide-react"
 
 type Tt = (key: string, fallback: string) => string
 
@@ -31,6 +33,7 @@ export function PaymentVoucherHistoryTab({ tt }: { tt: Tt }) {
   const [payee, setPayee] = React.useState("")
   const [sourceDoc, setSourceDoc] = React.useState("")
   const [loading, setLoading] = React.useState(false)
+  const [deletingId, setDeletingId] = React.useState<number | null>(null)
   const [list, setList] = React.useState<PaymentVoucherListItem[]>([])
   const [previewId, setPreviewId] = React.useState<number | null>(null)
 
@@ -53,6 +56,33 @@ export function PaymentVoucherHistoryTab({ tt }: { tt: Tt }) {
   React.useEffect(() => {
     void load()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps -- initial
+
+  const handleDelete = async (row: PaymentVoucherListItem) => {
+    const ok = await appConfirm(
+      tt(
+        "pmvDeleteConfirm",
+        "Delete this payment voucher? Linked expense plans can create a new PMV again."
+      ).replace("{{no}}", row.voucher_no)
+    )
+    if (!ok) return
+    setDeletingId(row.id)
+    try {
+      const res = await deletePaymentVoucher(row.id)
+      if (!res.success) {
+        await appAlert(res.message || tt("processFail", "Failed"))
+        return
+      }
+      if (previewId === row.id) setPreviewId(null)
+      setList((prev) => prev.filter((x) => x.id !== row.id))
+      await appAlert(
+        tt("pmvDeleteDone", "Deleted {{no}}").replace("{{no}}", res.voucherNo || row.voucher_no)
+      )
+    } catch (e) {
+      await appAlert(e instanceof Error ? e.message : tt("processFail", "Failed"))
+    } finally {
+      setDeletingId(null)
+    }
+  }
 
   return (
     <div className="space-y-3">
@@ -136,6 +166,16 @@ export function PaymentVoucherHistoryTab({ tt }: { tt: Tt }) {
                         onClick={() => window.open(paymentVoucherPdfUrl(r.id), "_blank")}
                       >
                         <Download className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8 text-destructive hover:text-destructive"
+                        title={tt("pmvDelete", "Delete")}
+                        disabled={deletingId === r.id}
+                        onClick={() => void handleDelete(r)}
+                      >
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
                   </td>
