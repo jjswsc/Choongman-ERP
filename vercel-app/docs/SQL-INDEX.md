@@ -72,7 +72,7 @@
 > `npm run sql:index`로 갱신합니다. 이 구역은 직접 수정하지 마세요.
 > 유형은 파일명으로 추정: preview·verify·diagnose(읽기) / apply·backfill·bundle·rpc·rls(변경). `log` = 끝에 `sql_applied_log` 기록 블록 있음.
 
-- `sql/` 최상위: **883**개 · 접두어 그룹 **104**개
+- `sql/` 최상위: **885**개 · 접두어 그룹 **105**개
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
 - `sql/archive/` (진단 전용 등 보관): **79**개
 
@@ -954,6 +954,17 @@
 
 </details>
 
+<details><summary><code>payroll_*</code> (6)</summary>
+
+- [`payroll_allowance_exclusions.sql`](../sql/payroll_allowance_exclusions.sql)
+- [`payroll_records_duty_performance_allow_01_alter.sql`](../sql/payroll_records_duty_performance_allow_01_alter.sql) — log
+- [`payroll_records_employee_keys.sql`](../sql/payroll_records_employee_keys.sql)
+- [`payroll_records_period_dates.sql`](../sql/payroll_records_period_dates.sql)
+- [`payroll_records_published_at.sql`](../sql/payroll_records_published_at.sql)
+- [`payroll_records_sales_bonus_01_alter.sql`](../sql/payroll_records_sales_bonus_01_alter.sql) — log
+
+</details>
+
 <details><summary><code>samgyeopsal_*</code> (6)</summary>
 
 - [`samgyeopsal_combo_wrong_meal_options_01_preview.sql`](../sql/samgyeopsal_combo_wrong_meal_options_01_preview.sql) — preview
@@ -1002,16 +1013,6 @@
 - [`hr_policies_hr_policy_reads.sql`](../sql/hr_policies_hr_policy_reads.sql)
 - [`hr_policies_publish_drafts_01_preview.sql`](../sql/hr_policies_publish_drafts_01_preview.sql) — preview
 - [`hr_policies_publish_drafts_02_activate.sql`](../sql/hr_policies_publish_drafts_02_activate.sql)
-
-</details>
-
-<details><summary><code>payroll_*</code> (5)</summary>
-
-- [`payroll_allowance_exclusions.sql`](../sql/payroll_allowance_exclusions.sql)
-- [`payroll_records_employee_keys.sql`](../sql/payroll_records_employee_keys.sql)
-- [`payroll_records_period_dates.sql`](../sql/payroll_records_period_dates.sql)
-- [`payroll_records_published_at.sql`](../sql/payroll_records_published_at.sql)
-- [`payroll_records_sales_bonus_01_alter.sql`](../sql/payroll_records_sales_bonus_01_alter.sql) — log
 
 </details>
 
@@ -1338,6 +1339,12 @@
 <details><summary><code>chicken_*</code> (1)</summary>
 
 - [`chicken_option_groups_part_only.sql`](../sql/chicken_option_groups_part_only.sql)
+
+</details>
+
+<details><summary><code>coa_*</code> (1)</summary>
+
+- [`coa_building_improvements_1464_01_upsert.sql`](../sql/coa_building_improvements_1464_01_upsert.sql) — apply, log
 
 </details>
 
