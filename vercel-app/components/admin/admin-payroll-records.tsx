@@ -25,7 +25,10 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { AdminTableScroll } from "@/components/erp/admin-responsive-list"
 import { useLang } from "@/lib/lang-context"
-import { useT } from "@/lib/i18n"
+import { tr, useT } from "@/lib/i18n"
+import { translatePayrollApiMessage } from "@/lib/payroll-api-message"
+import { formatPayrollMonthLabel } from "@/lib/payroll-month-label"
+import { payrollRecordStatusLabel } from "@/lib/payroll-status-label"
 import { useAuth } from "@/lib/auth-context"
 import { isManagerRole } from "@/lib/permissions"
 import { buildPayrollStoreSelectOptions } from "@/lib/office-payroll-access"
@@ -183,11 +186,7 @@ export function AdminPayrollRecords() {
       } else {
         setList([])
         const raw = typeof data.msg === "string" ? data.msg.trim() : ""
-        let err = t("pay_error")
-        if (raw === "조회할 월(yyyy-MM)을 선택해주세요.") err = t("pay_month_select")
-        else if (raw === "급여 내역 조회 중 오류가 발생했습니다.") err = t("pay_records_error")
-        else if (raw) err = String(data.msg)
-        setError(err)
+        setError(translatePayrollApiMessage(raw, t) || t("pay_error"))
       }
     },
     [auth?.role, isManager, t, userStore]
@@ -270,13 +269,6 @@ export function AdminPayrollRecords() {
     }
   }
 
-  const formatMonthLabel = (m: string) => {
-    if (!m || m.length < 7) return m
-    const [, mm] = m.split("-")
-    const months = ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
-    return `${m.slice(0, 4)}년 ${months[parseInt(mm, 10) || 0] || mm}월`
-  }
-
   const handleExcelDownload = async () => {
     if (filteredList.length === 0) {
       await appAlert(t("pay_no_data"))
@@ -324,12 +316,7 @@ export function AdminPayrollRecords() {
     }
     for (const r of filteredList) {
       const period = (r.month && /^\d{4}-\d{2}/.test(r.month) ? r.month.slice(0, 7) : monthStr) || monthStr
-      const statusLabel =
-        r.status === "확정"
-          ? t("pay_status_confirmed")
-          : r.status === "지급대기"
-            ? t("pay_status_pending")
-            : (r.status ?? t("pay_status_pending"))
+      const statusLabel = payrollRecordStatusLabel(r.status, t)
       sums.salary += r.salary || 0
       sums.pos += r.pos_allow || 0
       sums.haz += r.haz_allow || 0
@@ -451,14 +438,15 @@ ${rows.map((row, ri) => {
       } | null
       if (!pubRes.ok || !pubBody?.success) {
         setError(
-          String(pubBody?.msg || pubBody?.message || "").trim() || t("pay_publish_fail")
+          translatePayrollApiMessage(String(pubBody?.msg || pubBody?.message || ""), t) ||
+            t("pay_publish_fail")
         )
         return
       }
 
       const targetStore = storeFilter === "All" ? "전체" : storeFilter
-      const title = `${formatMonthLabel(monthStr)} 급여 명세서 등록`
-      const content = `급여 명세서가 등록되었습니다.\n앱 홈 → [내 급여 명세서]에서 확인하세요.`
+      const title = tr(t, "pay_notice_title", { month: formatPayrollMonthLabel(monthStr, lang) })
+      const content = tr(t, "pay_notice_body", { payslip: t("payMyTitle") })
       const res = await sendNotice({
         title,
         content,
@@ -522,7 +510,9 @@ ${rows.map((row, ri) => {
         message?: string
       } | null
       if (!res.ok || !body?.success) {
-        setError(String(body?.msg || body?.message || "").trim() || t("pay_unpublish_fail"))
+        setError(
+          translatePayrollApiMessage(String(body?.msg || body?.message || ""), t) || t("pay_unpublish_fail")
+        )
         return
       }
       await appAlert(t("pay_unpublish_success"))
@@ -666,7 +656,7 @@ ${rows.map((row, ri) => {
                       <td className="p-2 text-right font-semibold bg-muted/30">{fmt(r.net_pay)}</td>
                       <td className="p-2 text-center space-y-0.5">
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted block">
-                          {r.status === "확정" ? t("pay_status_confirmed") : r.status === "지급대기" ? t("pay_status_pending") : (r.status ? r.status : t("pay_status_pending"))}
+                          {payrollRecordStatusLabel(r.status, t)}
                         </span>
                         {r.published_at ? (
                           <span className="text-[9px] px-1 py-0.5 rounded bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300 block">

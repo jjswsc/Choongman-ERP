@@ -19,6 +19,7 @@ import { isManagerRole } from "@/lib/permissions"
 import { buildPayrollStoreSelectOptions } from "@/lib/office-payroll-access"
 import { useSyncOfficePayrollAccess } from "@/lib/use-office-payroll-access"
 import { apiFetch, useStoreList } from "@/lib/api-client"
+import { payrollSalTypeLabel } from "@/lib/payroll-status-label"
 
 type SalaryHistoryRow = {
   id: number
@@ -160,7 +161,7 @@ export function AdminPayrollSalaryHistory() {
             />
           </div>
           <div className="flex-1 min-w-[120px]">
-            <label className="text-xs font-semibold block mb-1">{t("pay_sal_hist_to") || "종료일"}</label>
+            <label className="text-xs font-semibold block mb-1">{t("pay_sal_hist_to")}</label>
             <Input
               type="date"
               value={toDate}
@@ -207,9 +208,9 @@ export function AdminPayrollSalaryHistory() {
                     <td className="p-2 font-medium">{r.store}</td>
                     <td className="p-2">{r.name}</td>
                     <td className="p-2">
-                      <span className="text-muted-foreground">{r.old_sal_type || "-"}</span>
+                      <span className="text-muted-foreground">{payrollSalTypeLabel(r.old_sal_type, t)}</span>
                       <span className="mx-1">→</span>
-                      <span>{r.new_sal_type || "-"}</span>
+                      <span>{payrollSalTypeLabel(r.new_sal_type, t)}</span>
                     </td>
                     <td className="p-2 text-right">
                       <span className="text-muted-foreground">{fmt(r.old_sal_amt)}</span>

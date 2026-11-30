@@ -23,7 +23,8 @@ import {
 import Link from "next/link"
 import { Calculator, Save, FolderOpen, Calendar, Clock, FileDown } from "lucide-react"
 import { useLang } from "@/lib/lang-context"
-import { useT } from "@/lib/i18n"
+import { tr, useT } from "@/lib/i18n"
+import { translatePayrollApiMessage } from "@/lib/payroll-api-message"
 import { useAuth } from "@/lib/auth-context"
 import { isManagerRole } from "@/lib/permissions"
 import { buildPayrollStoreSelectOptions } from "@/lib/office-payroll-access"
@@ -328,7 +329,7 @@ export function AdminPayrollCalc() {
       } else {
         setList([])
         setLoadedFromDraft(false)
-        setError(pickApiMsg(data) || t("pay_no_data"))
+        setError(translatePayrollApiMessage(pickApiMsg(data), t) || t("pay_no_data"))
       }
     } catch (e) {
       setList([])
@@ -454,7 +455,7 @@ export function AdminPayrollCalc() {
         await appAlert("✅ " + t("pay_calc_done"))
       } else {
         setList([])
-        const baseMsg = pickApiMsg(data) || t("pay_error")
+        const baseMsg = translatePayrollApiMessage(pickApiMsg(data), t) || t("pay_error")
         const errMsg = data.detail ? `${baseMsg}\n(${data.detail})` : baseMsg
         setError(errMsg)
       }
@@ -519,14 +520,7 @@ export function AdminPayrollCalc() {
   const explainDiff = explainDetailSum - explainTargetAmount
   const explainMismatch = explainDiff !== 0
 
-  const translateApiMessage = (msg: string | undefined): string => {
-    if (!msg) return ""
-    const m = msg.trim()
-    if (m === "월(yyyy-MM)을 선택해주세요.") return t("pay_month_required")
-    if (m === "저장할 데이터가 없습니다.") return t("pay_no_data_to_save")
-    if (m.startsWith("저장 실패:")) return t("pay_save_fail") + m.slice("저장 실패:".length)
-    return msg
-  }
+  const translateApiMessage = (msg: string | undefined): string => translatePayrollApiMessage(msg, t)
 
   const openEdit = (idx: number) => {
     const r = list[idx]
@@ -883,7 +877,7 @@ export function AdminPayrollCalc() {
             <table className="w-full text-sm border-collapse min-w-[1280px]">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
-                  <th rowSpan={2} className="p-1.5 text-center font-medium w-8 min-w-[2rem]">No</th>
+                  <th rowSpan={2} className="p-1.5 text-center font-medium w-8 min-w-[2rem]">{t("pay_col_no")}</th>
                   <th rowSpan={2} className="p-1.5 text-center font-medium min-w-[4rem] max-w-[5.5rem]">{t("pay_col_store")}</th>
                   <th rowSpan={2} className="p-1.5 text-center font-medium min-w-[4.5rem] max-w-[6.5rem]">{t("pay_col_name")}</th>
                   <th rowSpan={2} className="p-1.5 text-center font-medium min-w-[4.5rem]">{t("emp_label_employee_code")}</th>
@@ -1036,7 +1030,7 @@ export function AdminPayrollCalc() {
                           r.dutyGrade
                             ? `${r.dutyGrade}${r.dutyScore != null ? ` · ${r.dutyScore}` : ""}${
                                 r.dutyPerformanceWouldPay != null && !(r.dutyPerformanceAllow ?? 0)
-                                  ? ` · would ${r.dutyPerformanceWouldPay}`
+                                  ? ` · ${tr(t, "pay_duty_would_suffix", { amount: r.dutyPerformanceWouldPay })}`
                                   : ""
                               }`
                             : undefined
