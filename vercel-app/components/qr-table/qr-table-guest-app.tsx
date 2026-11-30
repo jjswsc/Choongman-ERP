@@ -62,6 +62,9 @@ import {
   isQrGuestCategoryHomeEnabled,
   pickQrGuestCategoryImageRaw,
 } from '@/lib/qr-table-guest-category-home'
+import { isQrGuestCompactHeaderEnabled } from '@/lib/qr-table-guest-compact-header'
+import type { QrGuestBackAction, QrGuestBackSnapshot } from '@/lib/qr-table-guest-hardware-back'
+import { useQrGuestHardwareBack } from '@/lib/use-qr-guest-hardware-back'
 import { QrGuestMenuThumb } from '@/components/qr-table/qr-guest-menu-thumb'
 import {
   QR_GUEST_CATEGORY_THUMB_WIDTH,
@@ -126,6 +129,10 @@ const QR_GUEST_LINE_NOTE_MAX = 200
 
 const qrGuestHeaderActionBtnClass =
   'inline-flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-center text-[11px] font-bold leading-tight shadow-sm touch-manipulation disabled:opacity-50'
+
+/** office 파일럿: 아이콘만 한 줄 — 터치 영역은 유지하고 세로 카드 행을 없앤다 */
+const qrGuestHeaderCompactBtnClass =
+  'relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-[var(--qr-brand,#b45309)] shadow-sm touch-manipulation disabled:opacity-50'
 
 function QrGuestHeaderIcon({ children }: { children: React.ReactNode }) {
   return (
@@ -492,6 +499,7 @@ export function QrTableGuestApp({ token }: { token: string }) {
   }, [])
 
   const categoryHomeEnabled = isQrGuestCategoryHomeEnabled(storeCode)
+  const compactHeaderEnabled = isQrGuestCompactHeaderEnabled(storeCode)
 
   function humanizeApiError(raw: string): string {
     const msg = String(raw || '').trim()
@@ -1549,6 +1557,86 @@ export function QrTableGuestApp({ token }: { token: string }) {
     setStep('category_home')
   }
 
+  const hardwareBackSnapshot: QrGuestBackSnapshot = {
+    optionMenu: !!optionMenu,
+    setMenu: !!setMenu,
+    finalConfirmOpen,
+    cartSheetOpen,
+    memberLoginOpen,
+    billPayOpen,
+    billPaidOpen,
+    langSheetOpen,
+    historyOpen,
+    statusOpen,
+    orderDoneOpen,
+    callOpen,
+    canBackToCategoryHome: step === 'menu' && categoryHomeEnabled,
+  }
+
+  const applyHardwareBack = React.useCallback((action: QrGuestBackAction) => {
+    switch (action) {
+      case 'closeOption':
+        setOptionMenu(null)
+        return
+      case 'closeSet':
+        setSetMenu(null)
+        return
+      case 'closeFinalConfirm':
+        setFinalConfirmOpen(false)
+        return
+      case 'closeCart':
+        closeCartSheets()
+        return
+      case 'closeMemberLogin':
+        setMemberLoginOpen(false)
+        setMemberError('')
+        if (memberLoginFromBillPay) {
+          setMemberLoginFromBillPay(false)
+          setBillPayMemberNudge(true)
+          setBillPayNotice(false)
+          setBillPayOpen(true)
+        }
+        return
+      case 'closeBillPay':
+        clearBillPayPoll()
+        setBillPayOpen(false)
+        setBillQrPayload('')
+        setBillPayMemberNudge(false)
+        setBillPayNotice(false)
+        setMemberLoginFromBillPay(false)
+        return
+      case 'closeBillPaid':
+        setBillPaidOpen(false)
+        return
+      case 'closeLang':
+        setLangSheetOpen(false)
+        return
+      case 'closeHistory':
+        setHistoryOpen(false)
+        return
+      case 'closeStatus':
+        setStatusOpen(false)
+        return
+      case 'closeOrderDone':
+        setOrderDoneOpen(false)
+        return
+      case 'closeCall':
+        setCallOpen(false)
+        return
+      case 'backToCategoryHome':
+        backToCategoryHome()
+        return
+      default:
+        return
+    }
+  }, [clearBillPayPoll, memberLoginFromBillPay])
+
+  useQrGuestHardwareBack(
+    step !== 'boot' && step !== 'error',
+    hardwareBackSnapshot,
+    applyHardwareBack
+  )
+
   if (step === 'boot') {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[var(--qr-accent,#faf7f2)] text-stone-600" style={brandCss(settings)}>
@@ -1572,122 +1660,217 @@ export function QrTableGuestApp({ token }: { token: string }) {
   const brandBtn = 'bg-[var(--qr-brand,#b45309)] text-white'
   const guestPayEnabled = settings?.guestBillPayEnabled !== false
   const onPayBillHandler = guestPayEnabled ? () => void openBillPay() : undefined
+  const showHeaderPay =
+    (step === 'menu' || step === 'category_home') &&
+    !!sessionAuth &&
+    guestPayEnabled &&
+    Number(orderSummary?.balanceDue || 0) >= 1
+  const showHeaderOrders = (step === 'menu' || step === 'category_home') && !!sessionAuth
+  const showHeaderCall =
+    (step === 'menu' || step === 'category_home' || step === 'wait_staff' || step === 'pay_entry') &&
+    !!sessionAuth
+  const sentQty = sentLines.reduce((n, l) => n + l.qty, 0)
+  const openMemberLogin = () => {
+    setMemberError('')
+    setMemberLoginOpen(true)
+  }
+  const logoutMember = () => {
+    void handleMemberLogout().then(() => showToast(g('memberLogout'), 2800))
+  }
+
+  const headerTitle = (
+    <h1 className="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold leading-tight">
+      {step === 'menu' && categoryHomeEnabled ? (
+        <button
+          type="button"
+          className="mr-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-700 touch-manipulation"
+          onClick={backToCategoryHome}
+          aria-label={g('backToCategories')}
+        >
+          ←
+        </button>
+      ) : null}
+      {homeCollection ? (
+        <span className="truncate text-[15px] font-bold text-stone-900">
+          {homeCollection === 'featured' ? g('homeHeroTitle') : g('homeNewMenuTitle')}
+        </span>
+      ) : (
+        <>
+          <span className="shrink-0 text-stone-500">{g('table')}</span>
+          <span className="truncate rounded-lg bg-[var(--qr-brand,#b45309)] px-2 py-0.5 font-bold text-white">
+            {tableName || '—'}
+          </span>
+        </>
+      )}
+    </h1>
+  )
+
+  const classicHeaderActions =
+    sessionAuth || showHeaderPay || showHeaderOrders || showHeaderCall ? (
+      <div className="flex items-stretch gap-2 border-t border-[var(--qr-brand,#b45309)]/10 bg-[var(--qr-brand,#b45309)]/[0.06] px-3 py-2 empty:hidden">
+        {sessionAuth ? (
+          member ? (
+            <button
+              type="button"
+              disabled={memberBusy}
+              className={`${qrGuestHeaderActionBtnClass} max-w-[9.5rem] border border-emerald-300/80 bg-emerald-50 text-emerald-900`}
+              onClick={logoutMember}
+              title={g('memberLogout')}
+            >
+              <QrGuestHeaderIcon>
+                <QrGuestIconMember />
+              </QrGuestHeaderIcon>
+              <span className="line-clamp-2 w-full">
+                {g('memberLogout')} · {(member.name || member.memberNo || '').slice(0, 8)}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`${qrGuestHeaderActionBtnClass} border border-[var(--qr-brand,#b45309)]/30 bg-white text-stone-800`}
+              onClick={openMemberLogin}
+            >
+              <QrGuestHeaderIcon>
+                <QrGuestIconMember />
+              </QrGuestHeaderIcon>
+              <span className="line-clamp-2 w-full">{g('memberLogin')}</span>
+            </button>
+          )
+        ) : null}
+        {showHeaderPay ? (
+          <button
+            type="button"
+            disabled={busy}
+            className={`${qrGuestHeaderActionBtnClass} border border-[var(--qr-brand,#b45309)] bg-[var(--qr-brand,#b45309)] text-white`}
+            onClick={() => void openBillPay()}
+          >
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-[13px] font-black">
+              ฿
+            </span>
+            <span className="line-clamp-2 w-full">{g('payBill')}</span>
+          </button>
+        ) : null}
+        {showHeaderOrders ? (
+          <button
+            type="button"
+            className={`${qrGuestHeaderActionBtnClass} relative border border-[var(--qr-brand,#b45309)]/30 bg-white text-stone-800`}
+            onClick={() => setHistoryOpen(true)}
+          >
+            <QrGuestHeaderIcon>
+              <QrGuestIconOrders />
+            </QrGuestHeaderIcon>
+            <span className="line-clamp-2 w-full">
+              {g('orderHistory')}
+              {sentQty > 0 ? ` (${sentQty})` : ''}
+            </span>
+          </button>
+        ) : null}
+        {showHeaderCall ? (
+          <button
+            type="button"
+            className={`${qrGuestHeaderActionBtnClass} border border-[var(--qr-brand,#b45309)]/45 bg-[var(--qr-brand,#b45309)]/12 text-[var(--qr-brand,#b45309)] ${
+              callOpen ? 'ring-2 ring-[var(--qr-brand,#b45309)]/50' : ''
+            }`}
+            onClick={() => setCallOpen((v) => !v)}
+          >
+            <QrGuestHeaderIcon>
+              <QrGuestIconCallStaff />
+            </QrGuestHeaderIcon>
+            <span className="line-clamp-2 w-full">{g('callStaff')}</span>
+          </button>
+        ) : null}
+      </div>
+    ) : null
+
+  const compactHeaderActions = (
+    <div className="flex shrink-0 items-center gap-1">
+      {sessionAuth ? (
+        member ? (
+          <button
+            type="button"
+            disabled={memberBusy}
+            className={`${qrGuestHeaderCompactBtnClass} border-emerald-300/90 bg-emerald-50 text-emerald-800`}
+            onClick={logoutMember}
+            aria-label={g('memberLogout')}
+            title={`${g('memberLogout')} · ${(member.name || member.memberNo || '').slice(0, 12)}`}
+          >
+            <QrGuestIconMember />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={`${qrGuestHeaderCompactBtnClass} border-[var(--qr-brand,#b45309)]/30 bg-white`}
+            onClick={openMemberLogin}
+            aria-label={g('memberLogin')}
+            title={g('memberLogin')}
+          >
+            <QrGuestIconMember />
+          </button>
+        )
+      ) : null}
+      {showHeaderPay ? (
+        <button
+          type="button"
+          disabled={busy}
+          className={`${qrGuestHeaderCompactBtnClass} border-[var(--qr-brand,#b45309)] bg-[var(--qr-brand,#b45309)] text-white`}
+          onClick={() => void openBillPay()}
+          aria-label={g('payBill')}
+          title={g('payBill')}
+        >
+          <span className="text-[13px] font-black leading-none">฿</span>
+        </button>
+      ) : null}
+      {showHeaderOrders ? (
+        <button
+          type="button"
+          className={`${qrGuestHeaderCompactBtnClass} border-[var(--qr-brand,#b45309)]/30 bg-white`}
+          onClick={() => setHistoryOpen(true)}
+          aria-label={sentQty > 0 ? `${g('orderHistory')} (${sentQty})` : g('orderHistory')}
+          title={g('orderHistory')}
+        >
+          <QrGuestIconOrders />
+          {sentQty > 0 ? (
+            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--qr-brand,#b45309)] px-0.5 text-[9px] font-bold leading-none text-white">
+              {sentQty > 99 ? '99+' : sentQty}
+            </span>
+          ) : null}
+        </button>
+      ) : null}
+      {showHeaderCall ? (
+        <button
+          type="button"
+          className={`${qrGuestHeaderCompactBtnClass} border-[var(--qr-brand,#b45309)]/45 bg-[var(--qr-brand,#b45309)]/12 ${
+            callOpen ? 'ring-2 ring-[var(--qr-brand,#b45309)]/50' : ''
+          }`}
+          onClick={() => setCallOpen((v) => !v)}
+          aria-label={g('callStaff')}
+          title={g('callStaff')}
+          aria-expanded={callOpen}
+        >
+          <QrGuestIconCallStaff />
+        </button>
+      ) : null}
+      <GuestLangHeaderButton lang={lang} onClick={() => setLangSheetOpen(true)} />
+    </div>
+  )
 
   return (
     <div className="mx-auto min-h-dvh max-w-lg bg-[var(--qr-accent,#faf7f2)] text-stone-900" style={brandCss(settings)}>
       <header className="sticky top-0 z-10 border-b border-stone-200/80 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="flex items-center justify-between gap-2 px-3 pt-1.5">
-          <h1 className="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold leading-tight">
-            {step === 'menu' && categoryHomeEnabled ? (
-              <button
-                type="button"
-                className="mr-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-700 touch-manipulation"
-                onClick={backToCategoryHome}
-                aria-label={g('backToCategories')}
-              >
-                ←
-              </button>
-            ) : null}
-            {homeCollection ? (
-              <span className="truncate text-[15px] font-bold text-stone-900">
-                {homeCollection === 'featured' ? g('homeHeroTitle') : g('homeNewMenuTitle')}
-              </span>
-            ) : (
-              <>
-                <span className="shrink-0 text-stone-500">{g('table')}</span>
-                <span className="truncate rounded-lg bg-[var(--qr-brand,#b45309)] px-2 py-0.5 font-bold text-white">
-                  {tableName || '—'}
-                </span>
-              </>
-            )}
-          </h1>
-          <GuestLangHeaderButton lang={lang} onClick={() => setLangSheetOpen(true)} />
-        </div>
-        <div className="flex items-stretch gap-2 border-t border-[var(--qr-brand,#b45309)]/10 bg-[var(--qr-brand,#b45309)]/[0.06] px-3 py-2 empty:hidden">
-          {sessionAuth ? (
-            member ? (
-              <button
-                type="button"
-                disabled={memberBusy}
-                className={`${qrGuestHeaderActionBtnClass} max-w-[9.5rem] border border-emerald-300/80 bg-emerald-50 text-emerald-900`}
-                onClick={() => {
-                  void handleMemberLogout().then(() => showToast(g('memberLogout'), 2800))
-                }}
-                title={g('memberLogout')}
-              >
-                <QrGuestHeaderIcon>
-                  <QrGuestIconMember />
-                </QrGuestHeaderIcon>
-                <span className="line-clamp-2 w-full">
-                  {g('memberLogout')} · {(member.name || member.memberNo || '').slice(0, 8)}
-                </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                className={`${qrGuestHeaderActionBtnClass} border border-[var(--qr-brand,#b45309)]/30 bg-white text-stone-800`}
-                onClick={() => {
-                  setMemberError('')
-                  setMemberLoginOpen(true)
-                }}
-              >
-                <QrGuestHeaderIcon>
-                  <QrGuestIconMember />
-                </QrGuestHeaderIcon>
-                <span className="line-clamp-2 w-full">{g('memberLogin')}</span>
-              </button>
-            )
-          ) : null}
-          {(step === 'menu' || step === 'category_home') &&
-          sessionAuth &&
-          guestPayEnabled &&
-          Number(orderSummary?.balanceDue || 0) >= 1 ? (
-            <button
-              type="button"
-              disabled={busy}
-              className={`${qrGuestHeaderActionBtnClass} border border-[var(--qr-brand,#b45309)] bg-[var(--qr-brand,#b45309)] text-white`}
-              onClick={() => void openBillPay()}
-            >
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-[13px] font-black">
-                ฿
-              </span>
-              <span className="line-clamp-2 w-full">{g('payBill')}</span>
-            </button>
-          ) : null}
-          {(step === 'menu' || step === 'category_home') && sessionAuth ? (
-            <button
-              type="button"
-              className={`${qrGuestHeaderActionBtnClass} relative border border-[var(--qr-brand,#b45309)]/30 bg-white text-stone-800`}
-              onClick={() => setHistoryOpen(true)}
-            >
-              <QrGuestHeaderIcon>
-                <QrGuestIconOrders />
-              </QrGuestHeaderIcon>
-              <span className="line-clamp-2 w-full">
-                {g('orderHistory')}
-                {sentLines.length > 0 ? ` (${sentLines.reduce((n, l) => n + l.qty, 0)})` : ''}
-              </span>
-            </button>
-          ) : null}
-          {(step === 'menu' ||
-            step === 'category_home' ||
-            step === 'wait_staff' ||
-            step === 'pay_entry') &&
-          sessionAuth ? (
-            <button
-              type="button"
-              className={`${qrGuestHeaderActionBtnClass} border border-[var(--qr-brand,#b45309)]/45 bg-[var(--qr-brand,#b45309)]/12 text-[var(--qr-brand,#b45309)] ${
-                callOpen ? 'ring-2 ring-[var(--qr-brand,#b45309)]/50' : ''
-              }`}
-              onClick={() => setCallOpen((v) => !v)}
-            >
-              <QrGuestHeaderIcon>
-                <QrGuestIconCallStaff />
-              </QrGuestHeaderIcon>
-              <span className="line-clamp-2 w-full">{g('callStaff')}</span>
-            </button>
-          ) : null}
-        </div>
+        {compactHeaderEnabled ? (
+          <div className="flex items-center gap-2 px-2.5 py-1.5">
+            <div className="min-w-0 flex-1">{headerTitle}</div>
+            {compactHeaderActions}
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-2 px-3 pt-1.5">
+              {headerTitle}
+              <GuestLangHeaderButton lang={lang} onClick={() => setLangSheetOpen(true)} />
+            </div>
+            {classicHeaderActions}
+          </>
+        )}
         {step === 'menu' ? (
           <div className="flex items-center gap-1.5 border-t border-stone-100 px-3 py-1.5">
             {includedMenus.length > 0 && !homeCollection ? (

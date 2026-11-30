@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/verify-auth'
 import {
+  canAccessPaymentVouchers,
   createPaymentVouchersFromAccruals,
   listPaymentVouchers,
+  paymentVoucherCallerSeesAllStores,
 } from '@/lib/payment-voucher-server'
 import type { PaymentMethod, PaymentVoucherGroupMode } from '@/lib/payment-voucher-build'
 
@@ -23,17 +25,27 @@ export async function OPTIONS() {
 export async function GET(request: NextRequest) {
   const headers = corsHeaders()
   try {
-    const authResult = await requireAuth(request, 'any')
+    const authResult = await requireAuth(request, 'manager')
     if (authResult.errorResponse) {
       authResult.errorResponse.headers.set('Access-Control-Allow-Origin', '*')
       return authResult.errorResponse
     }
+    const auth = authResult.auth
+    const role = String(auth.role || '')
+    if (!canAccessPaymentVouchers(role)) {
+      return NextResponse.json({ success: true, list: [] }, { headers })
+    }
     const sp = request.nextUrl.searchParams
+    let storeName = sp.get('storeName') || undefined
+    if (!paymentVoucherCallerSeesAllStores(role)) {
+      const callerStore = String(auth.store || '').trim()
+      storeName = storeName || callerStore || undefined
+    }
     const list = await listPaymentVouchers({
       startStr: sp.get('startStr') || undefined,
       endStr: sp.get('endStr') || undefined,
       payee: sp.get('payee') || undefined,
-      storeName: sp.get('storeName') || undefined,
+      storeName,
       voucherNo: sp.get('voucherNo') || undefined,
       sourceDocumentNo: sp.get('sourceDocumentNo') || undefined,
       limit: Number(sp.get('limit') || 200),
@@ -51,12 +63,15 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const headers = corsHeaders()
   try {
-    const authResult = await requireAuth(request, 'any')
+    const authResult = await requireAuth(request, 'manager')
     if (authResult.errorResponse) {
       authResult.errorResponse.headers.set('Access-Control-Allow-Origin', '*')
       return authResult.errorResponse
     }
     const auth = authResult.auth
+    if (!canAccessPaymentVouchers(String(auth.role || ''))) {
+      return NextResponse.json({ success: false, message: 'forbidden' }, { status: 403, headers })
+    }
     const body = await request.json()
     const idsRaw = body.expenseAccrualIds ?? body.expense_accrual_ids ?? []
     const expenseAccrualIds = (Array.isArray(idsRaw) ? idsRaw : [idsRaw])
@@ -100,7 +115,9 @@ export async function POST(request: NextRequest) {
   } catch (e) {
     console.error('POST payment-vouchers:', e)
     const msg = e instanceof Error ? e.message : 'create failed'
-    const status = /สร้างแล้ว|ALREADY|ไม่พบ|must be|Dr\/Cr|กรุณาเลือกบัญชี/i.test(msg)
+    const status = /สร้างแล้ว|ALREADY|ไม่พบ|must be|Dr\/Cr|กรุณา|ไม่สามารถ|สถานะ|ยอด 0|หลายสาขา/i.test(
+      msg
+    )
       ? 400
       : 500
     return NextResponse.json({ success: false, message: msg }, { status, headers })

@@ -18,6 +18,7 @@ export type PaymentVoucherAccrualInput = {
   accountCode?: string | null
   accountName?: string | null
   paymentVoucherId?: number | null
+  status?: string | null
 }
 
 export type PaymentVoucherLineDraft = {
@@ -223,8 +224,23 @@ export function formatPaymentVoucherLineDetail(line: {
 }): string {
   const memo = String(line.lineMemo || '').trim()
   const payee = String(line.payeeName || '').trim()
+  // 이미 "수취인 — …"로 저장된 옛 line_memo는 재합성하지 않음
+  if (payee && memo.toLowerCase().startsWith(payee.toLowerCase())) return memo
   if (memo && payee && memo.toLowerCase() !== payee.toLowerCase()) return `${payee} — ${memo}`
   return memo || payee || String(line.accountName || '').trim() || '—'
+}
+
+/** 선택 건의 서로 다른 매장명 (빈 값 제외) */
+export function distinctStoreNames(
+  items: { storeName?: string | null }[]
+): string[] {
+  return [
+    ...new Set(
+      items
+        .map((a) => String(a.storeName || '').trim())
+        .filter(Boolean)
+    ),
+  ]
 }
 
 function payeeLabelForBucket(items: PaymentVoucherAccrualInput[]): string {
@@ -307,10 +323,17 @@ export function groupAccrualsForPaymentVouchers(
         : memos.length > 1
           ? memos.slice(0, 3).join(' / ') + (memos.length > 3 ? ' …' : '')
           : ''
-    const stores = [...new Set(bucket.items.map((a) => String(a.storeName || '').trim()).filter(Boolean))]
+    const stores = distinctStoreNames(bucket.items)
+    const payeeNames = [
+      ...new Set(
+        bucket.items
+          .map((a) => String(a.payeeName || a.payeeCode || '').trim())
+          .filter(Boolean)
+      ),
+    ]
     return {
       payeeKey: bucket.key,
-      payeeCode: String(first.payeeCode || '').trim(),
+      payeeCode: payeeNames.length === 1 ? String(first.payeeCode || '').trim() : '',
       payeeName: payeeLabelForBucket(bucket.items),
       storeName: stores.length === 1 ? stores[0] : stores.join(', '),
       lines,

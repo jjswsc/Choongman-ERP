@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/verify-auth'
-import { getPaymentVoucherDetail } from '@/lib/payment-voucher-server'
+import {
+  canAccessPaymentVouchers,
+  getPaymentVoucherDetail,
+} from '@/lib/payment-voucher-server'
 import { buildPaymentVoucherPdfPack } from '@/lib/payment-voucher-pdf'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -18,10 +21,13 @@ export async function OPTIONS() {
 
 export async function GET(request: NextRequest, ctx: Ctx) {
   try {
-    const authResult = await requireAuth(request, 'any')
+    const authResult = await requireAuth(request, 'manager')
     if (authResult.errorResponse) {
       authResult.errorResponse.headers.set('Access-Control-Allow-Origin', '*')
       return authResult.errorResponse
+    }
+    if (!canAccessPaymentVouchers(String(authResult.auth.role || ''))) {
+      return NextResponse.json({ success: false, message: 'forbidden' }, { status: 403 })
     }
     const { id } = await ctx.params
     const voucherId = Math.floor(Number(id) || 0)

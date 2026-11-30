@@ -1717,6 +1717,12 @@ export function ExpenseManagementTab() {
         onCreated={(vouchers) => {
           setSelectedPlanIds(new Set())
           void loadPlans()
+          if (vouchers.length > 1) {
+            void appAlert(
+              tt("pmvCreatedMany", "Created {{n}} payment vouchers. Opening the first one.")
+                .replace("{{n}}", String(vouchers.length))
+            )
+          }
           if (vouchers[0]?.id) setPmvPreviewId(vouchers[0].id)
         }}
       />

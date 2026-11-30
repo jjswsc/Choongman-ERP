@@ -7,11 +7,14 @@ import {
   supabaseUpdateByFilter,
 } from '@/lib/supabase-server'
 import { mergeExpenseAttachmentUrlSources } from '@/lib/expense-attachment-urls'
-import { findBankAccountForStore } from '@/lib/bank-account-display'
+import {
+  bankAccountStoreKeysMatch,
+  findBankAccountForStore,
+} from '@/lib/bank-account-display'
 import { formatPaidBankAccountName } from '@/lib/paid-bank-credit'
 import { allocatePaymentVoucherNo } from '@/lib/payment-voucher-allocate'
 import {
-  formatPaymentVoucherLineDetail,
+  distinctStoreNames,
   groupAccrualsForPaymentVouchers,
   type PaymentMethod,
   type PaymentVoucherAccrualInput,
@@ -20,6 +23,27 @@ import {
 } from '@/lib/payment-voucher-build'
 import { cleanTaxEntityDisplayName } from '@/lib/tax-entity-scope-label'
 import { resolveStoreTaxFilingProfile } from '@/lib/store-tax-filing-profile'
+import {
+  isAccountingRole,
+  isFranchiseeRole,
+  isManagerRole,
+  isOfficeRole,
+} from '@/lib/permissions'
+
+const PMV_ALLOWED_ACCRUAL_STATUS = new Set(['approved', 'partial', 'paid', 'planned'])
+
+export function canAccessPaymentVouchers(role: string): boolean {
+  return (
+    isOfficeRole(role) ||
+    isAccountingRole(role) ||
+    isManagerRole(role) ||
+    isFranchiseeRole(role)
+  )
+}
+
+export function paymentVoucherCallerSeesAllStores(role: string): boolean {
+  return isOfficeRole(role) || isAccountingRole(role)
+}
 import {
   buildPaymentVoucherHtml,
   type PaymentVoucherHtmlModel,
@@ -167,6 +191,7 @@ export async function loadAccrualInputsForVoucher(
       accountCode: String(sub?.code || '').trim() || '5520',
       accountName: nameTh || nameKo || String(sub?.code || '5520'),
       paymentVoucherId: r.payment_voucher_id != null ? Number(r.payment_voucher_id) : null,
+      status: String(r.status || '').trim().toLowerCase() || null,
     }
   })
 }
@@ -221,21 +246,33 @@ async function resolveBankCreditForVoucher(params: {
   bankAccountId?: number | null
   storeName?: string | null
   accounts: BankAccountDbRow[]
+  /** true면 선택 통장이 해당 매장 것이 아닐 때 매장 자동매칭으로 폴백 */
+  preferStoreMatchIfBankMismatch?: boolean
 }): Promise<ResolvedBankCredit | null> {
   if (params.paymentMethod === 'cash') return null
+  const store = String(params.storeName || '').split(',')[0]?.trim() || ''
   const wantId = Math.floor(Number(params.bankAccountId || 0))
   if (wantId > 0) {
     const hit = params.accounts.find((a) => Number(a.id) === wantId)
-    const resolved = hit ? bankCreditFromRow(hit) : null
+    if (!hit) throw new Error('ไม่พบบัญชีธนาคารที่เลือก')
+    if (
+      params.preferStoreMatchIfBankMismatch &&
+      store &&
+      !bankAccountStoreKeysMatch(hit.store, store)
+    ) {
+      const matched = findBankAccountForStore(params.accounts, store)
+      const resolvedStore = matched ? bankCreditFromRow(matched) : null
+      if (resolvedStore) return resolvedStore
+    }
+    const resolved = bankCreditFromRow(hit)
     if (!resolved) throw new Error('ไม่พบบัญชีธนาคารที่เลือก')
     return resolved
   }
-  const matched = findBankAccountForStore(params.accounts, params.storeName)
+  const matched = findBankAccountForStore(params.accounts, store || params.storeName)
   const resolved = matched ? bankCreditFromRow(matched) : null
   if (!resolved) {
-    const store = String(params.storeName || '').trim() || '—'
     throw new Error(
-      `กรุณาเลือกบัญชีธนาคารสำหรับสาขา ${store} (โอนเงิน/เช็คต้องระบุเลขบัญชีเครดิต)`
+      `กรุณาเลือกบัญชีธนาคารสำหรับสาขา ${store || '—'} (โอนเงิน/เช็คต้องระบุเลขบัญชีเครดิต)`
     )
   }
   return resolved
@@ -300,7 +337,7 @@ async function persistGroup(params: {
       vat_amount: l.vatAmount,
       wht_amount: l.whtAmount,
       net_pay_amount: l.netPayAmount,
-      line_memo: formatPaymentVoucherLineDetail(l),
+      line_memo: l.lineMemo,
       sort_order: l.sortOrder,
     }))
   )
@@ -369,8 +406,30 @@ export async function createPaymentVouchersFromAccruals(params: {
     throw new Error(`ไม่พบรายการ: ${missing.join(', ')}`)
   }
 
+  const blockedStatus = inputs.filter((i) => {
+    const st = String(i.status || '').toLowerCase()
+    return st === 'rejected' || (st && !PMV_ALLOWED_ACCRUAL_STATUS.has(st))
+  })
+  if (blockedStatus.length) {
+    throw new Error(
+      `มีรายการสถานะไม่อนุญาตให้สร้าง PMV: ${blockedStatus.map((i) => i.id).join(', ')}`
+    )
+  }
+  const zeroAmt = inputs.filter((i) => !(Number(i.amount) > 0))
+  if (zeroAmt.length) {
+    throw new Error(`มีรายการยอด 0 ไม่สามารถสร้าง PMV: ${zeroAmt.map((i) => i.id).join(', ')}`)
+  }
+
+  const stores = distinctStoreNames(inputs)
+  if (groupMode === 'combine_all' && stores.length > 1) {
+    throw new Error(
+      'ไม่สามารถรวมหลายสาขาเป็นใบเดียวได้ครับ กรุณาเลือกสาขาเดียว หรือใช้โหมดแยกตามผู้รับเงิน/รายรายการ'
+    )
+  }
+
   const accounts = method === 'cash' ? [] : await loadBankAccounts()
   const forcedBankId = Math.floor(Number(params.bankAccountId || 0)) || null
+  const multiStore = stores.length > 1
 
   let roughGroups: PaymentVoucherGroupDraft[]
   try {
@@ -387,32 +446,48 @@ export async function createPaymentVouchersFromAccruals(params: {
   }
 
   const out: PaymentVoucherDetail[] = []
+  const createdIds: number[] = []
   const descOverride =
     roughGroups.length === 1 && params.description != null ? String(params.description) : undefined
 
-  for (const rough of roughGroups) {
-    const bank = await resolveBankCreditForVoucher({
-      paymentMethod: method,
-      bankAccountId: forcedBankId,
-      storeName: rough.storeName,
-      accounts,
-    })
-    const idSet = new Set(rough.lines.map((l) => l.expenseAccrualId))
-    const groupInputs = inputs.filter((i) => idSet.has(i.id))
-    const rebuilt = groupAccrualsForPaymentVouchers(groupInputs, {
-      groupMode: 'combine_all',
-      paymentMethod: method,
-      bankCredit: bank?.credit || null,
-    })
-    const group = rebuilt[0]
-    if (!group) continue
-    const companyName = await resolvePaymentVoucherCompanyName(
-      group.storeName,
-      params.companyName || ''
-    )
-    out.push(
-      await persistGroup({
-        group,
+  try {
+    for (const rough of roughGroups) {
+      const groupStores = distinctStoreNames(
+        rough.lines.map((l) => {
+          const src = inputs.find((i) => i.id === l.expenseAccrualId)
+          return { storeName: src?.storeName || rough.storeName }
+        })
+      )
+      if (groupStores.length > 1) {
+        throw new Error(
+          'ใบหนึ่งต้องเป็นสาขาเดียวครับ กรุณาแยกสร้างตามสาขา'
+        )
+      }
+      const bank = await resolveBankCreditForVoucher({
+        paymentMethod: method,
+        bankAccountId: multiStore ? null : forcedBankId,
+        storeName: groupStores[0] || rough.storeName,
+        accounts,
+        preferStoreMatchIfBankMismatch: multiStore,
+      })
+      const idSet = new Set(rough.lines.map((l) => l.expenseAccrualId))
+      const groupInputs = inputs.filter((i) => idSet.has(i.id))
+      const rebuilt = groupAccrualsForPaymentVouchers(groupInputs, {
+        groupMode: 'combine_all',
+        paymentMethod: method,
+        bankCredit: bank?.credit || null,
+      })
+      const group = rebuilt[0]
+      if (!group) continue
+      if (!(group.netAmount > 0)) {
+        throw new Error(`ยอดสุทธิต้องมากกว่า 0 (${group.payeeName})`)
+      }
+      const companyName = await resolvePaymentVoucherCompanyName(
+        groupStores[0] || group.storeName,
+        params.companyName || ''
+      )
+      const detail = await persistGroup({
+        group: { ...group, storeName: groupStores[0] || group.storeName },
         paymentDate,
         paymentMethod: method,
         companyName,
@@ -420,7 +495,18 @@ export async function createPaymentVouchersFromAccruals(params: {
         createdBy: params.createdBy,
         bank,
       })
-    )
+      createdIds.push(detail.id)
+      out.push(detail)
+    }
+  } catch (e) {
+    for (const id of createdIds.reverse()) {
+      try {
+        await deletePaymentVoucher(id)
+      } catch (rollbackErr) {
+        console.warn('PMV create rollback failed:', id, rollbackErr)
+      }
+    }
+    throw e
   }
   return out
 }
@@ -451,6 +537,21 @@ export async function listPaymentVouchers(params: {
   if (params.storeName) {
     filters.push(`store_name=ilike.*${encodeURIComponent(String(params.storeName).trim())}*`)
   }
+
+  const src = String(params.sourceDocumentNo || '').trim()
+  if (src) {
+    const lineRows = (await supabaseSelectFilter(
+      'payment_voucher_lines',
+      `source_document_no=ilike.*${encodeURIComponent(src)}*`,
+      { select: 'voucher_id', limit: 500 }
+    )) as { voucher_id?: number }[]
+    const wantIds = [
+      ...new Set(lineRows.map((r) => Number(r.voucher_id || 0)).filter((n) => n > 0)),
+    ]
+    if (wantIds.length === 0) return []
+    filters.push(`id=in.(${wantIds.join(',')})`)
+  }
+
   const filter = filters.length ? filters.join('&') : 'id=gte.0'
   let rows: PaymentVoucherRow[]
   try {
@@ -469,17 +570,6 @@ export async function listPaymentVouchers(params: {
       order: 'payment_date.desc,id.desc',
       limit,
     })) as PaymentVoucherRow[]
-  }
-
-  const src = String(params.sourceDocumentNo || '').trim()
-  if (src) {
-    const lineRows = (await supabaseSelectFilter(
-      'payment_voucher_lines',
-      `source_document_no=ilike.*${encodeURIComponent(src)}*`,
-      { select: 'voucher_id', limit: 500 }
-    )) as { voucher_id?: number }[]
-    const want = new Set(lineRows.map((r) => Number(r.voucher_id || 0)).filter((n) => n > 0))
-    rows = (rows || []).filter((r) => want.has(Number(r.id)))
   }
   return rows || []
 }
@@ -577,15 +667,16 @@ export async function getPaymentVoucherDetail(voucherId: number): Promise<Paymen
     payeeName: payeeByAccrualId.get(l.expenseAccrualId) || '',
   }))
 
-  const companyName = await resolvePaymentVoucherCompanyName(
-    v.store_name,
-    v.company_name || ''
-  )
+  // 인쇄·조회는 생성 시점 company_name 고정. 비어 있을 때만 매장 프로필로 보강.
+  let companyName = String(v.company_name || '').trim()
+  if (!companyName) {
+    companyName = await resolvePaymentVoucherCompanyName(v.store_name, '')
+  }
 
   return {
     ...v,
     id,
-    company_name: companyName || v.company_name || '',
+    company_name: companyName,
     payment_method: (v.payment_method as PaymentMethod) || 'transfer',
     net_amount: Number(v.net_amount || 0),
     lines: linesWithPayee,
@@ -597,17 +688,18 @@ export async function getPaymentVoucherDetail(voucherId: number): Promise<Paymen
   }
 }
 
+/** 설명만 수정 가능 — paymentMethod 변경은 GL과 불일치하므로 금지 */
 export async function updatePaymentVoucherMeta(
   voucherId: number,
   patch: { description?: string; paymentMethod?: PaymentMethod; paymentDate?: string }
 ): Promise<PaymentVoucherDetail> {
   const id = Math.floor(Number(voucherId) || 0)
   if (!id) throw new Error('voucher id required')
+  if (patch.paymentMethod != null) {
+    throw new Error('ไม่สามารถเปลี่ยนช่องทางชำระเงินหลังสร้างได้ครับ (กระทบ Dr/Cr) กรุณาลบแล้วสร้างใหม่')
+  }
   const row: Record<string, unknown> = { updated_at: new Date().toISOString() }
   if (patch.description != null) row.description = String(patch.description)
-  if (patch.paymentMethod === 'cash' || patch.paymentMethod === 'transfer' || patch.paymentMethod === 'cheque') {
-    row.payment_method = patch.paymentMethod
-  }
   if (patch.paymentDate && /^\d{4}-\d{2}-\d{2}$/.test(patch.paymentDate)) {
     row.payment_date = patch.paymentDate
   }
@@ -615,7 +707,7 @@ export async function updatePaymentVoucherMeta(
   return getPaymentVoucherDetail(id)
 }
 
-/** PMV 삭제 — 지출 발생의 payment_voucher_id 해제 후 전표·라인 CASCADE 삭제 */
+/** PMV 삭제 — 전표 삭제 먼저(CASCADE·SET NULL). 실패 시 잠금 불일치 방지 */
 export async function deletePaymentVoucher(voucherId: number): Promise<{ voucherNo: string }> {
   const id = Math.floor(Number(voucherId) || 0)
   if (!id) throw new Error('voucher id required')
@@ -626,16 +718,16 @@ export async function deletePaymentVoucher(voucherId: number): Promise<{ voucher
   const v = vouchers?.[0]
   if (!v?.id) throw new Error('ไม่พบใบสำคัญจ่าย')
   const voucherNo = String(v.voucher_no || '')
+  await supabaseDeleteByFilter('payment_vouchers', `id=eq.${id}`)
+  // FK ON DELETE SET NULL 가 있으면 충분. 없으면 명시 해제.
   try {
     await supabaseUpdateByFilter('expense_accruals', `payment_voucher_id=eq.${id}`, {
       payment_voucher_id: null,
       updated_at: new Date().toISOString(),
     })
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e)
-    if (!/payment_voucher_id|column/i.test(msg)) throw e
+  } catch {
+    /* ignore — already null via FK or column missing */
   }
-  await supabaseDeleteByFilter('payment_vouchers', `id=eq.${id}`)
   return { voucherNo }
 }
 

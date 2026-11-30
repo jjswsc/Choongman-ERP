@@ -21,6 +21,7 @@ import {
 import { formatPaidBankAccountName } from "@/lib/paid-bank-credit"
 import {
   creditAccountForPaymentMethod,
+  distinctStoreNames,
   groupAccrualsForPaymentVouchers,
   normalizePayeeKey,
   type PaymentMethod,
@@ -82,18 +83,27 @@ export function PaymentVoucherCreateSheet({
 
   const needsBank = paymentMethod === "transfer" || paymentMethod === "cheque"
   const storeHint = primaryStoreName(rows)
+  const selectedStores = React.useMemo(
+    () => distinctStoreNames(rows.map((r) => ({ storeName: r.storeName }))),
+    [rows]
+  )
+  const multiStore = selectedStores.length > 1
 
   React.useEffect(() => {
     if (!open) return
     setPaymentDate(todayBkk())
     setPaymentMethod("transfer")
-    setGroupMode("combine_all")
+    setGroupMode(multiStore ? "by_payee" : "combine_all")
     setError("")
     const memos = rows.map((r) => String(r.memo || "").trim()).filter(Boolean)
     setDescription(memos.length === 1 ? memos[0] : "")
     const matched = findBankAccountForStore(bankAccounts, primaryStoreName(rows))
     setBankAccountId(matched?.id ? String(matched.id) : "")
-  }, [open, rows, bankAccounts])
+  }, [open, rows, bankAccounts, multiStore])
+
+  React.useEffect(() => {
+    if (multiStore && groupMode === "combine_all") setGroupMode("by_payee")
+  }, [multiStore, groupMode])
 
   const selectedBank = React.useMemo(
     () => bankAccounts.find((a) => String(a.id) === bankAccountId) || null,
@@ -141,7 +151,7 @@ export function PaymentVoucherCreateSheet({
   const creditPreview = creditAccountForPaymentMethod(paymentMethod, bankCredit)
 
   const handleSubmit = async () => {
-    if (needsBank && !bankAccountId) {
+    if (needsBank && !multiStore && !bankAccountId) {
       setError(tt("pmvBankAccountRequired", "Select the branch bank account to credit."))
       return
     }
@@ -155,7 +165,8 @@ export function PaymentVoucherCreateSheet({
         groupMode,
         description: description.trim() || undefined,
         companyName: companyName || undefined,
-        bankAccountId: needsBank && bankAccountId ? Number(bankAccountId) : undefined,
+        bankAccountId:
+          needsBank && !multiStore && bankAccountId ? Number(bankAccountId) : undefined,
       })
       if (!res.success || !res.vouchers?.length) {
         setError(res.message || tt("processFail", "Failed"))
@@ -189,6 +200,14 @@ export function PaymentVoucherCreateSheet({
             <label className="mb-1.5 block text-xs text-muted-foreground">
               {tt("pmvGroupMode", "How to create vouchers")}
             </label>
+            {multiStore ? (
+              <p className="mb-2 text-xs text-amber-700">
+                {tt(
+                  "pmvMultiStoreWarn",
+                  "Multiple stores selected — combine-all is disabled; each store uses its own bank credit."
+                )}
+              </p>
+            ) : null}
             <div className="grid grid-cols-1 gap-2">
               {(
                 [
@@ -199,29 +218,34 @@ export function PaymentVoucherCreateSheet({
                       "pmvCombineAllHint",
                       "Default · one voucher, each line keeps its own ref no."
                     ),
+                    disabled: multiStore,
                   },
                   {
                     mode: "by_payee" as const,
                     title: tt("pmvGroupByPayee", "Merge by same payee"),
                     hint: tt("pmvGroupByPayeeHint", "Different payees still split"),
+                    disabled: false,
                   },
                   {
                     mode: "separate" as const,
                     title: tt("pmvForceSeparate", "One voucher per item"),
                     hint: tt("pmvForceSeparateHint", "Use when you want a separate slip each"),
+                    disabled: false,
                   },
                 ] as const
               ).map((opt) => (
                 <button
                   key={opt.mode}
                   type="button"
+                  disabled={opt.disabled}
                   className={cn(
                     "rounded-md border px-3 py-2 text-left text-sm transition-colors",
+                    opt.disabled && "cursor-not-allowed opacity-50",
                     groupMode === opt.mode
                       ? "border-primary bg-primary/10 text-foreground"
                       : "border-border bg-background text-muted-foreground hover:bg-muted/40"
                   )}
-                  onClick={() => setGroupMode(opt.mode)}
+                  onClick={() => !opt.disabled && setGroupMode(opt.mode)}
                 >
                   <div className="font-medium">{opt.title}</div>
                   <div className="mt-0.5 text-xs opacity-80">{opt.hint}</div>
@@ -264,32 +288,43 @@ export function PaymentVoucherCreateSheet({
               <label className="mb-1 block text-xs text-muted-foreground">
                 {tt("pmvBankAccountCredit", "Credit bank account (branch)")}
               </label>
-              <Select value={bankAccountId || undefined} onValueChange={setBankAccountId}>
-                <SelectTrigger>
-                  <SelectValue
-                    placeholder={tt("pmvBankAccountPlaceholder", "Select branch bank account")}
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {bankAccounts.map((a) => (
-                    <SelectItem key={a.id} value={String(a.id)}>
-                      {formatBankAccountLabel(a)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {tt(
-                  "pmvBankAccountHint",
-                  "Cr. uses this account for the branch. Default matches the selected store."
-                )}
-                {storeHint ? ` (${storeHint})` : ""}
-              </p>
-              {bankCredit ? (
-                <p className="mt-1 text-xs tabular-nums text-foreground">
-                  Cr {creditPreview.code} · {creditPreview.name}
+              {multiStore ? (
+                <p className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+                  {tt(
+                    "pmvBankAccountMultiHint",
+                    "Multiple stores: each voucher credits that store’s bank automatically."
+                  )}
                 </p>
-              ) : null}
+              ) : (
+                <>
+                  <Select value={bankAccountId || undefined} onValueChange={setBankAccountId}>
+                    <SelectTrigger>
+                      <SelectValue
+                        placeholder={tt("pmvBankAccountPlaceholder", "Select branch bank account")}
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {bankAccounts.map((a) => (
+                        <SelectItem key={a.id} value={String(a.id)}>
+                          {formatBankAccountLabel(a)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {tt(
+                      "pmvBankAccountHint",
+                      "Cr. uses this account for the branch. Default matches the selected store."
+                    )}
+                    {storeHint ? ` (${storeHint})` : ""}
+                  </p>
+                  {bankCredit ? (
+                    <p className="mt-1 text-xs tabular-nums text-foreground">
+                      Cr {creditPreview.code} · {creditPreview.name}
+                    </p>
+                  ) : null}
+                </>
+              )}
             </div>
           ) : null}
           <div>
@@ -341,7 +376,7 @@ export function PaymentVoucherCreateSheet({
               submitting ||
               rows.length === 0 ||
               previewGroups.some((g) => !g.balanced) ||
-              (needsBank && !bankAccountId)
+              (needsBank && !multiStore && !bankAccountId)
             }
             onClick={() => void handleSubmit()}
           >

@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/verify-auth'
 import {
+  canAccessPaymentVouchers,
   deletePaymentVoucher,
   getPaymentVoucherDetail,
   paymentVoucherPrintHtml,
   updatePaymentVoucherMeta,
 } from '@/lib/payment-voucher-server'
-import type { PaymentMethod } from '@/lib/payment-voucher-build'
 
 function corsHeaders() {
   const headers = new Headers()
@@ -27,10 +27,13 @@ export async function OPTIONS() {
 export async function GET(request: NextRequest, ctx: Ctx) {
   const headers = corsHeaders()
   try {
-    const authResult = await requireAuth(request, 'any')
+    const authResult = await requireAuth(request, 'manager')
     if (authResult.errorResponse) {
       authResult.errorResponse.headers.set('Access-Control-Allow-Origin', '*')
       return authResult.errorResponse
+    }
+    if (!canAccessPaymentVouchers(String(authResult.auth.role || ''))) {
+      return NextResponse.json({ success: false, message: 'forbidden' }, { status: 403, headers })
     }
     const { id } = await ctx.params
     const voucherId = Math.floor(Number(id) || 0)
@@ -61,10 +64,13 @@ export async function GET(request: NextRequest, ctx: Ctx) {
 export async function PATCH(request: NextRequest, ctx: Ctx) {
   const headers = corsHeaders()
   try {
-    const authResult = await requireAuth(request, 'any')
+    const authResult = await requireAuth(request, 'manager')
     if (authResult.errorResponse) {
       authResult.errorResponse.headers.set('Access-Control-Allow-Origin', '*')
       return authResult.errorResponse
+    }
+    if (!canAccessPaymentVouchers(String(authResult.auth.role || ''))) {
+      return NextResponse.json({ success: false, message: 'forbidden' }, { status: 403, headers })
     }
     const { id } = await ctx.params
     const voucherId = Math.floor(Number(id) || 0)
@@ -72,34 +78,39 @@ export async function PATCH(request: NextRequest, ctx: Ctx) {
       return NextResponse.json({ success: false, message: 'id required' }, { status: 400, headers })
     }
     const body = await request.json()
-    const methodRaw = body.paymentMethod ?? body.payment_method
-    let paymentMethod: PaymentMethod | undefined
-    if (methodRaw != null) {
-      const m = String(methodRaw).toLowerCase()
-      paymentMethod = m === 'cash' || m === 'cheque' || m === 'transfer' ? m : undefined
+    if (body.paymentMethod != null || body.payment_method != null) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            'ไม่สามารถเปลี่ยนช่องทางชำระเงินหลังสร้างได้ครับ (กระทบ Dr/Cr) กรุณาลบแล้วสร้างใหม่',
+        },
+        { status: 400, headers }
+      )
     }
     const detail = await updatePaymentVoucherMeta(voucherId, {
       description: body.description != null ? String(body.description) : undefined,
-      paymentMethod,
       paymentDate: body.paymentDate || body.payment_date || undefined,
     })
     return NextResponse.json({ success: true, voucher: detail }, { headers })
   } catch (e) {
     console.error('PATCH payment-vouchers/[id]:', e)
-    return NextResponse.json(
-      { success: false, message: e instanceof Error ? e.message : 'update failed' },
-      { status: 500, headers }
-    )
+    const msg = e instanceof Error ? e.message : 'update failed'
+    const status = /ไม่สามารถ|ไม่พบ/.test(msg) ? 400 : 500
+    return NextResponse.json({ success: false, message: msg }, { status, headers })
   }
 }
 
 export async function DELETE(request: NextRequest, ctx: Ctx) {
   const headers = corsHeaders()
   try {
-    const authResult = await requireAuth(request, 'any')
+    const authResult = await requireAuth(request, 'manager')
     if (authResult.errorResponse) {
       authResult.errorResponse.headers.set('Access-Control-Allow-Origin', '*')
       return authResult.errorResponse
+    }
+    if (!canAccessPaymentVouchers(String(authResult.auth.role || ''))) {
+      return NextResponse.json({ success: false, message: 'forbidden' }, { status: 403, headers })
     }
     const { id } = await ctx.params
     const voucherId = Math.floor(Number(id) || 0)

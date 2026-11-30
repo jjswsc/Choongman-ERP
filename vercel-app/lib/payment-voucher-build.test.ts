@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  distinctStoreNames,
+  formatPaymentVoucherLineDetail,
   groupAccrualsForPaymentVouchers,
   normalizePayeeKey,
   sumDrCr,
@@ -132,7 +134,34 @@ describe('payment voucher grouping', () => {
     expect(groups[0].lines).toHaveLength(2)
     expect(groups[0].lines[0].sourceDocumentNo).toBe('PP1')
     expect(groups[0].lines[1].sourceDocumentNo).toBe('PP2')
+    expect(groups[0].payeeCode).toBe('')
     expect(groups[0].balanced).toBe(true)
+  })
+
+  it('does not double-prefix detail when memo already starts with payee', () => {
+    expect(
+      formatPaymentVoucherLineDetail({
+        payeeName: 'Vendor',
+        lineMemo: 'Vendor — rent',
+      })
+    ).toBe('Vendor — rent')
+    expect(
+      formatPaymentVoucherLineDetail({
+        payeeName: 'Vendor',
+        lineMemo: 'rent',
+      })
+    ).toBe('Vendor — rent')
+  })
+
+  it('distinctStoreNames ignores blanks', () => {
+    expect(
+      distinctStoreNames([
+        { storeName: 'CM Silom' },
+        { storeName: ' CM Silom ' },
+        { storeName: 'CM Asoke' },
+        { storeName: '' },
+      ])
+    ).toEqual(['CM Silom', 'CM Asoke'])
   })
 })
 

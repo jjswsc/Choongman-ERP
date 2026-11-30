@@ -31,6 +31,7 @@ export function PaymentVoucherHistoryTab({ tt }: { tt: Tt }) {
   const [endStr, setEndStr] = React.useState(todayBkk)
   const [voucherNo, setVoucherNo] = React.useState("")
   const [payee, setPayee] = React.useState("")
+  const [storeName, setStoreName] = React.useState("")
   const [sourceDoc, setSourceDoc] = React.useState("")
   const [loading, setLoading] = React.useState(false)
   const [deletingId, setDeletingId] = React.useState<number | null>(null)
@@ -45,13 +46,14 @@ export function PaymentVoucherHistoryTab({ tt }: { tt: Tt }) {
         endStr,
         voucherNo: voucherNo.trim() || undefined,
         payee: payee.trim() || undefined,
+        storeName: storeName.trim() || undefined,
         sourceDocumentNo: sourceDoc.trim() || undefined,
       })
       setList(res.success ? res.list || [] : [])
     } finally {
       setLoading(false)
     }
-  }, [startStr, endStr, voucherNo, payee, sourceDoc])
+  }, [startStr, endStr, voucherNo, payee, storeName, sourceDoc])
 
   React.useEffect(() => {
     void load()
@@ -99,6 +101,14 @@ export function PaymentVoucherHistoryTab({ tt }: { tt: Tt }) {
         </AdminFilterField>
         <AdminFilterField label={tt("pmvPayee", "Payee")}>
           <Input value={payee} onChange={(e) => setPayee(e.target.value)} className="h-9 w-full sm:w-[160px]" />
+        </AdminFilterField>
+        <AdminFilterField label={tt("store", "Store")}>
+          <Input
+            value={storeName}
+            onChange={(e) => setStoreName(e.target.value)}
+            className="h-9 w-full sm:w-[140px]"
+            placeholder={tt("store", "Store")}
+          />
         </AdminFilterField>
         <AdminFilterField label={tt("pmvSourceDoc", "Source Doc")}>
           <Input value={sourceDoc} onChange={(e) => setSourceDoc(e.target.value)} className="h-9 w-full sm:w-[140px]" placeholder="PV/PP…" />

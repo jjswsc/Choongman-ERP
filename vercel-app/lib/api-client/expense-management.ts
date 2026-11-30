@@ -420,6 +420,7 @@ export async function listPaymentVouchers(params: {
   storeName?: string
   voucherNo?: string
   sourceDocumentNo?: string
+  limit?: number
 }) {
   const q = new URLSearchParams()
   if (params.startStr) q.set('startStr', params.startStr)
@@ -428,6 +429,7 @@ export async function listPaymentVouchers(params: {
   if (params.storeName) q.set('storeName', params.storeName)
   if (params.voucherNo) q.set('voucherNo', params.voucherNo)
   if (params.sourceDocumentNo) q.set('sourceDocumentNo', params.sourceDocumentNo)
+  if (params.limit) q.set('limit', String(params.limit))
   const res = await apiFetch(`/api/accounting/payment-vouchers?${q}`)
   return res.json() as Promise<{ success: boolean; message?: string; list?: PaymentVoucherListItem[] }>
 }
