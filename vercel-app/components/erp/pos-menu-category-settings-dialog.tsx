@@ -92,6 +92,14 @@ export function PosMenuCategorySettingsDialog({
     if (open) load()
   }, [open, load])
 
+  const notifyMenusUpdated = async (menusUpdated: number | undefined) => {
+    const n = Number(menusUpdated || 0)
+    if (n <= 0) return
+    const msg = (t("posMenuCategoryRenameMenusUpdated") || "메뉴 {count}건의 카테고리명도 함께 바꿨습니다.")
+      .replace("{count}", String(n))
+    await appAlert(msg)
+  }
+
   const handleSaveMain = async () => {
     const name = formMain.trim()
     if (!name) {
@@ -101,6 +109,23 @@ export function PosMenuCategorySettingsDialog({
     if (!config) {
       await appAlert(t("msg_save_fail_detail") || "저장에 실패했습니다.")
       return
+    }
+    const isRename = !!editingMain && editingMain !== name
+    if (isRename) {
+      const dup = config.mainCategories.some((c) => c !== editingMain && c === name)
+      if (dup) {
+        await appAlert(t("posMenuCategoryRenameDuplicate") || "같은 이름의 대분류가 이미 있습니다.")
+        return
+      }
+      const msg = (t("posMenuCategoryRenameConfirm") || "「{from}」→「{to}」로 바꿀까요? 이 이름이 붙어 있는 메뉴·QR 카테고리에도 함께 반영됩니다.")
+        .replace("{from}", editingMain)
+        .replace("{to}", name)
+      if (!(await appConfirm(msg))) return
+    } else if (!editingMain) {
+      if (config.mainCategories.includes(name)) {
+        await appAlert(t("posMenuCategoryRenameDuplicate") || "같은 이름의 대분류가 이미 있습니다.")
+        return
+      }
     }
     setSaving(true)
     try {
@@ -120,7 +145,7 @@ export function PosMenuCategorySettingsDialog({
         tabOrder: editingMain
           ? renamePosCategoryTabOrderLabel(config.tabOrder, editingMain, name, { kind: "main" })
           : config.tabOrder,
-        applyToMenus: false,
+        applyToMenus: isRename,
       })
       if (res?.success) {
         if ((res as { queued?: boolean }).queued) {
@@ -128,6 +153,7 @@ export function PosMenuCategorySettingsDialog({
           setConfig({ mainCategories: newMains, categoriesByMain: newCategoriesByMain })
         } else {
           await refreshConfigFromServer()
+          await notifyMenusUpdated(res.menusUpdated)
         }
         setEditingMain(null)
         setFormMain("")
@@ -156,15 +182,28 @@ export function PosMenuCategorySettingsDialog({
       await appAlert(t("msg_save_fail_detail") || "저장에 실패했습니다.")
       return
     }
+    const isEditMode = !!(editingSub && editingSub.sub !== "")
+    const isRename = isEditMode && editingSub!.sub !== name
+    const subs = config.categoriesByMain[main] || []
+    if (isRename) {
+      const dup = subs.some((c) => c !== editingSub!.sub && c === name)
+      if (dup) {
+        await appAlert(t("posMenuCategoryRenameDuplicate") || "같은 이름의 카테고리가 이미 있습니다.")
+        return
+      }
+      const msg = (t("posMenuCategoryRenameConfirm") || "「{from}」→「{to}」로 바꿀까요? 이 이름이 붙어 있는 메뉴·QR 카테고리에도 함께 반영됩니다.")
+        .replace("{from}", editingSub!.sub)
+        .replace("{to}", name)
+      if (!(await appConfirm(msg))) return
+    } else if (!isEditMode && subs.includes(name)) {
+      await appAlert(t("posMenuCategoryRenameDuplicate") || "같은 이름의 카테고리가 이미 있습니다.")
+      return
+    }
     setSaving(true)
     try {
-      const subs = config.categoriesByMain[main] || []
-      const isEditMode = editingSub && editingSub.sub !== ""
       const newSubs = isEditMode
         ? subs.map((c) => (c === editingSub!.sub ? name : c))
-        : subs.includes(name)
-          ? subs
-          : [...subs, name]
+        : [...subs, name]
       const newCategoriesByMain = {
         ...config.categoriesByMain,
         [main]: newSubs,
@@ -179,7 +218,7 @@ export function PosMenuCategorySettingsDialog({
                 main,
               })
             : config.tabOrder,
-        applyToMenus: false,
+        applyToMenus: isRename,
       })
       if (res?.success) {
         if ((res as { queued?: boolean }).queued) {
@@ -187,6 +226,7 @@ export function PosMenuCategorySettingsDialog({
           setConfig({ ...config, categoriesByMain: newCategoriesByMain })
         } else {
           await refreshConfigFromServer()
+          await notifyMenusUpdated(res.menusUpdated)
         }
         setEditingSub(null)
         setFormSub({ main: "", name: "" })
@@ -371,6 +411,10 @@ export function PosMenuCategorySettingsDialog({
             <FolderTree className="h-4 w-4" />
             {(t("posMenuCategorySettings") === "posMenuCategorySettings" ? "대분류·카테고리 설정" : t("posMenuCategorySettings"))}
           </DialogTitle>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            {t("posMenuCategoryRenameHint") ||
+              "이름을 바꾸면 메뉴·QR에도 반영됩니다. 삭제는 설정 목록에서만 사라지고 메뉴 값은 유지됩니다."}
+          </p>
         </DialogHeader>
 
         <Tabs defaultValue="main" className="flex-1 min-h-0 flex flex-col">

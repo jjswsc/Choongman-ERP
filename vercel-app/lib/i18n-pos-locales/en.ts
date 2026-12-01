@@ -2662,6 +2662,12 @@ export const I18N_POS_EN: Record<string, string> = {
       'Delete "{name}"? It is removed from the settings list only; menus already using this category keep their value.',
     posMenuCategoryDeletePromotionBlocked:
       'The Promotion main category cannot be deleted. Delete its subcategories instead.',
+    posMenuCategoryRenameConfirm:
+      'Rename "{from}" to "{to}"? Menus and QR categories that use this name will be updated too.',
+    posMenuCategoryRenameDuplicate: 'A category with this name already exists.',
+    posMenuCategoryRenameMenusUpdated: 'Updated the category name on {count} menu(s) as well.',
+    posMenuCategoryRenameHint:
+      'Renaming updates menus and QR labels. Deleting only removes the name from this list; menu values stay.',
     posMenuCategoriesApplyPresets: 'Apply presets to existing menus',
     posMenuKitchenPrinter: 'Kitchen Printer',
     posMenuKitchenPrinterDefault: 'Default (by category)',

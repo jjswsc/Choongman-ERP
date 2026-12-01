@@ -2651,6 +2651,12 @@ export const I18N_POS_KO: Record<string, string> = {
       '「{name}」을(를) 삭제할까요? 설정 목록에서만 제거되며, 이미 이 카테고리인 메뉴는 그대로 남습니다.',
     posMenuCategoryDeletePromotionBlocked:
       'Promotion 대분류는 삭제할 수 없습니다. 하위 카테고리만 삭제하세요.',
+    posMenuCategoryRenameConfirm:
+      '「{from}」→「{to}」로 바꿀까요? 이 이름이 붙어 있는 메뉴·QR 카테고리에도 함께 반영됩니다.',
+    posMenuCategoryRenameDuplicate: '같은 이름의 카테고리가 이미 있습니다.',
+    posMenuCategoryRenameMenusUpdated: '메뉴 {count}건의 카테고리명도 함께 바꿨습니다.',
+    posMenuCategoryRenameHint:
+      '이름을 바꾸면 메뉴·QR에도 반영됩니다. 삭제는 설정 목록에서만 사라지고 메뉴 값은 유지됩니다.',
     posMenuCategoriesApplyPresets: '기존 메뉴를 대분류·소분류에 맞게 변경',
     posMenuKitchenPrinter: '주방 프린터',
     posMenuKitchenPrinterDefault: '기본 (카테고리 기준)',

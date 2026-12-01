@@ -99,6 +99,12 @@ export const I18N_POS_TH: Record<string, string> = {
       'จะลบ「{name}」ไหมครับ? ลบออกจากรายการตั้งค่าเท่านั้น เมนูที่ใช้หมวดนี้อยู่แล้วยังคงค่าเดิมครับ',
     posMenuCategoryDeletePromotionBlocked:
       'หมวดหลัก Promotion ลบไม่ได้ครับ ลบได้เฉพาะหมวดย่อยครับ',
+    posMenuCategoryRenameConfirm:
+      'จะเปลี่ยน「{from}」เป็น「{to}」ไหมครับ? เมนูและหมวดใน QR ที่ใช้ชื่อนี้อยู่จะถูกอัปเดตด้วยครับ',
+    posMenuCategoryRenameDuplicate: 'มีหมวดชื่อนี้อยู่แล้วครับ',
+    posMenuCategoryRenameMenusUpdated: 'อัปเดตชื่อหมวดในเมนู {count} รายการแล้วครับ',
+    posMenuCategoryRenameHint:
+      'ถ้าเปลี่ยนชื่อ จะสะท้อนที่เมนูและ QR ด้วย การลบเอาออกจากรายการตั้งค่าเท่านั้น ค่าในเมนูยังคงเดิมครับ',
     posMenuCategoriesApplyPresets: 'นำค่าที่ตั้งไว้ไปใช้กับเมนูที่มีอยู่',
     posMenuKitchenPrinter: 'เครื่องพิมพ์ครัว',
     posMenuKitchenPrinterDefault: 'ค่าเริ่มต้น (ตามหมวดหมู่)',
