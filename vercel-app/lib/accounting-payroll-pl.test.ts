@@ -3,9 +3,11 @@ import {
   aggregatePayrollRecordsForPl,
   employerSsoExpenseFromEmployeeSso,
   isEmployerSsoCashDuplicate,
+  isEmployerSsoExpenseAccountText,
   isPayrollRecordIncludedInPl,
   isSalaryLikePlExpenseRow,
   payrollRecordGrossExpenseBaht,
+  resolveEmployerSsoExpenseSubjectId,
   resolveSalaryAccountSubjects,
   resolveSalaryCashPlDecision,
   salaryCashAttributionYearMonth,
@@ -51,6 +53,31 @@ describe('isEmployerSsoCashDuplicate', () => {
         employerSsoOnPayroll: 0,
       })
     ).toBe(false)
+  })
+})
+
+describe('resolveEmployerSsoExpenseSubjectId', () => {
+  it('does not treat 5491 deposit-as-expense or 5490 insurance premium as SSO', () => {
+    expect(isEmployerSsoExpenseAccountText('5491 เงินประกันที่ตัดเป็นค่าใช้จ่าย')).toBe(false)
+    expect(isEmployerSsoExpenseAccountText('5490 ค่าเบี้ยประกัน')).toBe(false)
+    expect(isEmployerSsoExpenseAccountText('5521 ค่าบริการ')).toBe(false)
+    expect(isEmployerSsoExpenseAccountText('5521 ประกันสังคม (นายจ้าง)')).toBe(true)
+    expect(isEmployerSsoExpenseAccountText('사회보험(SSO)')).toBe(true)
+
+    const meta = new Map([
+      [91, { code: '5491', name: '보증금비용화', nameTh: 'เงินประกันที่ตัดเป็นค่าใช้จ่าย', type: 'expense' }],
+      [90, { code: '5490', name: '보험료', nameTh: 'ค่าเบี้ยประกัน', type: 'expense' }],
+      [21, { code: '5521', name: '서비스', nameTh: 'ค่าบริการ', type: 'expense' }],
+    ])
+    expect(resolveEmployerSsoExpenseSubjectId(meta)).toBeNull()
+  })
+
+  it('prefers a real ประกันสังคม expense account', () => {
+    const meta = new Map([
+      [91, { code: '5491', name: 'เงินประกันที่ตัดเป็นค่าใช้จ่าย', type: 'expense' }],
+      [55, { code: '5530', name: 'ประกันสังคมส่วนนายจ้าง', type: 'expense' }],
+    ])
+    expect(resolveEmployerSsoExpenseSubjectId(meta)).toBe(55)
   })
 })
 

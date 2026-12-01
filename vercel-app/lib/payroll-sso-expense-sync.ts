@@ -88,14 +88,10 @@ async function resolveSsoAccountSubject(): Promise<AccountSubjectPick> {
     const list = rows || []
     const picked = list.find((r) => {
       if (r.is_header === true) return false
-      const text = `${String(r.code || '')} ${String(r.name || '')}`.toLowerCase()
-      return (
-        text.includes('sso') ||
-        text.includes('social') ||
-        text.includes('ประกัน') ||
-        text.includes('สังคม') ||
-        text.includes('사회보험')
-      )
+      // bare ประกัน → 5491 보증금비용 오매칭 방지 (accounting-payroll-pl 과 동일)
+      const text = `${String(r.code || '')} ${String(r.name || '')}`
+      if (/เงินประกัน|มัดจำ|deposit|ค่าเบี้ยประกัน/i.test(text)) return false
+      return /ประกันสังคม|sso\b|social\s*security|สังคม|사회보험/i.test(text)
     })
     if (picked?.id) {
       return {

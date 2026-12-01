@@ -173,7 +173,10 @@ export async function computeIncomeStatementReport(input: IncomeScopeInput): Pro
     isHQ,
     subjectMeta,
   })
-  const employerSsoSubjectId = resolveEmployerSsoExpenseSubjectId(subjectMeta)
+  const employerSsoSubjectIdResolved = resolveEmployerSsoExpenseSubjectId(subjectMeta)
+  // SSO 전용 비용계정이 없으면 급여(5310)에 붙여 5491 등 오분류·빈 드릴을 막음
+  const employerSsoSubjectId =
+    employerSsoSubjectIdResolved ?? payrollAgg.preferredSubjectId ?? null
   if (payrollAgg.total > 0) {
     payrollExpense = payrollAgg.total
     payrollSso = payrollAgg.ssoTotal

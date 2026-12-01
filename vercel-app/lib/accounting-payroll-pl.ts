@@ -62,6 +62,21 @@ type SsoExpenseSubjectMeta = {
   pAndLSection?: string | null
 }
 
+/**
+ * 사업주 SSO 비용 계정.
+ * bare `ประกัน`만 보면 5491(เงินประกันที่ตัดเป็นค่าใช้จ่าย)·5490(ค่าเบี้ยประกัน)에 잘못 붙음.
+ * ประกันสังคม / SSO / social security / 사회보험 만 인정.
+ */
+export function isEmployerSsoExpenseAccountText(text: string): boolean {
+  const t = String(text || '').toLowerCase()
+  if (!t.trim()) return false
+  // 보증·보험료·예치금 비용 — SSO 아님
+  if (/เงินประกัน|มัดจำ|deposit|ค่าเบี้ยประกัน|insurance\s*premium|prepaid\s*insurance/.test(t)) {
+    return false
+  }
+  return /ประกันสังคม|ประกัน\s*สังคม|sso\b|social\s*security|สังคม|사회보험/.test(t)
+}
+
 export function resolveEmployerSsoExpenseSubjectId(
   subjectMeta: Iterable<readonly [number, SsoExpenseSubjectMeta]>
 ): number | null {
@@ -69,8 +84,9 @@ export function resolveEmployerSsoExpenseSubjectId(
   for (const [id, meta] of subjectMeta) {
     if (meta.type !== 'expense') continue
     if (meta.pAndLSection === 'cost') continue
-    const text = `${meta.code} ${meta.name} ${meta.nameEn || ''} ${meta.nameTh || ''}`.toLowerCase()
-    if (!/sso|social|ประกัน|사회보험/.test(text)) continue
+    const text = `${meta.code} ${meta.name} ${meta.nameEn || ''} ${meta.nameTh || ''}`
+    if (!isEmployerSsoExpenseAccountText(text)) continue
+    // 구 시드에서 SSO 비용을 5521로 둔 경우(서비스비 5521과 이름 충돌 시 이름 매칭이 우선 게이트)
     if (String(meta.code || '').trim() === '5521') return id
     if (named == null) named = id
   }
