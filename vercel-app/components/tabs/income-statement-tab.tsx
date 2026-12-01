@@ -26,6 +26,7 @@ import {
   type IncomeStatementPurchaseDrillDown,
   fetchIncomeStatementOverrides,
 } from "@/lib/api-client"
+import { IncomeStatementOrphanPurchasePanel } from "@/components/tabs/income-statement-orphan-purchase-panel"
 import { formatAccountSubjectLabel } from "@/lib/account-subject-display"
 import {
   isFranchiseBillingExpenseSubjectCode,
@@ -2547,6 +2548,16 @@ export function IncomeStatementTab(props: IncomeStatementTabProps = {}) {
               {!isRangeCompare && data?.error ? (
                 <p className="text-sm text-destructive py-4 px-1">{data.error}</p>
               ) : null}
+              <IncomeStatementOrphanPurchasePanel
+                yearMonthStart={queryYearMonthStart}
+                yearMonthEnd={queryYearMonthEnd}
+                storeFilter={queryStoreFilter}
+                enabled={
+                  !loading &&
+                  ((isRangeCompare && compareIncomeRows.length > 0) ||
+                    (!isRangeCompare && isIncomeStatementData(data) && !data.error))
+                }
+              />
               {!isRangeCompare && (data?.diagnostics?.warnings?.length ?? 0) > 0 ? (
                 <div className="mb-3 space-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
                   {data!.diagnostics!.warnings.map((w) => (

@@ -77,6 +77,9 @@ export type BankTransactionsQueryPanelProps = {
   filterInvoiceNotReceived: boolean
   filterKeyword: string
   filterNeedsAttention: boolean
+  filterOrphanPurchasePayment: boolean
+  orphanSuggestByBankId: Record<number, "expense" | "inbound" | "review">
+  orphanLoadError: string | null
   filterTransType: string
   getCategoryLabel: (cat: string, transType: string) => string
   getMemo: (memo: string | undefined) => string
@@ -129,6 +132,7 @@ export type BankTransactionsQueryPanelProps = {
   setFilterInvoiceNotReceived: React.Dispatch<React.SetStateAction<boolean>>
   setFilterKeyword: React.Dispatch<React.SetStateAction<string>>
   setFilterNeedsAttention: React.Dispatch<React.SetStateAction<boolean>>
+  setFilterOrphanPurchasePayment: React.Dispatch<React.SetStateAction<boolean>>
   setFilterTransType: React.Dispatch<React.SetStateAction<string>>
   setMemoPreviewText: React.Dispatch<React.SetStateAction<string | null>>
   setQueryRowEdit: (rowId: number, field: string, value: string | undefined) => void
@@ -173,6 +177,9 @@ export function BankTransactionsQueryPanel({
   filterInvoiceNotReceived,
   filterKeyword,
   filterNeedsAttention,
+  filterOrphanPurchasePayment,
+  orphanSuggestByBankId,
+  orphanLoadError,
   filterTransType,
   getCategoryLabel,
   getMemo,
@@ -217,6 +224,7 @@ export function BankTransactionsQueryPanel({
   setFilterInvoiceNotReceived,
   setFilterKeyword,
   setFilterNeedsAttention,
+  setFilterOrphanPurchasePayment,
   setFilterTransType,
   setMemoPreviewText,
   setQueryRowEdit,
@@ -439,6 +447,18 @@ export function BankTransactionsQueryPanel({
                   />
                   <span className="text-sm whitespace-nowrap">{t("acct_bank_attention_filter")}</span>
                 </label>
+                <label
+                  className="flex items-center gap-2 cursor-pointer"
+                  title={t("acct_bank_orphanPurchaseHint")}
+                >
+                  <input
+                    type="checkbox"
+                    checked={filterOrphanPurchasePayment}
+                    onChange={(e) => setFilterOrphanPurchasePayment(e.target.checked)}
+                    className="rounded"
+                  />
+                  <span className="text-sm whitespace-nowrap">{t("acct_bank_orphanPurchaseFilter")}</span>
+                </label>
                 <Button size="sm" variant="ghost" onClick={clearListFilters}>
                   {t("btn_reset") || "초기화"}
                 </Button>
@@ -448,6 +468,12 @@ export function BankTransactionsQueryPanel({
                 </Button>
               </div>
 
+              {filterOrphanPurchasePayment ? (
+                <div className="mb-3 rounded-md border border-amber-300/80 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+                  <p>{t("acct_bank_orphanPurchaseHint")}</p>
+                  {orphanLoadError ? <p className="mt-1 text-destructive">{orphanLoadError}</p> : null}
+                </div>
+              ) : null}
               {!loading && depositsHiddenByFilter ? (
                 <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-300/80 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
                   <span>
@@ -580,6 +606,16 @@ export function BankTransactionsQueryPanel({
                           },
                           edits
                         )
+                        const orphanSuggest =
+                          r.id && orphanSuggestByBankId[r.id] ? orphanSuggestByBankId[r.id] : null
+                        const orphanSuggestLabel =
+                          orphanSuggest === "expense"
+                            ? t("acct_bank_orphanSuggestExpense")
+                            : orphanSuggest === "inbound"
+                              ? t("acct_bank_orphanSuggestInbound")
+                              : orphanSuggest === "review"
+                                ? t("acct_bank_orphanSuggestReview")
+                                : null
                         return (
                         <AccountingTbodyRow
                           id={r.id ? `bank-tx-row-${r.id}` : undefined}
@@ -588,7 +624,9 @@ export function BankTransactionsQueryPanel({
                             rawCat === "correction" && "bg-pink-50 dark:bg-pink-950/20",
                             r.id && restoredHighlightTxId === r.id && "bg-primary/10 ring-2 ring-primary/60",
                             attention.needsAttention &&
-                              "bg-amber-50/80 dark:bg-amber-950/35 border-l-2 border-l-amber-500"
+                              "bg-amber-50/80 dark:bg-amber-950/35 border-l-2 border-l-amber-500",
+                            orphanSuggest &&
+                              "bg-amber-50/60 dark:bg-amber-950/25 border-l-2 border-l-amber-400"
                           )}
                         >
                           <td className="p-2 align-middle text-center whitespace-nowrap text-sm tabular-nums">{r.transDate}</td>
@@ -695,6 +733,11 @@ export function BankTransactionsQueryPanel({
                                 </SelectContent>
                               </Select>
                             )}
+                            {orphanSuggestLabel ? (
+                              <span className="mt-1 inline-flex rounded bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-medium text-amber-950 dark:bg-amber-900/50 dark:text-amber-100">
+                                {orphanSuggestLabel}
+                              </span>
+                            ) : null}
                           </td>
                           <td className="p-2 align-middle">
                             {(r.transType === "withdraw" && cat === "purchase_payment") ||

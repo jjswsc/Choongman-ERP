@@ -65,6 +65,7 @@ import {
   saveBankMemoRule,
   deleteBankMemoRule,
   translateTexts,
+  getPlOrphanPurchasePayments,
   type ExpenseAccrualPlanItem,
   type AccountSubjectItem,
   type BankMemoRule,
@@ -266,6 +267,11 @@ export function BankTransactionsTab() {
   const [filterAccountSubjectEmpty, setFilterAccountSubjectEmpty] = React.useState(false)
   const [filterPlExpenseOnly, setFilterPlExpenseOnly] = React.useState(false)
   const [filterNeedsAttention, setFilterNeedsAttention] = React.useState(false)
+  const [filterOrphanPurchasePayment, setFilterOrphanPurchasePayment] = React.useState(false)
+  const [orphanSuggestByBankId, setOrphanSuggestByBankId] = React.useState<
+    Record<number, "expense" | "inbound" | "review">
+  >({})
+  const [orphanLoadError, setOrphanLoadError] = React.useState<string | null>(null)
   const [filterInvoiceNotReceived, setFilterInvoiceNotReceived] = React.useState(false)
   const [filterAmount, setFilterAmount] = React.useState("")
   const [filterKeyword, setFilterKeyword] = React.useState("")
@@ -850,10 +856,17 @@ export function BankTransactionsTab() {
       if (nav.filterAccountSubjectId) setFilterAccountSubjectId(nav.filterAccountSubjectId)
       if (nav.filterAccountSubjectUnclassified) setFilterAccountSubjectEmpty(true)
       if (nav.filterPlExpenseOnly) setFilterPlExpenseOnly(true)
+      if (nav.filterOrphanPurchasePayment) {
+        setFilterOrphanPurchasePayment(true)
+        setFilterTransType(nav.filterTransType || "withdraw")
+        setFilterCategory(nav.filterCategory || "purchase_payment")
+      }
+      if (nav.highlightBankId) setRestoredHighlightTxId(nav.highlightBankId)
       if (
         nav.filterAccountSubjectId ||
         nav.filterAccountSubjectUnclassified ||
-        nav.filterPlExpenseOnly
+        nav.filterPlExpenseOnly ||
+        nav.filterOrphanPurchasePayment
       ) {
         setActiveBankTab("query")
       }
@@ -1771,11 +1784,48 @@ export function BankTransactionsTab() {
     }
   }
 
+  React.useEffect(() => {
+    if (!filterOrphanPurchasePayment) {
+      setOrphanSuggestByBankId({})
+      setOrphanLoadError(null)
+      return
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startStr) || !/^\d{4}-\d{2}-\d{2}$/.test(endStr)) return
+    let cancelled = false
+    setOrphanLoadError(null)
+    getPlOrphanPurchasePayments({
+      startDate: startStr,
+      endDate: endStr,
+      storeFilter: selectedAccountStore || "All",
+      summary: false,
+    })
+      .then((data) => {
+        if (cancelled) return
+        const map: Record<number, "expense" | "inbound" | "review"> = {}
+        for (const row of data.rows || []) {
+          if (row.bankId > 0) map[row.bankId] = row.suggest
+        }
+        setOrphanSuggestByBankId(map)
+      })
+      .catch((e) => {
+        if (cancelled) return
+        setOrphanSuggestByBankId({})
+        setOrphanLoadError(String((e as Error)?.message || e))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [filterOrphanPurchasePayment, startStr, endStr, selectedAccountStore])
+
   const filteredList = React.useMemo(() => {
     const filtered = list.filter((r) => {
       const edits = r.id ? queryRowEdits[r.id] : undefined
       if (filterNeedsAttention) {
         if (!bankRowNeedsAttention(r, edits).needsAttention) return false
+      }
+      if (filterOrphanPurchasePayment) {
+        const id = Number(r.id || 0)
+        if (!id || orphanSuggestByBankId[id] == null) return false
       }
       if (filterTransType && r.transType !== filterTransType) return false
       if (filterCategory && resolveBankRowCategory(r, edits) !== filterCategory) return false
@@ -1830,6 +1880,8 @@ export function BankTransactionsTab() {
     filterInvoiceNotReceived,
     filterPlExpenseOnly,
     filterNeedsAttention,
+    filterOrphanPurchasePayment,
+    orphanSuggestByBankId,
     filterAmount,
     filterKeyword,
     queryRowEdits,
@@ -1845,6 +1897,7 @@ export function BankTransactionsTab() {
       filterInvoiceNotReceived ||
       filterPlExpenseOnly ||
       filterNeedsAttention ||
+      filterOrphanPurchasePayment ||
       filterAmount.trim() ||
       filterKeyword.trim()
   )
@@ -1858,6 +1911,7 @@ export function BankTransactionsTab() {
     setFilterInvoiceNotReceived(false)
     setFilterPlExpenseOnly(false)
     setFilterNeedsAttention(false)
+    setFilterOrphanPurchasePayment(false)
     setFilterAmount("")
     setFilterKeyword("")
   }, [])
@@ -2036,6 +2090,7 @@ export function BankTransactionsTab() {
     if (filterInvoiceNotReceived) chips.push(t("poInvoiceNotReceived") || "인보이스 미수령만")
     if (filterPlExpenseOnly) chips.push(tt("bankFilterPlExpenseActive", "손익 비용(출금)만"))
     if (filterNeedsAttention) chips.push(t("acct_bank_attention_filter"))
+    if (filterOrphanPurchasePayment) chips.push(t("acct_bank_orphanPurchaseFilter"))
     if (filterAmount.trim()) {
       chips.push(`${t("bankFilterAmount") || "금액"}: ${filterAmount.trim()}`)
     }
@@ -2052,6 +2107,7 @@ export function BankTransactionsTab() {
     filterCategory,
     filterInvoiceNotReceived,
     filterKeyword,
+    filterOrphanPurchasePayment,
     filterPlExpenseOnly,
     filterNeedsAttention,
     filterTransType,
@@ -2605,6 +2661,9 @@ ${rows.slice(1).map((row) => `<tr>${row.map((c) => `<td>${escapeXml(String(c))}<
           filterInvoiceNotReceived={filterInvoiceNotReceived}
           filterKeyword={filterKeyword}
           filterNeedsAttention={filterNeedsAttention}
+          filterOrphanPurchasePayment={filterOrphanPurchasePayment}
+          orphanSuggestByBankId={orphanSuggestByBankId}
+          orphanLoadError={orphanLoadError}
           filterTransType={filterTransType}
           getCategoryLabel={getCategoryLabel}
           getMemo={getMemo}
@@ -2649,6 +2708,7 @@ ${rows.slice(1).map((row) => `<tr>${row.map((c) => `<td>${escapeXml(String(c))}<
           setFilterInvoiceNotReceived={setFilterInvoiceNotReceived}
           setFilterKeyword={setFilterKeyword}
           setFilterNeedsAttention={setFilterNeedsAttention}
+          setFilterOrphanPurchasePayment={setFilterOrphanPurchasePayment}
           setFilterTransType={setFilterTransType}
           setMemoPreviewText={setMemoPreviewText}
           setQueryRowEdit={setQueryRowEdit}

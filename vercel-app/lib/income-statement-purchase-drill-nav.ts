@@ -39,6 +39,10 @@ export type ParsedPurchaseDrillNav = {
   filterPlCostPurchaseOnly?: boolean
   /** 패티 목록 — 거래처 코드 없음(손익 __pl_petty_cash__ 묶음) */
   filterPettyNoVendor?: boolean
+  /** 손익 미반영 purchase_payment 점검 → 통장 필터 */
+  filterOrphanPurchasePayment?: boolean
+  /** 특정 통장 행 하이라이트 */
+  highlightBankId?: number
 }
 
 /** 손익 비용 상세 API·드릴다운용 — 계정 미지정 행 */
@@ -74,6 +78,12 @@ export function parsePurchaseDrillNav(searchParams: URLSearchParams): ParsedPurc
   const filterPettyTransType = searchParams.get('filterPettyTransType')?.trim() || undefined
   const filterPlCostPurchaseOnly = searchParams.get('filterPlCostPurchaseOnly') === '1'
   const filterPettyNoVendor = searchParams.get('filterPettyNoVendor') === '1'
+  const filterOrphanPurchasePayment =
+    searchParams.get('filterOrphanPurchasePayment') === '1' ||
+    searchParams.get('orphanPurchasePayment') === '1'
+  const highlightBankRaw = Number(searchParams.get('highlightBankId') || searchParams.get('bankId') || 0)
+  const highlightBankId =
+    Number.isFinite(highlightBankRaw) && highlightBankRaw > 0 ? highlightBankRaw : undefined
   return {
     fromPlDrill: true,
     startStr,
@@ -93,6 +103,8 @@ export function parsePurchaseDrillNav(searchParams: URLSearchParams): ParsedPurc
     filterPettyTransType,
     filterPlCostPurchaseOnly,
     filterPettyNoVendor,
+    filterOrphanPurchasePayment,
+    highlightBankId,
   }
 }
 
@@ -216,4 +228,52 @@ export function buildExpenseDrillAdminHref(
   }
   const qs = q.toString()
   return qs ? `${path}?${qs}` : path
+}
+
+/** 손익 미반영 매입대금 → 통장 조회 (필터 + 선택적 bankId 하이라이트) */
+export function buildOrphanPurchasePaymentBankHref(params: {
+  path?: string
+  startStr: string
+  endStr: string
+  storeFilter?: string
+  vendorKey?: string
+  bankId?: number
+}): string {
+  const path = params.path || '/admin/bank-transactions'
+  const q = new URLSearchParams()
+  q.set(PL_DRILL_QUERY_FLAG, '1')
+  q.set('tab', 'query')
+  q.set('filterOrphanPurchasePayment', '1')
+  q.set('filterTransType', 'withdraw')
+  q.set('filterCategory', 'purchase_payment')
+  if (DATE_RE.test(params.startStr)) q.set('startStr', params.startStr)
+  if (DATE_RE.test(params.endStr)) q.set('endStr', params.endStr)
+  const store = params.storeFilter && params.storeFilter !== 'All' ? params.storeFilter.trim() : ''
+  if (store) q.set('store', store)
+  const vk = String(params.vendorKey || '').trim()
+  if (vk && vk !== '__pl_vendor_unknown__') q.set('filterVendorCode', vk)
+  const bankId = Number(params.bankId || 0)
+  if (bankId > 0) q.set('highlightBankId', String(bankId))
+  return `${path}?${q.toString()}`
+}
+
+/** 손익 미반영 → 입고 내역 (기간·매장) */
+export function buildOrphanPurchasePaymentInboundHref(params: {
+  path?: string
+  startStr: string
+  endStr: string
+  storeFilter?: string
+  vendorLabel?: string
+}): string {
+  const path = params.path || '/admin/inbound'
+  const q = new URLSearchParams()
+  q.set(PL_DRILL_QUERY_FLAG, '1')
+  q.set('tab', 'hist')
+  if (DATE_RE.test(params.startStr)) q.set('startStr', params.startStr)
+  if (DATE_RE.test(params.endStr)) q.set('endStr', params.endStr)
+  const store = params.storeFilter && params.storeFilter !== 'All' ? params.storeFilter.trim() : ''
+  if (store) q.set('store', store)
+  const vl = String(params.vendorLabel || '').trim()
+  if (vl) q.set('vendor', vl)
+  return `${path}?${q.toString()}`
 }

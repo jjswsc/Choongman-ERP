@@ -3,7 +3,7 @@
 > 이 파일은 `npm run api:inventory`로 생성합니다. 직접 수정하지 마세요.
 > 신규 라우트 규칙: [`.cursor/rules/api-route-conventions.mdc`](../../.cursor/rules/api-route-conventions.mdc) · 검사: `npm run api:check`
 
-- 라우트 수: **929**
+- 라우트 수: **934**
 - 도메인 그룹 수: **178** (평면 camelCase 라우트는 이름에서 동사를 뗀 첫 단어로 추정)
 - 외부 호출(웹훅·크론): **23** — 경로 변경 금지
 
@@ -43,16 +43,17 @@
 - [store](#store) (32)
 - [marketing](#marketing) (25)
 - [qr-table](#qr-table) (24)
+- [accounting](#accounting) (20)
 - [bank](#bank) (20)
-- [accounting](#accounting) (19)
 - [members](#members) (17)
 - [crm](#crm) (16)
 - [grab](#grab) (16)
 - [lineOa](#lineoa) (15)
 - [saas](#saas) (15)
+- [expense](#expense) (14)
 - [attendance](#attendance) (13)
-- [expense](#expense) (13)
 - [ai](#ai) (12)
+- [hr](#hr) (11)
 - [notice](#notice) (11)
 - [work](#work) (11)
 - [company](#company) (10)
@@ -65,7 +66,6 @@
 - [item](#item) (9)
 - [petty](#petty) (9)
 - [purchase](#purchase) (9)
-- [hr](#hr) (8)
 - [income](#income) (8)
 - [meta](#meta) (8)
 - [my](#my) (8)
@@ -562,6 +562,31 @@
 | `/api/qr-table/staff/session-by-table` | OPTIONS, GET |  |
 | `/api/qr-table/staff/sessions-map` | OPTIONS, GET |  |
 
+### accounting
+
+| 경로 | 메서드 | 비고 |
+|---|---|---|
+| `/api/accounting/audited-financial-statements` | GET |  |
+| `/api/accounting/backfill` | POST |  |
+| `/api/accounting/payment-vouchers` | OPTIONS, GET, POST |  |
+| `/api/accounting/payment-vouchers/[id]` | OPTIONS, GET, PATCH, DELETE |  |
+| `/api/accounting/payment-vouchers/[id]/pdf` | OPTIONS, GET |  |
+| `/api/accounting/pl-orphan-purchase-payments` | GET |  |
+| `/api/accounting/po-billing-rate-history` | GET |  |
+| `/api/exportAccountingComplianceAuditCsv` | GET |  |
+| `/api/getAccountingComplianceAuditLogs` | GET |  |
+| `/api/getAccountingComplianceAuditTrend` | GET |  |
+| `/api/getAccountingFilingPreferences` | GET |  |
+| `/api/getAccountingPeriodCloseStatus` | GET |  |
+| `/api/getAccountingPeriods` | GET |  |
+| `/api/getAccountingReconcile` | GET |  |
+| `/api/getAccountingReconciliation` | GET |  |
+| `/api/getAccountingWorkflowReminders` | GET |  |
+| `/api/getAccountingWorkflowStatus` | GET |  |
+| `/api/saveAccountingFilingPreferences` | POST |  |
+| `/api/saveAccountingWorkflowStatus` | POST |  |
+| `/api/setAccountingPeriodClosed` | POST |  |
+
 ### bank
 
 | 경로 | 메서드 | 비고 |
@@ -586,30 +611,6 @@
 | `/api/saveBankTransactionInboundLinks` | POST |  |
 | `/api/updateBankTransaction` | POST |  |
 | `/api/updateBankTransactionInvoice` | POST |  |
-
-### accounting
-
-| 경로 | 메서드 | 비고 |
-|---|---|---|
-| `/api/accounting/audited-financial-statements` | GET |  |
-| `/api/accounting/backfill` | POST |  |
-| `/api/accounting/payment-vouchers` | OPTIONS, GET, POST |  |
-| `/api/accounting/payment-vouchers/[id]` | OPTIONS, GET, PATCH |  |
-| `/api/accounting/payment-vouchers/[id]/pdf` | OPTIONS, GET |  |
-| `/api/accounting/po-billing-rate-history` | GET |  |
-| `/api/exportAccountingComplianceAuditCsv` | GET |  |
-| `/api/getAccountingComplianceAuditLogs` | GET |  |
-| `/api/getAccountingComplianceAuditTrend` | GET |  |
-| `/api/getAccountingFilingPreferences` | GET |  |
-| `/api/getAccountingPeriodCloseStatus` | GET |  |
-| `/api/getAccountingPeriods` | GET |  |
-| `/api/getAccountingReconcile` | GET |  |
-| `/api/getAccountingReconciliation` | GET |  |
-| `/api/getAccountingWorkflowReminders` | GET |  |
-| `/api/getAccountingWorkflowStatus` | GET |  |
-| `/api/saveAccountingFilingPreferences` | POST |  |
-| `/api/saveAccountingWorkflowStatus` | POST |  |
-| `/api/setAccountingPeriodClosed` | POST |  |
 
 ### members
 
@@ -715,6 +716,25 @@
 | `/api/saasBootstrapTenantLogin` | POST |  |
 | `/api/saveSaasTenantSettings` | POST |  |
 
+### expense
+
+| 경로 | 메서드 | 비고 |
+|---|---|---|
+| `/api/addExpenseAccrual` | POST |  |
+| `/api/approveExpenseAccrual` | POST |  |
+| `/api/deleteExpenseAccrualsWithoutStore` | POST |  |
+| `/api/deleteExpenseRegisterItem` | POST |  |
+| `/api/getExpensePaymentPlan` | GET |  |
+| `/api/getExpenseRegisterList` | GET |  |
+| `/api/getExpenseSearchOverview` | GET |  |
+| `/api/registerExpenseFromBankTransaction` | POST |  |
+| `/api/syncExpenseInputVatLedgers` | POST |  |
+| `/api/updateExpenseAccrual` | POST |  |
+| `/api/updateExpenseAccrualAccountSubject` | POST |  |
+| `/api/updateExpenseAccrualInvoice` | POST |  |
+| `/api/updateExpenseAccrualPayeeBank` | POST |  |
+| `/api/updateExpenseRegisterItem` | POST |  |
+
 ### attendance
 
 | 경로 | 메서드 | 비고 |
@@ -733,24 +753,6 @@
 | `/api/saveAttendanceQrMode` | POST |  |
 | `/api/submitAttendance` | POST |  |
 
-### expense
-
-| 경로 | 메서드 | 비고 |
-|---|---|---|
-| `/api/addExpenseAccrual` | POST |  |
-| `/api/approveExpenseAccrual` | POST |  |
-| `/api/deleteExpenseAccrualsWithoutStore` | POST |  |
-| `/api/deleteExpenseRegisterItem` | POST |  |
-| `/api/getExpensePaymentPlan` | GET |  |
-| `/api/getExpenseRegisterList` | GET |  |
-| `/api/getExpenseSearchOverview` | GET |  |
-| `/api/registerExpenseFromBankTransaction` | POST |  |
-| `/api/syncExpenseInputVatLedgers` | POST |  |
-| `/api/updateExpenseAccrual` | POST |  |
-| `/api/updateExpenseAccrualInvoice` | POST |  |
-| `/api/updateExpenseAccrualPayeeBank` | POST |  |
-| `/api/updateExpenseRegisterItem` | POST |  |
-
 ### ai
 
 | 경로 | 메서드 | 비고 |
@@ -767,6 +769,22 @@
 | `/api/ai/metrics` | GET |  |
 | `/api/ai/module-status` | GET |  |
 | `/api/ai/store-ops` | GET |  |
+
+### hr
+
+| 경로 | 메서드 | 비고 |
+|---|---|---|
+| `/api/confirmHrPolicyRead` | POST |  |
+| `/api/getHrPolicies` | GET |  |
+| `/api/getHrPolicyReadDetail` | GET |  |
+| `/api/getHrPolicyReaderStats` | GET |  |
+| `/api/hr/sales-bonus/batches` | GET, POST |  |
+| `/api/hr/sales-bonus/batches/approve` | POST |  |
+| `/api/hr/sales-bonus/batches/pay` | POST |  |
+| `/api/hr/sales-bonus/preview` | GET |  |
+| `/api/hr/sales-bonus/settings` | GET, POST |  |
+| `/api/hr/sales-bonus/stats` | GET |  |
+| `/api/saveHrPolicy` | POST |  |
 
 ### notice
 
@@ -944,19 +962,6 @@
 | `/api/registerPurchaseFromBankTransaction` | POST |  |
 | `/api/savePurchaseOrder` | POST |  |
 | `/api/updatePurchaseOrderInvoice` | POST |  |
-
-### hr
-
-| 경로 | 메서드 | 비고 |
-|---|---|---|
-| `/api/confirmHrPolicyRead` | POST |  |
-| `/api/getHrPolicies` | GET |  |
-| `/api/getHrPolicyReadDetail` | GET |  |
-| `/api/getHrPolicyReaderStats` | GET |  |
-| `/api/hr/sales-bonus/preview` | GET |  |
-| `/api/hr/sales-bonus/settings` | GET, POST |  |
-| `/api/hr/sales-bonus/stats` | GET |  |
-| `/api/saveHrPolicy` | POST |  |
 
 ### income
 

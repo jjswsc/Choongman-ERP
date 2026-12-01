@@ -568,3 +568,56 @@ export async function saveIncomeStatementOverrides(params: {
   return { success: Boolean(j.success), error: j.error }
 }
 
+export type PlOrphanPurchasePaymentSuggest = 'expense' | 'inbound' | 'review'
+
+export type PlOrphanPurchasePaymentRow = {
+  bankId: number
+  ym: string
+  plDate: string
+  store: string
+  vendorKey: string
+  vendorLabel: string
+  netAmount: number
+  memo: string
+  suggest: PlOrphanPurchasePaymentSuggest
+  sameVendorHasExpense: boolean
+}
+
+export type PlOrphanPurchasePaymentsData = {
+  applicable: boolean
+  cutoffYm: string
+  startStr: string
+  endStr: string
+  totalNet: number
+  count: number
+  rows?: PlOrphanPurchasePaymentRow[]
+  truncated?: boolean
+}
+
+/** 매장 손익: 매입·비용 미반영 purchase_payment 점검 */
+export async function getPlOrphanPurchasePayments(params: {
+  startDate?: string
+  endDate?: string
+  yearMonthStart?: string
+  yearMonthEnd?: string
+  storeFilter?: string
+  summary?: boolean
+}): Promise<PlOrphanPurchasePaymentsData> {
+  const q = new URLSearchParams()
+  if (params.startDate) q.set('startDate', params.startDate)
+  if (params.endDate) q.set('endDate', params.endDate)
+  if (params.yearMonthStart) q.set('yearMonthStart', params.yearMonthStart)
+  if (params.yearMonthEnd) q.set('yearMonthEnd', params.yearMonthEnd)
+  if (params.storeFilter) q.set('storeFilter', params.storeFilter)
+  if (params.summary) q.set('summary', '1')
+  const res = await apiFetchWithOffline(`/api/accounting/pl-orphan-purchase-payments?${q}`)
+  const payload = (await res.json()) as PlOrphanPurchasePaymentsData & { error?: string }
+  if (!res.ok) {
+    throw new Error(payload.error || `HTTP ${res.status}`)
+  }
+  if (typeof payload.count !== 'number' || typeof payload.totalNet !== 'number') {
+    throw new Error(payload.error || 'Invalid orphan purchase payment response')
+  }
+  return payload
+}
+
