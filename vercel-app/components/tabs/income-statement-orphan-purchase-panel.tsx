@@ -11,7 +11,6 @@ import {
   type PlOrphanPurchasePaymentRow,
   type PlOrphanPurchasePaymentsData,
 } from "@/lib/api-client"
-import { isHqAccountingStoreRow } from "@/lib/accounting-reports-shared"
 import { getBangkokMonthRange } from "@/lib/bangkok-time"
 import { formatBahtInteger as formatBath } from "@/lib/financial-amount-format"
 import {
@@ -19,6 +18,15 @@ import {
   buildOrphanPurchasePaymentInboundHref,
 } from "@/lib/income-statement-purchase-drill-nav"
 import { PL_ORPHAN_PURCHASE_CUTOFF_YM } from "@/lib/accounting-pl-orphan-purchase-payment"
+import { isHeadOfficeLikeStoreName } from "@/lib/internal-outbound"
+import { isOfficeStore } from "@/lib/permissions"
+
+/** 클라이언트용 HQ 판정 (accounting-reports-shared 는 server-only 경로를 끌어와 사용 금지) */
+function isHqAccountingStoreFilter(store: string): boolean {
+  const s = String(store || "").trim()
+  if (!s) return false
+  return isOfficeStore(s) || isHeadOfficeLikeStoreName(s) || s.startsWith("Office-")
+}
 
 function suggestLabel(
   t: (k: string) => string,
@@ -50,7 +58,7 @@ export function IncomeStatementOrphanPurchasePanel({
   const [summary, setSummary] = React.useState<PlOrphanPurchasePaymentsData | null>(null)
   const [rows, setRows] = React.useState<PlOrphanPurchasePaymentRow[] | null>(null)
 
-  const isHQ = isHqAccountingStoreRow(storeFilter)
+  const isHQ = isHqAccountingStoreFilter(storeFilter)
   const endBeforeCutoff = yearMonthEnd < PL_ORPHAN_PURCHASE_CUTOFF_YM
 
   React.useEffect(() => {
