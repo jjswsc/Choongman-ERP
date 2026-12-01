@@ -510,7 +510,7 @@ export function BankTransactionsInputPanel({
                         />
                       ) : r.transType === "withdraw" &&
                         !isBankWithdrawCategoryWithoutSubject(impCat) ? (
-                        {(() => {
+                        (() => {
                           const acctValue =
                             (importRowEdits[idx]?.accountSubjectId !== undefined
                               ? importRowEdits[idx]?.accountSubjectId
@@ -521,23 +521,27 @@ export function BankTransactionsInputPanel({
                             acctValue === "__none__" ? null : acctValue
                           )
                           return (
-                        <Select
-                          key={`imp-wd-acct-${idx}-${acctValue}`}
-                          value={acctValue}
-                          onValueChange={(v) => setImportRowEdit(idx, "accountSubjectId", v === "__none__" ? "" : v)}
-                        >
-                          <SelectTrigger className="h-8 text-xs max-w-[140px]">
-                            <SelectValue placeholder="—" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="__none__">—</SelectItem>
-                            {acctOpts.map((a) => (
-                              <SelectItem key={a.id} value={String(a.id)}>{a.code} {asDisplayName(a)}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                            <Select
+                              key={`imp-wd-acct-${idx}-${acctValue}`}
+                              value={acctValue}
+                              onValueChange={(v) =>
+                                setImportRowEdit(idx, "accountSubjectId", v === "__none__" ? "" : v)
+                              }
+                            >
+                              <SelectTrigger className="h-8 text-xs max-w-[140px]">
+                                <SelectValue placeholder="—" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="__none__">—</SelectItem>
+                                {acctOpts.map((a) => (
+                                  <SelectItem key={a.id} value={String(a.id)}>
+                                    {a.code} {asDisplayName(a)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           )
-                        })()}
+                        })()
                       ) : r.transType === "deposit" && impCat === "receivable_receive" ? (
                         <Select
                           value={importRowEdits[idx]?.storeName || selectedAccountStore || "__none__"}
