@@ -100,6 +100,11 @@ import {
 } from '@/lib/qr-table-session-auth'
 import { QR_TABLE_MAX_GUEST_DEVICE_HASHES } from '@/lib/qr-table-session-secret-hashes'
 import {
+  mergeQrCartItemsForCasWrite,
+  qrCartItemsAlreadyContainLines,
+  resolveQrCartCasBaseRow,
+} from '@/lib/qr-table-cart-write'
+import {
   QR_TABLE_CREATED_BY_PREFIX,
   buffetTierDisplayName,
   defaultQrOrderStoreSettings,
@@ -384,6 +389,19 @@ function computeItemsSubtotal(items: Array<Record<string, unknown>>): number {
 const QR_PRICING_ADJ_CACHE_MS = 60_000
 const qrPricingAdjCache = new Map<string, { at: number; adj: Awaited<ReturnType<typeof loadPosPricingAdjustmentsForStore>> }>()
 
+/** 손님 메뉴/제출 경로에서 같은 isolate 내 짧은 재사용 — 히든메뉴 반영 지연 최대 ~15s */
+const QR_STORE_SETTINGS_CACHE_MS = 15_000
+const qrStoreSettingsCache = new Map<string, { at: number; settings: QrOrderStoreSettings }>()
+
+function invalidateQrStoreSettingsCache(storeCode?: string) {
+  const code = String(storeCode || '').trim()
+  if (!code) {
+    qrStoreSettingsCache.clear()
+    return
+  }
+  qrStoreSettingsCache.delete(code)
+}
+
 /** 매장 봉사료·VAT·반올림을 POS와 같게 적용 (첫 체크빌 금액 어긋남 방지) */
 async function computeQrTableOrderFinancials(storeCode: string, items: Array<Record<string, unknown>>) {
   const subtotal = computeItemsSubtotal(items)
@@ -413,6 +431,11 @@ export async function loadQrOrderStoreSettings(
 ): Promise<QrOrderStoreSettings> {
   const code = String(storeCode || '').trim()
   if (!code) return defaultQrOrderStoreSettings('')
+  // 손님 경로(tenantId 없음)만 짧은 TTL 캐시 — 관리자 명시 tenant 조회는 항상 최신
+  if (!tenantId) {
+    const hit = qrStoreSettingsCache.get(code)
+    if (hit && Date.now() - hit.at < QR_STORE_SETTINGS_CACHE_MS) return hit.settings
+  }
   const tenantScope = await resolveSaasTenantScope({
     auth: tenantId ? { tenantId } : null,
     storeCode: code,
@@ -422,7 +445,9 @@ export async function loadQrOrderStoreSettings(
     storeRowFilter('store_code', code, tenantScope, 'pos_qr_order_store_settings'),
     { limit: 1 }
   )) as DbSettings[]
-  return mapSettings(rows?.[0], code)
+  const settings = mapSettings(rows?.[0], code)
+  qrStoreSettingsCache.set(code, { at: Date.now(), settings })
+  return settings
 }
 
 export async function upsertQrOrderStoreSettings(
@@ -496,6 +521,7 @@ export async function upsertQrOrderStoreSettings(
         delete row.hidden_menu_ids
         await upsertRowsTenantStore('pos_qr_order_store_settings', 'store_code', [row], tenantScope)
       }
+      invalidateQrStoreSettingsCache(storeCode)
       return loadQrOrderStoreSettings(storeCode, tenantId)
     }
     if (!('hidden_menu_ids' in row) || !isMissingHiddenMenuIdsColumnError(e)) throw e
@@ -503,6 +529,7 @@ export async function upsertQrOrderStoreSettings(
     delete row.hidden_menu_ids
     await upsertRowsTenantStore('pos_qr_order_store_settings', 'store_code', [row], tenantScope)
   }
+  invalidateQrStoreSettingsCache(storeCode)
   return loadQrOrderStoreSettings(storeCode, tenantId)
 }
 
@@ -2162,28 +2189,49 @@ export async function loadQrMenusForSession(session: QrTableSession) {
     throw new Error('entry_not_ready')
   }
   const tierId = Number(session.tierId || 0)
-  const [included, extraAllow] = await Promise.all([
+  const storeCode = session.storeCode
+  // Wave 1: menuIds 불필요 조회는 한 번에 (기존 3단 순차 await 제거)
+  const [
+    included,
+    extraAllow,
+    hallMenus,
+    storeSettings,
+    tabOrder,
+    soldOutLoad,
+    optionStepSoldOut,
+    banbanFlavorSoldOut,
+    optionGroupsByKey,
+  ] = await Promise.all([
     tierId > 0 ? loadIncludedMenuIdSet(tierId) : Promise.resolve(new Set<number>()),
     tierId > 0 ? loadExtraMenuIdSet(tierId) : Promise.resolve(new Set<number>()),
+    loadHallMenusForStore(storeCode),
+    loadQrOrderStoreSettings(storeCode),
+    resolvePosCatalogTenantScope({ storeCode }).then((catalogScope) => readPosCategoryTabOrder(catalogScope)),
+    loadStoreMenuSoldOutMap(storeCode).catch(() => ({
+      byMenuId: new Map<number, string>(),
+      schemaReady: false,
+    })),
+    loadStoreOptionStepSoldOut(storeCode, { channel: 'storefront' }).catch(() => ({
+      byKey: new Map<string, string>(),
+      scopeByKey: new Map(),
+      soldOutKeys: new Set<string>(),
+      schemaReady: false,
+    })),
+    loadStoreBanbanFlavorSoldOut(storeCode, { channel: 'storefront' }).catch(() => ({
+      byMenuId: new Map<number, string>(),
+      scopeByMenuId: new Map(),
+      soldOutMenuIds: new Set<string>(),
+      schemaReady: false,
+    })),
+    loadQrOptionGroupNamesByKey(),
   ])
   const limitExtras = extraAllow.size > 0
-  const [hallMenus, storeSettings] = await Promise.all([
-    loadHallMenusForStore(session.storeCode),
-    loadQrOrderStoreSettings(session.storeCode),
-  ])
   const hiddenMenuIds = new Set(storeSettings.hiddenMenuIds || [])
   const menus = hallMenus.filter((m) => !hiddenMenuIds.has(Number(m.id || 0)))
-  const catalogScope = await resolvePosCatalogTenantScope({ storeCode: session.storeCode })
-  const tabOrder = await readPosCategoryTabOrder(catalogScope)
-  const soldOutLoad = await loadStoreMenuSoldOutMap(session.storeCode).catch(() => ({
-    byMenuId: new Map<number, string>(),
-    schemaReady: false,
-  }))
   menus.sort((a, b) => compareQrMenuDisplayOrder(a, b, tabOrder))
 
   const menuIds = menus.map((m) => Number(m.id || 0)).filter((id) => id > 0)
-  const [optionsByMenuIdRaw, flavorIdsByBanban, promoById, optionStepSoldOut, banbanFlavorSoldOut, optionGroupsByKey] =
-    await Promise.all([
+  const [optionsByMenuIdRaw, flavorIdsByBanban, promoById] = await Promise.all([
     loadHallOptionsByMenuIds(menuIds).catch((e) => {
       console.error('qr_table menus options load:', e)
       return new Map<number, QrGuestMenuOption[]>()
@@ -2193,19 +2241,6 @@ export async function loadQrMenusForSession(session: QrTableSession) {
       console.error('qr_table menus promo load:', e)
       return new Map<string, QrGuestPromoCompose>()
     }),
-    loadStoreOptionStepSoldOut(session.storeCode, { channel: 'storefront' }).catch(() => ({
-      byKey: new Map<string, string>(),
-      scopeByKey: new Map(),
-      soldOutKeys: new Set<string>(),
-      schemaReady: false,
-    })),
-    loadStoreBanbanFlavorSoldOut(session.storeCode, { channel: 'storefront' }).catch(() => ({
-      byMenuId: new Map<number, string>(),
-      scopeByMenuId: new Map(),
-      soldOutMenuIds: new Set<string>(),
-      schemaReady: false,
-    })),
-    loadQrOptionGroupNamesByKey(),
   ])
   const optionsByMenuId = filterHallOptionsByPartSoldOut(
     optionsByMenuIdRaw,
@@ -2231,6 +2266,13 @@ export async function loadQrMenusForSession(session: QrTableSession) {
     const categoryMain = normalizePromotionCategoryMain(m.category_main)
     const category = String(m.category || '').trim()
     const linkedFlavors = flavorIdsByBanban.get(id)
+    const description = resolvePosMenuDescriptionForChannel(
+      {
+        descriptionDefault: String(m.description_default || ''),
+        descriptionTable: m.description_table,
+      },
+      'dine_in'
+    )
     const item = {
       id: String(id),
       menuId: id,
@@ -2257,16 +2299,9 @@ export async function loadQrMenusForSession(session: QrTableSession) {
       ),
       options: optionsByMenuId.get(id) || [],
       sortOrder: asNum(m.sort_order),
-      descriptionDefault: String(m.description_default || ''),
+      // description은 채널 해석본만 — descriptionDefault/kitchenPrinter는 손님 페이로드에서 생략
       descriptionI18n: parsePosMenuI18nMap(m.description_i18n),
-      description: resolvePosMenuDescriptionForChannel(
-        {
-          descriptionDefault: String(m.description_default || ''),
-          descriptionTable: m.description_table,
-        },
-        'dine_in'
-      ),
-      kitchenPrinter: m.kitchen_printer ?? null,
+      description,
       promo: promoById.get(String(m.promo_id ?? '').trim()) || null,
     }
     if (tierId > 0 && isIncluded) includedMenus.push(item)
@@ -2642,6 +2677,14 @@ export async function submitQrCart(params: {
     .filter((id) => id > 0)
   const optionLookupIds = [...requestedIds, ...flavorIds]
 
+  // byId가 끝나는 즉시 promo를 시작해, 다른 병렬 조회와 겹침 (기존: 전부 끝난 뒤 순차)
+  const byIdPromise = loadCartMenusByIdsForStore(session.storeCode, optionLookupIds)
+  const promoComposePromise = byIdPromise
+    .then((map) => loadQrPromoComposeByPromoIds([...map.values()].map((m) => m.promo_id)))
+    .catch((e) => {
+      console.error('qr_table cart promo load:', e)
+      return new Map<string, QrGuestPromoCompose>()
+    })
   const [
     included,
     extraAllow,
@@ -2653,12 +2696,13 @@ export async function submitQrCart(params: {
     storeSettings,
     optionStepSoldOut,
     banbanFlavorSoldOut,
+    promoComposeById,
   ] = await Promise.all([
     tierId > 0 ? loadIncludedMenuIdSet(tierId, requestedIds) : Promise.resolve(new Set<number>()),
     tierId > 0
       ? loadExtraMenuAllowForCart(tierId, requestedIds)
       : Promise.resolve({ restricted: false, allowed: new Set<number>() }),
-    loadCartMenusByIdsForStore(session.storeCode, optionLookupIds),
+    byIdPromise,
     loadHallOptionsByMenuIds(requestedIds).catch((e) => {
       console.error('qr_table cart options load:', e)
       return new Map<number, QrGuestMenuOption[]>()
@@ -2704,19 +2748,13 @@ export async function submitQrCart(params: {
       soldOutMenuIds: new Set<string>(),
       schemaReady: false,
     })),
+    promoComposePromise,
   ])
   const optionsByMenuId = filterHallOptionsByPartSoldOut(
     optionsByMenuIdRaw,
     optionStepSoldOut.soldOutKeys
   )
   const hiddenMenuIds = new Set(storeSettings.hiddenMenuIds || [])
-
-  let promoComposeById = new Map<string, QrGuestPromoCompose>()
-  try {
-    promoComposeById = await loadQrPromoComposeByPromoIds([...byId.values()].map((m) => m.promo_id))
-  } catch (e) {
-    console.error('qr_table cart promo load:', e)
-  }
 
   const order = orderRows?.[0]
   if (!order?.id) throw new Error('order_missing')
@@ -2932,34 +2970,39 @@ export async function submitQrCart(params: {
 
   const cartOrderSelect =
     'id,items_json,status,payment_qr,payment_cash,payment_card,payment_other,subtotal,total,store_code,order_no,table_name,guest_count,memo,updated_at'
-  const myLineIds = new Set(newLines.map((line) => String(line.id || '').trim()).filter(Boolean))
-  const hasAllMyLines = (items: Array<Record<string, unknown>>) =>
-    newLines.every((nl) => items.some((row) => String(row.id || '').trim() === String(nl.id || '').trim()))
   let liveOrder = billOrder
   let nextItems: Array<Record<string, unknown>> = []
   let subtotal = 0
   let pricing = { vatFeeAmt: 0, serviceFeeAmt: 0, finalTotal: 0 }
   let didMutateItems = false
   const maxCartWriteAttempts = 5
+  // attempt 0은 fold/초기 select로 이미 가진 billOrder 재사용 — 불필요한 1회 SELECT 제거. 충돌 시에만 재조회.
   for (let attempt = 0; attempt < maxCartWriteAttempts; attempt++) {
-    const latestRows = (await supabaseSelectFilter('pos_orders', `id=eq.${billOrderId}`, {
-      limit: 1,
-      select: cartOrderSelect,
-    })) as typeof orderRows
-    const row = latestRows?.[0] ?? (attempt === 0 ? billOrder : null)
+    let row: (typeof orderRows)[number] | null | undefined = resolveQrCartCasBaseRow({
+      attempt,
+      billOrderId,
+      cachedOrder: billOrder,
+    })
+    if (!row?.id) {
+      const latestRows = (await supabaseSelectFilter('pos_orders', `id=eq.${billOrderId}`, {
+        limit: 1,
+        select: cartOrderSelect,
+      })) as typeof orderRows
+      row = latestRows?.[0]
+    }
     if (!row?.id) throw new Error('order_missing')
     const st = String(row.status || '').toLowerCase()
     if (st === 'paid' || st === 'cancelled' || st === 'completed') throw new Error('order_closed')
     liveOrder = row
     const latest = parseItemsJson(row.items_json)
-    if (hasAllMyLines(latest)) {
+    if (qrCartItemsAlreadyContainLines(latest, newLines)) {
       nextItems = latest
       const financials = await computeQrTableOrderFinancials(session.storeCode, nextItems)
       subtotal = financials.subtotal
       pricing = financials.pricing
       break
     }
-    nextItems = [...latest.filter((item) => !myLineIds.has(String(item.id || '').trim())), ...newLines]
+    nextItems = mergeQrCartItemsForCasWrite(latest, newLines)
     const financials = await computeQrTableOrderFinancials(session.storeCode, nextItems)
     subtotal = financials.subtotal
     pricing = financials.pricing

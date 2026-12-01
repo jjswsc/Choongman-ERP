@@ -461,6 +461,14 @@ export function QrTableGuestApp({ token }: { token: string }) {
   const [memberError, setMemberError] = React.useState('')
   const [memberLinked, setMemberLinked] = React.useState(false)
   const submitLockRef = React.useRef(false)
+  /** 주문 홈 진입 직전 메뉴+주문 병렬 prefetch — step effect와 동일 결과를 재사용 */
+  const orderingCatalogPrefetchRef = React.useRef<{
+    auth: string
+    promise: Promise<{
+      menus: Awaited<ReturnType<typeof qrTableGetMenus>>
+      order: Awaited<ReturnType<typeof qrTableGetOrder>>
+    }>
+  } | null>(null)
   const [callOpen, setCallOpen] = React.useState(false)
   const [historyOpen, setHistoryOpen] = React.useState(false)
   const [orderSummary, setOrderSummary] = React.useState<OrderSummaryState | null>(null)
@@ -469,6 +477,28 @@ export function QrTableGuestApp({ token }: { token: string }) {
   const [descByLang, setDescByLang] = React.useState<Record<string, Record<string, string>>>({})
   const extrasPayPollRef = React.useRef<number | null>(null)
   const billPayPollRef = React.useRef<number | null>(null)
+
+  const prefetchOrderingCatalog = React.useCallback((auth: string) => {
+    type CatalogBundle = {
+      menus: Awaited<ReturnType<typeof qrTableGetMenus>>
+      order: Awaited<ReturnType<typeof qrTableGetOrder>>
+    }
+    const key = String(auth || '').trim()
+    if (!key) {
+      return Promise.resolve({
+        menus: { success: false, message: 'session_required' },
+        order: { success: false },
+      } satisfies CatalogBundle)
+    }
+    const existing = orderingCatalogPrefetchRef.current
+    if (existing?.auth === key) return existing.promise
+    const promise: Promise<CatalogBundle> = Promise.all([
+      qrTableGetMenus(key),
+      qrTableGetOrder(key),
+    ]).then(([menus, order]) => ({ menus, order }))
+    orderingCatalogPrefetchRef.current = { auth: key, promise }
+    return promise
+  }, [])
 
   const clearExtrasPayPoll = React.useCallback(() => {
     if (extrasPayPollRef.current != null) {
@@ -583,6 +613,7 @@ export function QrTableGuestApp({ token }: { token: string }) {
             setSessionAuth(claimed.sessionAuth)
             setSession(claimed.session)
             if (claimed.session.status === 'active' && claimed.session.entryPaid) {
+              prefetchOrderingCatalog(claimed.sessionAuth)
               goToOrderingHome(data.token?.storeCode || '')
               return
             }
@@ -620,8 +651,10 @@ export function QrTableGuestApp({ token }: { token: string }) {
     if ((step !== 'menu' && step !== 'category_home') || !sessionAuth) return
     let cancelled = false
     ;(async () => {
-      const menus = await qrTableGetMenus(sessionAuth)
-      if (cancelled || !menus?.success) {
+      const { menus, order } = await prefetchOrderingCatalog(sessionAuth)
+      if (cancelled) return
+      if (!menus?.success) {
+        orderingCatalogPrefetchRef.current = null
         if (menus?.message === 'session_expired') {
           setError(g('sessionExpired'))
           setStep('error')
@@ -631,6 +664,7 @@ export function QrTableGuestApp({ token }: { token: string }) {
             sessionStorage.setItem(AUTH_KEY, claimed.sessionAuth)
             setSessionAuth(claimed.sessionAuth)
             if (claimed.session) setSession(claimed.session)
+            if (claimed.session?.entryPaid) prefetchOrderingCatalog(claimed.sessionAuth)
           } else if (!cancelled) {
             setError(g('sessionForbidden'))
           }
@@ -642,7 +676,6 @@ export function QrTableGuestApp({ token }: { token: string }) {
       setCategoryTabOrder(sanitizePosCategoryTabOrder(menus.categoryTabOrder))
       setSession(menus.session || null)
       if (!(menus.includedMenus || []).length) setTab('extras')
-      const order = await qrTableGetOrder(sessionAuth)
       if (order?.success && order.order) {
         setOrderSummary(toOrderSummary(order.order))
       }
@@ -650,7 +683,7 @@ export function QrTableGuestApp({ token }: { token: string }) {
     return () => {
       cancelled = true
     }
-  }, [step, sessionAuth, g, token])
+  }, [step, sessionAuth, g, token, prefetchOrderingCatalog])
 
   React.useEffect(() => {
     if (!historyOpen || !sessionAuth) return
@@ -671,11 +704,12 @@ export function QrTableGuestApp({ token }: { token: string }) {
       const st = await qrTablePollEntryPay(sessionAuth)
       if (st?.entryPaid) {
         setQrPayload('')
+        prefetchOrderingCatalog(sessionAuth)
         goToOrderingHome()
       }
     }, QR_TABLE_GUEST_PAY_POLL_MS)
     return () => window.clearInterval(t)
-  }, [step, sessionAuth, qrPayload, goToOrderingHome])
+  }, [step, sessionAuth, qrPayload, goToOrderingHome, prefetchOrderingCatalog])
 
   function persistLang(next: QrGuestLang) {
     setLang(next)
@@ -721,6 +755,7 @@ export function QrTableGuestApp({ token }: { token: string }) {
       if (res.session.entryPaymentModeResolved === 'prepay' && !res.session.entryPaid) {
         setStep('pay_entry')
       } else if (res.session.status === 'active' && res.session.entryPaid) {
+        prefetchOrderingCatalog(res.sessionAuth)
         goToOrderingHome()
       } else {
         setStep('wait_staff')
