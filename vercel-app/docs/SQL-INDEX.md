@@ -72,7 +72,7 @@
 > `npm run sql:index`로 갱신합니다. 이 구역은 직접 수정하지 마세요.
 > 유형은 파일명으로 추정: preview·verify·diagnose(읽기) / apply·backfill·bundle·rpc·rls(변경). `log` = 끝에 `sql_applied_log` 기록 블록 있음.
 
-- `sql/` 최상위: **896**개 · 접두어 그룹 **106**개
+- `sql/` 최상위: **898**개 · 접두어 그룹 **106**개
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
 - `sql/archive/` (진단 전용 등 보관): **79**개
 
@@ -1165,6 +1165,14 @@
 
 </details>
 
+<details><summary><code>sales_*</code> (3)</summary>
+
+- [`sales_bonus_batches_01_table.sql`](../sql/sales_bonus_batches_01_table.sql) — log
+- [`sales_bonus_batches_02_lines.sql`](../sql/sales_bonus_batches_02_lines.sql) — log
+- [`sales_promo_discount_audit.sql`](../sql/sales_promo_discount_audit.sql) — diagnose
+
+</details>
+
 <details><summary><code>sang_*</code> (3)</summary>
 
 - [`sang_charoen_wht_01_preview.sql`](../sql/sang_charoen_wht_01_preview.sql) — preview
@@ -1451,12 +1459,6 @@
 <details><summary><code>restore_*</code> (1)</summary>
 
 - [`restore_barbq_chicken_option_bom_from_c011.sql`](../sql/restore_barbq_chicken_option_bom_from_c011.sql)
-
-</details>
-
-<details><summary><code>sales_*</code> (1)</summary>
-
-- [`sales_promo_discount_audit.sql`](../sql/sales_promo_discount_audit.sql) — diagnose
 
 </details>
 
