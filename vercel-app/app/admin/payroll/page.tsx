@@ -28,8 +28,10 @@ import { canAccessAdminPayroll } from "@/lib/permissions"
 import { useAppBrandConfig } from "@/components/app-brand-provider"
 import { PayrollHelpContent } from "@/components/admin/payroll-help-content"
 import { HrPageShell } from "@/components/hr/hr-page-shell"
+import { HrSalesBonusBatchPanel } from "@/components/hr/hr-sales-bonus-batch-panel"
+import { HrSalesBonusContent } from "@/components/hr/hr-sales-bonus-content"
 
-const PAYROLL_TABS = ["calc", "records", "salary_history", "holidays", "rules", "help"] as const
+const PAYROLL_TABS = ["calc", "records", "sales_bonus", "salary_history", "holidays", "rules", "help"] as const
 type PayrollTab = (typeof PAYROLL_TABS)[number]
 
 function isPayrollTab(v: string | null): v is PayrollTab {
@@ -84,6 +86,9 @@ function PayrollPageInner() {
                 <TabsTrigger value="records" className={adminTabsTriggerCn}>
                   {t("pay_tab_records")}
                 </TabsTrigger>
+                <TabsTrigger value="sales_bonus" className={adminTabsTriggerCn}>
+                  {t("pay_tab_sales_bonus")}
+                </TabsTrigger>
                 <TabsTrigger value="salary_history" className={adminTabsTriggerCn}>
                   {t("pay_tab_salary_history")}
                 </TabsTrigger>
@@ -103,6 +108,12 @@ function PayrollPageInner() {
           </TabsContent>
           <TabsContent value="records" className={adminTabsContentCn}>
             <AdminPayrollRecords />
+          </TabsContent>
+          <TabsContent value="sales_bonus" className={cn(adminTabsContentCn, "space-y-6")}>
+            <HrSalesBonusBatchPanel />
+            <div className="border-t pt-4">
+              <HrSalesBonusContent />
+            </div>
           </TabsContent>
           <TabsContent value="salary_history" className={adminTabsContentCn}>
             <AdminPayrollSalaryHistory />

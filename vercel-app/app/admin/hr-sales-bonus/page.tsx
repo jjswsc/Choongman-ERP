@@ -1,34 +1,25 @@
 "use client"
 
+import { useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { Gift } from "lucide-react"
 import { HrPageShell } from "@/components/hr/hr-page-shell"
-import { HrSalesBonusContent } from "@/components/hr/hr-sales-bonus-content"
 import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
-import { useAuth } from "@/lib/auth-context"
-import { canAccessAdminPayroll } from "@/lib/permissions"
-import { useAppBrandConfig } from "@/components/app-brand-provider"
 
+/** 매출 보너스는 급여 메뉴 탭으로 통합 */
 export default function AdminHrSalesBonusPage() {
+  const router = useRouter()
   const { lang } = useLang()
   const t = useT(lang)
-  const { auth } = useAuth()
-  const brand = useAppBrandConfig()
-  const allowed = canAccessAdminPayroll(auth?.role || "", brand.key, {
-    canViewStorePayroll: auth?.canViewStorePayroll === true,
-  })
 
-  if (!allowed) {
-    return (
-      <HrPageShell icon={Gift} title={t("adminHrSalesBonus")}>
-        <p className="text-sm text-muted-foreground">{t("hrSalesBonus_no_access")}</p>
-      </HrPageShell>
-    )
-  }
+  useEffect(() => {
+    router.replace("/admin/payroll?tab=sales_bonus")
+  }, [router])
 
   return (
     <HrPageShell icon={Gift} title={t("adminHrSalesBonus")}>
-      <HrSalesBonusContent />
+      <p className="text-sm text-muted-foreground">{t("loading")}</p>
     </HrPageShell>
   )
 }

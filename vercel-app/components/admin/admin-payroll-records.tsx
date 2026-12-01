@@ -31,6 +31,11 @@ import { isManagerRole } from "@/lib/permissions"
 import { buildPayrollStoreSelectOptions } from "@/lib/office-payroll-access"
 import { useSyncOfficePayrollAccess } from "@/lib/use-office-payroll-access"
 import { apiFetch, useStoreList, sendNotice } from "@/lib/api-client"
+import {
+  getSalesBonusBatch,
+  listSalesBonusBatches,
+  type SalesBonusLineDto,
+} from "@/lib/api-client/hr-sales-bonus"
 import { Megaphone, FileSpreadsheet, Calendar, Clock, ChevronDown } from "lucide-react"
 import { ADMIN_BTN_XS_CN } from "@/lib/admin-ui-standards"
 
@@ -126,6 +131,11 @@ export function AdminPayrollRecords() {
 
   const [monthStr, setMonthStr] = useState(toMonthStr())
   const [storeFilter, setStoreFilter] = useState(isManager && userStore ? userStore : "All")
+  /** regular = 급여, sales_bonus = 매출보너스(지급월) */
+  const [payoutType, setPayoutType] = useState<"regular" | "sales_bonus">("regular")
+  const [bonusLines, setBonusLines] = useState<
+    (SalesBonusLineDto & { pay_date?: string; sales_month?: string; batch_status?: string })[]
+  >([])
   const [stores, setStores] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [list, setList] = useState<RecordRow[]>([])
@@ -153,7 +163,55 @@ export function AdminPayrollRecords() {
   }, [isManager, userStore])
 
   const filteredList = list.filter((r) => storeFilter === "All" || r.store === storeFilter)
-  const totalAmount = filteredList.reduce((sum, r) => sum + (r.net_pay || 0), 0)
+  const filteredBonusLines = bonusLines.filter(
+    (r) => storeFilter === "All" || r.store_code === storeFilter
+  )
+  const totalAmount =
+    payoutType === "sales_bonus"
+      ? filteredBonusLines.reduce((sum, r) => {
+          const amt =
+            r.edited_amount != null && Number.isFinite(Number(r.edited_amount))
+              ? Number(r.edited_amount)
+              : Number(r.final_amount) || 0
+          return sum + Math.max(0, amt)
+        }, 0)
+      : filteredList.reduce((sum, r) => sum + (r.net_pay || 0), 0)
+
+  const fetchSalesBonusForPayMonth = useCallback(
+    async (payMonth: string, storeSel: string) => {
+      setLoading(true)
+      setError(null)
+      try {
+        const batches = await listSalesBonusBatches({ status: "paid" })
+        const inMonth = batches.filter((b) => String(b.pay_date || "").slice(0, 7) === payMonth)
+        const rows: (SalesBonusLineDto & {
+          pay_date?: string
+          sales_month?: string
+          batch_status?: string
+        })[] = []
+        for (const b of inMonth) {
+          if (storeSel !== "All" && b.store_code !== storeSel) continue
+          const got = await getSalesBonusBatch(b.id)
+          for (const line of got.lines) {
+            rows.push({
+              ...line,
+              pay_date: b.pay_date,
+              sales_month: b.sales_month,
+              batch_status: b.status,
+            })
+          }
+        }
+        setBonusLines(rows)
+        setQueried(true)
+      } catch (e) {
+        setError(e instanceof Error ? e.message : t("processFail"))
+        setBonusLines([])
+      } finally {
+        setLoading(false)
+      }
+    },
+    [t]
+  )
 
   const syncRecordsUrl = useCallback(
     (month: string, storeSel: string) => {
@@ -199,10 +257,17 @@ export function AdminPayrollRecords() {
     setSelected(new Set())
     setSelectAll(false)
     try {
-      await fetchPayrollRecords(monthStr, storeFilter)
+      if (payoutType === "sales_bonus") {
+        setList([])
+        await fetchSalesBonusForPayMonth(monthStr, storeFilter)
+      } else {
+        setBonusLines([])
+        await fetchPayrollRecords(monthStr, storeFilter)
+      }
       syncRecordsUrl(monthStr, storeFilter)
     } catch {
       setList([])
+      setBonusLines([])
       setError(t("pay_error"))
     } finally {
       setLoading(false)
@@ -536,7 +601,8 @@ ${rows.map((row, ri) => {
     }
   }
 
-  const hasResult = filteredList.length > 0
+  const hasResult =
+    payoutType === "sales_bonus" ? filteredBonusLines.length > 0 : filteredList.length > 0
 
   return (
     <Card className="shadow-sm">
@@ -566,6 +632,23 @@ ${rows.map((row, ri) => {
               </Select>
             </div>
           )}
+          <div className="flex-1 min-w-[140px]">
+            <label className="text-xs font-semibold block mb-1">
+              {t("pay_payout_type") || "지급 유형"}
+            </label>
+            <Select
+              value={payoutType}
+              onValueChange={(v) => setPayoutType(v === "sales_bonus" ? "sales_bonus" : "regular")}
+            >
+              <SelectTrigger className="h-9 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="regular">{t("pay_payout_regular") || "정기 급여"}</SelectItem>
+                <SelectItem value="sales_bonus">{t("pay_tab_sales_bonus") || "매출 보너스"}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <Button
             className="h-9 font-medium"
             onClick={handleQuery}
@@ -607,8 +690,16 @@ ${rows.map((row, ri) => {
           )}
         </div>
 
-        {hasResult && (
+        {hasResult && payoutType === "regular" && (
           <p className="mb-3 text-xs text-muted-foreground">{t("pay_delivery_hint")} {t("pay_notice_select_hint")}</p>
+        )}
+        {hasResult && payoutType === "sales_bonus" && (
+          <p className="mb-3 text-xs text-muted-foreground">
+            {t("pay_sales_bonus_records_hint") ||
+              "지급월 기준 매출 보너스(paid). 급여 확정분과 별도입니다."}
+            {" · "}
+            {t("pay_net")}: ฿{fmt(totalAmount)}
+          </p>
         )}
 
         {error && (
@@ -617,7 +708,40 @@ ${rows.map((row, ri) => {
           </div>
         )}
 
-        {hasResult && (
+        {hasResult && payoutType === "sales_bonus" && (
+          <AdminTableScroll className="-mx-2">
+            <table className="w-full text-sm border-collapse min-w-[640px]">
+              <thead>
+                <tr className="border-b border-border bg-muted/50">
+                  <th className="p-2 text-left font-medium">{t("pay_col_store")}</th>
+                  <th className="p-2 text-left font-medium">{t("pay_col_name")}</th>
+                  <th className="p-2 text-left font-medium">{t("hrSalesBonus_sales_month") || "매출월"}</th>
+                  <th className="p-2 text-left font-medium">{t("hrSalesBonus_pay_date") || "지급일"}</th>
+                  <th className="p-2 text-right font-medium">{t("pay_net")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredBonusLines.map((r, i) => {
+                  const amt =
+                    r.edited_amount != null && Number.isFinite(Number(r.edited_amount))
+                      ? Number(r.edited_amount)
+                      : Number(r.final_amount) || 0
+                  return (
+                    <tr key={`${r.batch_id}_${r.id}_${i}`} className="border-b border-border/60">
+                      <td className="p-2">{r.store_code}</td>
+                      <td className="p-2">{r.employee_name}</td>
+                      <td className="p-2 tabular-nums">{r.sales_month || "—"}</td>
+                      <td className="p-2 tabular-nums">{r.pay_date || "—"}</td>
+                      <td className="p-2 text-right font-semibold tabular-nums">฿{fmt(amt)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </AdminTableScroll>
+        )}
+
+        {hasResult && payoutType === "regular" && (
           <AdminTableScroll className="-mx-2">
             <table className="w-full text-sm border-collapse min-w-[900px]">
               <thead>

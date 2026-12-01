@@ -299,6 +299,25 @@ export async function updateExpenseAccrualPayeeBank(params: {
   }>
 }
 
+export async function updateExpenseAccrualAccountSubject(params: {
+  expenseAccrualId: number
+  accountSubjectId: number | null
+  userRole?: string
+}) {
+  const res = await apiFetchWithOffline('/api/updateExpenseAccrualAccountSubject', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  })
+  return res.json() as Promise<{
+    success: boolean
+    message?: string
+    accountSubjectId?: number | null
+    subjectCode?: string
+    subjectName?: string
+  }>
+}
+
 export async function deleteExpenseAccrualsWithoutStore(params: { userRole?: string }) {
   const res = await apiFetchWithOffline('/api/deleteExpenseAccrualsWithoutStore', {
     method: 'POST',

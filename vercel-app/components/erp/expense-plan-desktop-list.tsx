@@ -40,6 +40,7 @@ export type ExpensePlanDesktopListProps = {
   onToggleSelectAll?: (ids: number[], checked: boolean) => void
   onOpenPaymentVoucher?: (voucherId: number) => void
   onPlanDetail: (r: ExpenseAccrualPlanItem) => void
+  onEditAccountSubject?: (r: ExpenseAccrualPlanItem) => void
   onEdit: (r: ExpenseAccrualPlanItem) => void
   onPay: (r: ExpenseAccrualPlanItem) => void
   onDelete: (r: ExpenseAccrualPlanItem) => void
@@ -71,6 +72,7 @@ export function ExpensePlanDesktopList({
   onToggleSelectAll,
   onOpenPaymentVoucher,
   onPlanDetail,
+  onEditAccountSubject,
   onEdit,
   onPay,
   onDelete,
@@ -189,12 +191,40 @@ export function ExpensePlanDesktopList({
                           ) : null}
                         </td>
                         <td className="px-2 py-2 text-center align-middle">
-                          <div>{renderWithdrawalType(r.withdrawalCategory)}</div>
-                          {accountSubjectLabel?.(r.accountSubjectId) ? (
-                            <div className="mt-0.5 truncate text-[11px] text-muted-foreground" title={accountSubjectLabel(r.accountSubjectId)}>
-                              {accountSubjectLabel(r.accountSubjectId)}
-                            </div>
-                          ) : null}
+                          {planRowEditable(r) && onEditAccountSubject ? (
+                            <button
+                              type="button"
+                              className="w-full rounded-md px-0.5 py-0.5 text-center hover:bg-muted/60 hover:text-primary"
+                              title={tt("expenseEditAccountSubjectHint", "Click to edit account subject")}
+                              onClick={() => onEditAccountSubject(r)}
+                            >
+                              <div>{renderWithdrawalType(r.withdrawalCategory)}</div>
+                              {accountSubjectLabel?.(r.accountSubjectId) ? (
+                                <div
+                                  className="mt-0.5 truncate text-[11px] text-muted-foreground underline-offset-2 hover:underline"
+                                  title={accountSubjectLabel(r.accountSubjectId)}
+                                >
+                                  {accountSubjectLabel(r.accountSubjectId)}
+                                </div>
+                              ) : (
+                                <div className="mt-0.5 text-[11px] text-amber-700">
+                                  {tt("expenseAccountSubjectMissing", "Set account")}
+                                </div>
+                              )}
+                            </button>
+                          ) : (
+                            <>
+                              <div>{renderWithdrawalType(r.withdrawalCategory)}</div>
+                              {accountSubjectLabel?.(r.accountSubjectId) ? (
+                                <div
+                                  className="mt-0.5 truncate text-[11px] text-muted-foreground"
+                                  title={accountSubjectLabel(r.accountSubjectId)}
+                                >
+                                  {accountSubjectLabel(r.accountSubjectId)}
+                                </div>
+                              ) : null}
+                            </>
+                          )}
                         </td>
                         <td className="max-w-[200px] px-2 py-2 align-middle">
                           <button

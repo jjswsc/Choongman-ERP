@@ -1274,30 +1274,15 @@ export async function GET(request: NextRequest) {
           .filter((s) => s && !isOfficeStore(s))
       )
     )
-    let salesBonusSettingsByStore = new Map<
+    // 매출 보너스는 급여와 분리(sales_bonus_batches). 신규 급여 계산에는 주입하지 않음.
+    // 과거 저장된 payroll_records.sales_bonus 는 유지. 운영: /admin/payroll?tab=sales_bonus
+    void storeCodesForBonus
+    void loadSalesBonusContextForPayroll
+    const salesBonusSettingsByStore = new Map<
       string,
       import('@/lib/sales-bonus/types').StoreSalesBonusSettings
     >()
-    let salesBonusSalesByStore = new Map<string, number>()
-    try {
-      // 매출 보너스: 급여 주기(26~25)가 아니라 달력월 전체 집계 (지급일은 설정/급여일 연동)
-      const { resolveSalesBonusCalendarPeriod } = await import('@/lib/sales-bonus/period')
-      const bonusPeriod = resolveSalesBonusCalendarPeriod(normMonth, 0)
-      const bonusCtx = await loadSalesBonusContextForPayroll({
-        startStr: bonusPeriod.start || startStr,
-        endStr: bonusPeriod.end || endStr,
-        storeCodes: storeCodesForBonus,
-        request,
-        tenantScope,
-      })
-      salesBonusSettingsByStore = bonusCtx.settingsByStore
-      salesBonusSalesByStore = bonusCtx.salesByStore
-    } catch (bonusErr) {
-      console.warn(
-        'getPayrollCalc sales bonus context:',
-        bonusErr instanceof Error ? bonusErr.message : bonusErr
-      )
-    }
+    const salesBonusSalesByStore = new Map<string, number>()
 
     for (const e of empRows || []) {
       const store = String(e.store || '').trim()
@@ -1593,23 +1578,13 @@ export async function GET(request: NextRequest) {
         // 스케줄 키 불일치 시: 급여 결석 + 무급일 (면제휴가는 absenceDateList에 이미 없음)
         salesBonusAbsenceDays = absenceDays + Math.floor(unpaidLeaveDays)
       }
-      const salesBonusSettings =
-        salesBonusSettingsByStore.get(store) || defaultStoreSalesBonusSettings(store)
-      const storeSalesTotal = resolveSalesTotalForStore(salesBonusSalesByStore, store)
-      const salesBonusResult = isOfficeStore(store)
-        ? null
-        : computePersonSalesBonus({
-            enabled: salesBonusSettings.enabled,
-            salesTotal: storeSalesTotal,
-            tiers: salesBonusSettings.tiers,
-            employeeId,
-            doubleBonusEmployeeId: salesBonusSettings.doubleBonusEmployeeId,
-            managerMultiplier: salesBonusSettings.managerMultiplier,
-            staffMultiplier: salesBonusSettings.staffMultiplier,
-            absenceDays: salesBonusAbsenceDays,
-            absencePenaltyPctPerDay: salesBonusSettings.absencePenaltyPctPerDay,
-          })
-      const salesBonusRaw = salesBonusResult?.finalAmount ?? 0
+      void salesBonusSettingsByStore
+      void salesBonusSalesByStore
+      void salesBonusAbsenceDays
+      void defaultStoreSalesBonusSettings
+      void resolveSalesTotalForStore
+      void computePersonSalesBonus
+      const salesBonusRaw = 0
       // 태국 관행: 일급 = 월급 ÷ 당월 근무일수. 금액은 상세(일별·휴가 건별 floor) 합과 표시 일치
       const dailyRate = expectedWorkDays > 0 ? salary / expectedWorkDays : 0
       let unpaidAbsenceDed = 0
@@ -1741,14 +1716,12 @@ export async function GET(request: NextRequest) {
           detail: '공지 미확인 패널티(수당·보너스 제외)',
           amount: 0,
         })
-      } else if (salesBonusResult) {
-        for (const line of salesBonusResult.explain) {
-          explain.salesBonus.push({
-            reason: line.reason,
-            detail: line.detail,
-            amount: line.amount,
-          })
-        }
+      } else {
+        explain.salesBonus.push({
+          reason: '매출 보너스 별도 처리',
+          detail: '급여 계산에 포함하지 않음 — 급여 탭「매출 보너스」배치 사용',
+          amount: 0,
+        })
       }
 
       explain.salary.push({

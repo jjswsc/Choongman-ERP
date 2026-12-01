@@ -47,13 +47,17 @@ import {
   getHeadOfficeInfo,
   getUnlinkedBankWithdrawals,
   translateTexts,
+  updateExpenseAccrualAccountSubject,
   updateExpenseAccrualInvoice,
   updateExpenseAccrualPayeeBank,
   type AccountSubjectItem,
   type BankAccount,
   type ExpenseAccrualPlanItem,
 } from "@/lib/api-client"
-import { EXPENSE_WITHDRAW_SUBJECT_FETCH } from "@/lib/account-subject-withdraw-options"
+import {
+  EXPENSE_WITHDRAW_SUBJECT_FETCH,
+  filterExpenseWithdrawAccountSubjects,
+} from "@/lib/account-subject-withdraw-options"
 import { translateApiMessage } from "@/lib/translate-api-message"
 import {
   canApproveExpenseAccrual,
@@ -226,6 +230,10 @@ export function ExpenseManagementTab() {
   const [subjects, setSubjects] = React.useState<AccountSubjectItem[]>([])
   const [subjectEnglishNames, setSubjectEnglishNames] = React.useState<Record<number, string>>({})
   const [memoTransMap, setMemoTransMap] = React.useState<Record<string, string>>({})
+  const [accountSubjectEditRow, setAccountSubjectEditRow] =
+    React.useState<ExpenseAccrualPlanItem | null>(null)
+  const [accountSubjectEditId, setAccountSubjectEditId] = React.useState<string>("")
+  const [accountSubjectSaving, setAccountSubjectSaving] = React.useState(false)
 
   React.useEffect(() => {
     getAccountSubjects(EXPENSE_WITHDRAW_SUBJECT_FETCH).catch(() => []).then(setSubjects)
@@ -506,6 +514,75 @@ export function ExpenseManagementTab() {
     const found = subjects.find((s) => Number(s.id) === Number(id))
     return found ? (found.nameEn || (found.id != null ? subjectEnglishNames[found.id] : undefined) || found.name || "") : ""
   }, [subjects, subjectEnglishNames])
+
+  const accountSubjectEditOptions = React.useMemo(
+    () => filterExpenseWithdrawAccountSubjects(subjects),
+    [subjects]
+  )
+
+  const openAccountSubjectEdit = React.useCallback((row: ExpenseAccrualPlanItem) => {
+    if (!planRowEditable(row)) return
+    setAccountSubjectEditRow(row)
+    setAccountSubjectEditId(row.accountSubjectId ? String(row.accountSubjectId) : "")
+  }, [])
+
+  const saveAccountSubjectEdit = React.useCallback(async () => {
+    if (!accountSubjectEditRow) return
+    const nextId = accountSubjectEditId ? Number(accountSubjectEditId) : null
+    if (nextId != null && (!Number.isFinite(nextId) || nextId <= 0)) {
+      await appAlert(tt("expenseAccountSubjectRequired", "Select an account subject."))
+      return
+    }
+    setAccountSubjectSaving(true)
+    const prevId = accountSubjectEditRow.accountSubjectId ?? null
+    const patch = { accountSubjectId: nextId }
+    setExpensePlans((prev) =>
+      prev.map((x) => (x.id === accountSubjectEditRow.id ? { ...x, ...patch } : x))
+    )
+    setPurchasePlans((prev) =>
+      prev.map((x) => (x.id === accountSubjectEditRow.id ? { ...x, ...patch } : x))
+    )
+    try {
+      const res = await updateExpenseAccrualAccountSubject({
+        expenseAccrualId: accountSubjectEditRow.id,
+        accountSubjectId: nextId,
+        userRole: auth?.role,
+      })
+      if (!res.success) {
+        setExpensePlans((prev) =>
+          prev.map((x) =>
+            x.id === accountSubjectEditRow.id ? { ...x, accountSubjectId: prevId } : x
+          )
+        )
+        setPurchasePlans((prev) =>
+          prev.map((x) =>
+            x.id === accountSubjectEditRow.id ? { ...x, accountSubjectId: prevId } : x
+          )
+        )
+        await appAlert(
+          translateApiMessage((res as { message?: string }).message, t) ||
+            (res as { message?: string }).message ||
+            t("processFail")
+        )
+        return
+      }
+      setAccountSubjectEditRow(null)
+    } catch (e) {
+      setExpensePlans((prev) =>
+        prev.map((x) =>
+          x.id === accountSubjectEditRow.id ? { ...x, accountSubjectId: prevId } : x
+        )
+      )
+      setPurchasePlans((prev) =>
+        prev.map((x) =>
+          x.id === accountSubjectEditRow.id ? { ...x, accountSubjectId: prevId } : x
+        )
+      )
+      await appAlert(e instanceof Error ? e.message : t("processFail"))
+    } finally {
+      setAccountSubjectSaving(false)
+    }
+  }, [accountSubjectEditId, accountSubjectEditRow, auth?.role, t, tt])
 
   const withdrawalTypeOptions = React.useMemo(
     () =>
@@ -1104,6 +1181,7 @@ export function ExpenseManagementTab() {
     onToggleSelectAll: togglePlanSelectAll,
     onOpenPaymentVoucher: (voucherId: number) => setPmvPreviewId(voucherId),
     onPlanDetail: setPlanDetailRow,
+    onEditAccountSubject: openAccountSubjectEdit,
     onEdit: navigateToEditInRegister,
     onPay: openPaySheet,
     onDelete: handleDeletePlan,
@@ -1133,6 +1211,7 @@ export function ExpenseManagementTab() {
     onToggleSelect: togglePlanSelect,
     onOpenPaymentVoucher: (voucherId: number) => setPmvPreviewId(voucherId),
     onPlanDetail: setPlanDetailRow,
+    onEditAccountSubject: openAccountSubjectEdit,
     onEdit: navigateToEditInRegister,
     onPay: openPaySheet,
     onDelete: handleDeletePlan,
@@ -1734,6 +1813,59 @@ export function ExpenseManagementTab() {
           if (!o) setPmvPreviewId(null)
         }}
       />
+
+      <Dialog
+        open={!!accountSubjectEditRow}
+        onOpenChange={(open) => {
+          if (!open && !accountSubjectSaving) setAccountSubjectEditRow(null)
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{tt("expenseEditAccountSubjectTitle", "Edit account subject")}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm">
+            <p className="text-muted-foreground">
+              {accountSubjectEditRow?.documentNo ||
+                (accountSubjectEditRow ? `#${accountSubjectEditRow.id}` : "")}
+              {accountSubjectEditRow?.payeeName ? ` · ${accountSubjectEditRow.payeeName}` : ""}
+            </p>
+            <div className="space-y-1.5">
+              <label className="text-xs text-muted-foreground">
+                {tt("accountSubject", "Account subject")}
+              </label>
+              <Select value={accountSubjectEditId || "__none__"} onValueChange={(v) => setAccountSubjectEditId(v === "__none__" ? "" : v)}>
+                <SelectTrigger className="h-9">
+                  <SelectValue placeholder={tt("accountSubject", "Account subject")} />
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  <SelectItem value="__none__">{tt("none", "None")}</SelectItem>
+                  {accountSubjectEditOptions.map((s) => (
+                    <SelectItem key={s.id} value={String(s.id)}>
+                      {[s.code, s.nameEn || (s.id != null ? subjectEnglishNames[s.id] : "") || s.name]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={accountSubjectSaving}
+                onClick={() => setAccountSubjectEditRow(null)}
+              >
+                {tt("btnCancel", "Cancel")}
+              </Button>
+              <Button type="button" disabled={accountSubjectSaving} onClick={() => void saveAccountSubjectEdit()}>
+                {accountSubjectSaving ? tt("saving", "Saving…") : tt("btnSave", "Save")}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={payAllOpen} onOpenChange={(open) => !open && setPayAllOpen(false)}>
         <DialogContent className="max-w-md">

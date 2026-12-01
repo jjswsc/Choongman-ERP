@@ -117,7 +117,7 @@ export function AdminHrHub() {
             label: t("hr_hub_sales_bonus"),
             value: "→",
             sub: t("hr_hub_sales_bonus_sub"),
-            href: "/admin/hr-sales-bonus",
+            href: "/admin/payroll?tab=sales_bonus",
             cta: t("hr_hub_go_sales_bonus"),
             icon: Gift,
             className: "border-violet-500/40",

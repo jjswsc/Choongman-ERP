@@ -34,6 +34,7 @@ export type ExpensePlanMobileListProps = {
   onToggleSelect?: (id: number, checked: boolean) => void
   onOpenPaymentVoucher?: (voucherId: number) => void
   onPlanDetail: (r: ExpenseAccrualPlanItem) => void
+  onEditAccountSubject?: (r: ExpenseAccrualPlanItem) => void
   onEdit: (r: ExpenseAccrualPlanItem) => void
   onPay: (r: ExpenseAccrualPlanItem) => void
   onDelete: (r: ExpenseAccrualPlanItem) => void
@@ -64,6 +65,7 @@ export function ExpensePlanMobileList({
   onToggleSelect,
   onOpenPaymentVoucher,
   onPlanDetail,
+  onEditAccountSubject,
   onEdit,
   onPay,
   onDelete,
@@ -145,9 +147,20 @@ export function ExpensePlanMobileList({
                             </>
                           ) : null}
                         </p>
-                        <p className="text-[11px] text-muted-foreground">
-                          {accountSubjectLabel(r.accountSubjectId) || "-"}
-                        </p>
+                        {planRowEditable(r) && onEditAccountSubject ? (
+                          <button
+                            type="button"
+                            className="text-left text-[11px] text-primary underline-offset-2 hover:underline"
+                            onClick={() => onEditAccountSubject(r)}
+                          >
+                            {accountSubjectLabel(r.accountSubjectId) ||
+                              tt("expenseAccountSubjectMissing", "Set account")}
+                          </button>
+                        ) : (
+                          <p className="text-[11px] text-muted-foreground">
+                            {accountSubjectLabel(r.accountSubjectId) || "-"}
+                          </p>
+                        )}
                       </div>
                       </div>
                       <ExpensePlanStatusBadge status={r.status} />
