@@ -8,7 +8,11 @@ import { buildNoticeReadStatusMap } from '@/lib/notice-read-lookup'
 import { resolveCanonicalNoticeEmployeeKeys } from '@/lib/notice-read-canonical'
 import { normalizeNoticePersonName } from '@/lib/notice-person-key'
 import { tryVerifyBearerFromRequest } from '@/lib/verify-auth'
-import { isPurchaseOrderDecisionNotice, noticeCreatedYmdBangkok } from '@/lib/notice-read-aggregation'
+import {
+  isNoticeVisibleInEmployeeInbox,
+  isPurchaseOrderDecisionNotice,
+  noticeCreatedYmdBangkok,
+} from '@/lib/notice-read-aggregation'
 import { buildMyNoticesDbFilter, MY_NOTICES_DB_FETCH_LIMIT } from '@/lib/my-notices-query'
 import {
   appendSaasTenantFilter,
@@ -201,14 +205,7 @@ async function getMyNoticesHandler(
     const row = rows![i]
     if (!employeeIsTargetedForRow(store, name, myJob, myRole, row)) continue
 
-    if (row.expires_at) {
-      const ex = new Date(row.expires_at).getTime()
-      if (!isNaN(ex) && ex < nowMs) continue
-    }
-    if (row.scheduled_at) {
-      const sch = new Date(row.scheduled_at).getTime()
-      if (!isNaN(sch) && sch > nowMs) continue
-    }
+    if (!isNoticeVisibleInEmployeeInbox(row, nowMs)) continue
 
     let att: unknown[] = []
     if (row.attachments) {
@@ -252,6 +249,14 @@ async function getMyNoticesHandler(
       const inRange = rs && re ? d >= rs && d <= re : true
       return unread || inRange
     })
+    // 모바일 홈 Unread/Read 필터 — 기간 밖 미확인도 뱃지·목록에 남긴 뒤 상태만 좁힘
+    if (opts.status === 'unread') {
+      filtered = filtered.filter(
+        (n) => !isNoticeReadStatus(n.status) && !isPurchaseOrderDecisionNotice(n.title, n.content)
+      )
+    } else if (opts.status === 'read') {
+      filtered = filtered.filter((n) => isNoticeReadStatus(n.status))
+    }
   } else {
     if (df) filtered = filtered.filter((n) => (n.date || '').slice(0, 10) >= df)
     if (dt) filtered = filtered.filter((n) => (n.date || '').slice(0, 10) <= dt)

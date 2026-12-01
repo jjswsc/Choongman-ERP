@@ -115,13 +115,15 @@ export async function GET(request: NextRequest) {
       resignDate: String(empHit?.resign_date || '').trim(),
     }
 
+    // 매장 표기·이름 정규화 차이는 employeeHasConfirmedNoticeRead(퍼지)로 흡수.
+    // store=eq / name=eq 로 좁히면 확인 기록이 있어도 미확인으로 남는 오탐이 난다.
     const noticeIds = (noticeRows || []).map((n) => n.id)
     const readRows: { notice_id: number; store?: string; name?: string; status?: string }[] = []
     for (const part of chunk(noticeIds, IN_CHUNK)) {
       if (part.length === 0) continue
       const rows = (await supabaseSelectFilter(
         'notice_reads',
-        `notice_id=in.(${part.join(',')})&store=eq.${encodeURIComponent(store)}&name=eq.${encodeURIComponent(name)}`,
+        `notice_id=in.(${part.join(',')})`,
         { limit: 50000, select: 'notice_id,store,name,status' }
       )) as { notice_id: number; store?: string; name?: string; status?: string }[]
       readRows.push(...(rows || []))

@@ -133,8 +133,10 @@ export function HomeTab() {
       page: 1,
       pageSize: 50,
       status: "unread",
-      dateFrom,
-      dateTo,
+      // 선택 기간 밖 미확인도 포함 — 미확인자 목록과 앱 뱃지가 어긋나지 않게
+      listMode: "unread_or_in_range",
+      rangeStart: dateFrom,
+      rangeEnd: dateTo,
     })
       .then((res) => {
         const localIds = new Set(readLocalConfirmedNoticeIds(store, name))
@@ -162,8 +164,9 @@ export function HomeTab() {
         page,
         pageSize: noticePageSize,
         status: statusParam,
-        dateFrom,
-        dateTo,
+        listMode: "unread_or_in_range",
+        rangeStart: dateFrom,
+        rangeEnd: dateTo,
         lang,
       })
         .then((res) => {

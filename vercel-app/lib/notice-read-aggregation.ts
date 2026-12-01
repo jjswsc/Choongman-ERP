@@ -1,7 +1,11 @@
 /**
  * 직원별 수신·확인 집계 — getMyNotices 수신 대상 판정과 맞춤(공지 탭/모바일과 동일).
  */
-import { employeeReceivesBroadcast, parseTargetRecipientKeys } from '@/lib/broadcast-notice-target'
+import {
+  employeeIsTargetedForRow,
+  employeeReceivesBroadcast,
+  parseTargetRecipientKeys,
+} from '@/lib/broadcast-notice-target'
 import { employeeHasConfirmedNoticeRead } from '@/lib/notice-read-lookup'
 
 export type EmpRow = {
@@ -22,6 +26,28 @@ export type NoticeForAggregation = {
   target_role?: string
   target_permission_group?: string | null
   target_recipients?: string | null
+  /** getMyNotices와 동일 — 만료·예약 전이면 직원 수신함/미확인 집계에서 제외 */
+  expires_at?: string | null
+  scheduled_at?: string | null
+}
+
+/**
+ * 직원 앱·ERP 수신함에 보이는지 — getMyNotices 루프와 동일 규칙.
+ * 만료·아직 예약 시각 전 공지는 읽을 수 없으므로 미확인 집계에도 넣지 않는다.
+ */
+export function isNoticeVisibleInEmployeeInbox(
+  row: { expires_at?: string | null; scheduled_at?: string | null },
+  nowMs: number = Date.now()
+): boolean {
+  if (row.expires_at) {
+    const ex = new Date(row.expires_at).getTime()
+    if (!Number.isNaN(ex) && ex < nowMs) return false
+  }
+  if (row.scheduled_at) {
+    const sch = new Date(row.scheduled_at).getTime()
+    if (!Number.isNaN(sch) && sch > nowMs) return false
+  }
+  return true
 }
 
 const TZ = 'Asia/Bangkok'
@@ -162,8 +188,11 @@ export function aggregateNoticeReadStats(
     return row
   }
 
+  const nowMs = Date.now()
+
   for (const n of notices) {
     if (isWorkLogRelatedNotice(n.title || '', n.sender)) continue
+    if (!isNoticeVisibleInEmployeeInbox(n, nowMs)) continue
     if (opts.searchType === 'order' && !isOrderRelatedNotice(n.title || '', n.content || '')) continue
     if (opts.searchType === 'notice' && isOrderRelatedNotice(n.title || '', n.content || '')) continue
     if (!noticeMeetsMinUnreadDays(n.created_at, minUnreadDays, asOfYmd || noticeCreatedYmdBangkok(n.created_at))) {
@@ -235,26 +264,25 @@ export function listUnreadNoticesForEmployee(
 
   const minUnreadDays = Math.max(0, Math.floor(Number(opts.minUnreadDays) || 0))
   const asOfYmd = String(opts.asOfYmd || '').trim().slice(0, 10)
+  const nowMs = Date.now()
 
   const out: NoticeUnreadDetailRow[] = []
   for (const n of notices) {
     if (isWorkLogRelatedNotice(n.title || '', n.sender)) continue
+    if (!isNoticeVisibleInEmployeeInbox(n, nowMs)) continue
     if (opts.searchType === 'order' && !isOrderRelatedNotice(n.title || '', n.content || '')) continue
     if (opts.searchType === 'notice' && isOrderRelatedNotice(n.title || '', n.content || '')) continue
     if (!noticeMeetsMinUnreadDays(n.created_at, minUnreadDays, asOfYmd || noticeCreatedYmdBangkok(n.created_at))) {
       continue
     }
 
-    const specific = parseTargetRecipientKeys(n.target_recipients)
-    let targeted = false
-    if (specific.length > 0) {
-      targeted = specific.some((t) => t.store === store && t.name === name)
-    } else {
-      targeted = employeeReceivesBroadcast(
-        { store, name, job: employee.job, role: employee.role || '' },
-        n
-      )
-    }
+    const targeted = employeeIsTargetedForRow(
+      store,
+      name,
+      employee.job,
+      employee.role || '',
+      n
+    )
     if (!targeted) continue
     if (employeeHasConfirmedNoticeRead(readRows, n.id, store, name)) continue
     out.push({
