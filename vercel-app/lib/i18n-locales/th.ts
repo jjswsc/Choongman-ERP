@@ -4107,6 +4107,8 @@ orderItemQty: 'จำนวน',
   expenseRecurringTemplatesTitle: 'รายจ่ายซ้ำ · กรอกเร็ว',
   expenseRecurringTemplatesSave: 'บันทึกแบบฟอร์มปัจจุบัน',
   expenseRecurringTemplatesEmpty: 'กรอกรายจ่ายที่ใช้บ่อย แล้วกด「บันทึกแบบฟอร์มปัจจุบัน」',
+  expenseRecurringTemplatesFy2027Hint:
+    'ปุ่มลัดบริษัทพร้อมแล้วครับ เงินมัดจำ 50% ใช้บัญชีสินทรัพย์ 1161 (แนวทางปี 2027)',
   expensePlanStatusCol: 'สถานะ',
   expensePlanStatusPaid: 'จ่ายแล้ว',
   expensePlanDetailTitle: 'รายละเอียดแผนจ่าย',

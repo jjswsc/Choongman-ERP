@@ -4672,6 +4672,8 @@ export const I18N_BASE_KO = {
   expenseRecurringTemplatesTitle: '반복 경비 빠른 입력',
   expenseRecurringTemplatesSave: '현재 양식 저장',
   expenseRecurringTemplatesEmpty: '자주 쓰는 경비를 입력한 뒤 「현재 양식 저장」을 누르세요.',
+  expenseRecurringTemplatesFy2027Hint:
+    '본사 바로가기가 준비되어 있습니다. 보증금 50%는 자산 1161(내년 실무 기준)입니다.',
   expensePlanStatusCol: '상태',
   expensePlanStatusPaid: '지급완료',
   expensePlanDetailTitle: '지급예정 상세',

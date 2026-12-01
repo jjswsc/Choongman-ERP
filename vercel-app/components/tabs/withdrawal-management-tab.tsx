@@ -101,6 +101,7 @@ import {
   type ExpenseOcrFieldPayload,
 } from "@/components/erp/expense-document-attach-panel"
 import { ExpenseRecurringTemplatesBar } from "@/components/erp/expense-recurring-templates-bar"
+import { resolveTemplateAccountSubjectId } from "@/lib/expense-recurring-templates"
 import { ExpenseRegisterField } from "@/components/erp/expense-register-form-field"
 import { suggestAccountSubjectId, suggestVendorFromHint } from "@/lib/expense-ocr-suggestions"
 import {
@@ -2796,7 +2797,15 @@ export function WithdrawalManagementTab({ onAccrualSaved, onBatchWithdrawalSaved
                 }
                 if (tpl.payeeName) setPayeeName(tpl.payeeName)
                 if (tpl.categoryMain === "purchase" && tpl.payeeCode) setVendorCode(tpl.payeeCode)
-                if (tpl.accountSubjectId) setAccountSubjectId(String(tpl.accountSubjectId))
+                const sid = resolveTemplateAccountSubjectId(tpl, [
+                  ...expenseSubjectOptions,
+                  ...purchaseSubjectOptions,
+                  ...transferSubjects,
+                  ...assetSubjects,
+                  ...subjects,
+                ])
+                if (sid) setAccountSubjectId(String(sid))
+                else if (tpl.accountSubjectId) setAccountSubjectId(String(tpl.accountSubjectId))
                 if (tpl.memo) setMemo(tpl.memo)
                 if (tpl.amount) setAmount(tpl.amount)
                 if (tpl.vatAmount) setAccrualVatAmount(tpl.vatAmount)

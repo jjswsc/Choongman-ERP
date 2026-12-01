@@ -4668,6 +4668,8 @@ Only matters the employee must handle personally on a working day:
   expenseRecurringTemplatesTitle: 'Recurring expense shortcuts',
   expenseRecurringTemplatesSave: 'Save current form',
   expenseRecurringTemplatesEmpty: 'Fill in a recurring expense, then tap “Save current form”.',
+  expenseRecurringTemplatesFy2027Hint:
+    'Company shortcuts are ready. Deposit 50% uses asset 1161 (FY2027 practice).',
   expensePlanStatusCol: 'Status',
   expensePlanStatusPaid: 'Paid',
   expensePlanDetailTitle: 'Payment plan detail',
