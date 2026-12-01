@@ -94,8 +94,16 @@ export type BankTransactionsQueryPanelProps = {
   openBankQuickMemosEdit: () => void
   openReceivableLinkedView: (row: BankTransactionRow) => Promise<void>
   openReceivablePick: (row: BankTransactionRow) => Promise<void>
-  patchCategoryEditsForAdvance: (edits: QueryRowEdit, category: string) => QueryRowEdit
-  pickRowAccountSubjectOptions: (transType: string, category: string) => AccountSubjectItem[]
+  patchCategoryEditsForAdvance: (
+    edits: QueryRowEdit,
+    category: string,
+    ctx?: { transType?: string; currentAccountSubjectId?: number | null }
+  ) => QueryRowEdit
+  pickRowAccountSubjectOptions: (
+    transType: string,
+    category: string,
+    selectedId?: string | number | null
+  ) => AccountSubjectItem[]
   posStoreCategoryBanner: React.JSX.Element | null
   prepaymentSubject: AccountSubjectItem | undefined
   queryMemoFocusIdRef: React.RefObject<number | null>
@@ -593,7 +601,11 @@ export function BankTransactionsQueryPanel({
                                   if (!r.id) return
                                   const mergedEdits = patchCategoryEditsForAdvance(
                                     { ...(queryRowEdits[r.id] || {}), category: v },
-                                    v
+                                    v,
+                                    {
+                                      transType: r.transType,
+                                      currentAccountSubjectId: r.accountSubjectId,
+                                    }
                                   )
                                   setQueryRowEdits((prev) => ({ ...prev, [r.id!]: mergedEdits }))
                                   if (v === "advance" && prepaymentSubject?.id) {
@@ -601,6 +613,13 @@ export function BankTransactionsQueryPanel({
                                   } else if (v === "purchase_payment") {
                                     const effectiveVendor = String(mergedEdits.vendorCode ?? r.vendorCode ?? "").trim()
                                     if (effectiveVendor) void handleQueryRowSave(r, mergedEdits)
+                                  } else if (
+                                    mergedEdits.accountSubjectId !== undefined &&
+                                    String(mergedEdits.accountSubjectId || "") !==
+                                      String(r.accountSubjectId ?? "")
+                                  ) {
+                                    // 경비로 바꿀 때 1110 등 무효 계정 비운 값도 바로 저장
+                                    void handleQueryRowSave(r, mergedEdits)
                                   }
                                 }}
                               >
@@ -645,7 +664,11 @@ export function BankTransactionsQueryPanel({
                                       ...(applied.note !== undefined ? { note: applied.note } : {}),
                                       ...(applied.storeName ? { storeName: applied.storeName } : {}),
                                     },
-                                    applied.category
+                                    applied.category,
+                                    {
+                                      transType: r.transType,
+                                      currentAccountSubjectId: r.accountSubjectId,
+                                    }
                                   )
                                   setQueryRowEdits((prev) => ({ ...prev, [r.id!]: mergedEdits }))
                                   const effectiveStoreName = (mergedEdits.storeName ?? r.storeName ?? "").trim()
@@ -844,24 +867,65 @@ export function BankTransactionsQueryPanel({
                             ) : r.isCardLinked ? (
                               <span className="text-xs text-muted-foreground">—</span>
                             ) : r.transType === "withdraw" && !isBankWithdrawCategoryWithoutSubject(cat) ? (
+                              (() => {
+                                const acctValue =
+                                  (edits?.accountSubjectId !== undefined
+                                    ? edits.accountSubjectId
+                                    : r.accountSubjectId != null
+                                      ? String(r.accountSubjectId)
+                                      : "__none__") || "__none__"
+                                const acctOpts = pickRowAccountSubjectOptions(
+                                  r.transType,
+                                  cat,
+                                  acctValue === "__none__" ? null : acctValue
+                                )
+                                return (
                               <Select
-                                value={(edits?.accountSubjectId !== undefined ? edits.accountSubjectId : r.accountSubjectId != null ? String(r.accountSubjectId) : "__none__") || "__none__"}
-                                onValueChange={(v) => r.id && setQueryRowEdit(r.id, "accountSubjectId", v === "__none__" ? "" : v)}
+                                key={`wd-acct-${r.id}-${acctValue}`}
+                                value={acctValue}
+                                onValueChange={(v) => {
+                                  if (!r.id) return
+                                  const merged = {
+                                    ...(queryRowEdits[r.id] || {}),
+                                    accountSubjectId: v === "__none__" ? "" : v,
+                                  }
+                                  setQueryRowEdits((prev) => ({ ...prev, [r.id!]: merged }))
+                                  void handleQueryRowSave(r, merged)
+                                }}
                               >
                                 <SelectTrigger className="h-8 text-xs max-w-[140px]">
                                   <SelectValue placeholder="—" />
                                 </SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="__none__">—</SelectItem>
-                                  {pickRowAccountSubjectOptions(r.transType, cat).map((a) => (
+                                  {acctOpts.map((a) => (
                                     <SelectItem key={a.id} value={String(a.id)}>{a.code} {asDisplayName(a)}</SelectItem>
                                   ))}
                                 </SelectContent>
                               </Select>
+                                )
+                              })()
                             ) : r.transType === "deposit" && !isBankDepositWithoutChannelGl(cat) ? (
+                              (() => {
+                                const acctValue =
+                                  (edits?.accountSubjectId !== undefined
+                                    ? edits.accountSubjectId
+                                    : r.accountSubjectId != null
+                                      ? String(r.accountSubjectId)
+                                      : "__none__") || "__none__"
+                                return (
                               <Select
-                                value={(edits?.accountSubjectId !== undefined ? edits.accountSubjectId : r.accountSubjectId != null ? String(r.accountSubjectId) : "__none__") || "__none__"}
-                                onValueChange={(v) => r.id && setQueryRowEdit(r.id, "accountSubjectId", v === "__none__" ? "" : v)}
+                                key={`dep-acct-${r.id}-${acctValue}`}
+                                value={acctValue}
+                                onValueChange={(v) => {
+                                  if (!r.id) return
+                                  const merged = {
+                                    ...(queryRowEdits[r.id] || {}),
+                                    accountSubjectId: v === "__none__" ? "" : v,
+                                  }
+                                  setQueryRowEdits((prev) => ({ ...prev, [r.id!]: merged }))
+                                  void handleQueryRowSave(r, merged)
+                                }}
                               >
                                 <SelectTrigger className="h-8 text-xs max-w-[120px]">
                                   <SelectValue placeholder="—" />
@@ -873,6 +937,8 @@ export function BankTransactionsQueryPanel({
                                   ))}
                                 </SelectContent>
                               </Select>
+                                )
+                              })()
                             ) : (
                               <span className="text-xs text-muted-foreground">—</span>
                             )}

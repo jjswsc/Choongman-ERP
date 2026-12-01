@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   bankRowMatchesAmountFilter,
   bankRowMatchesKeywordFilter,
+  clearAccountSubjectIfNotInOptions,
   resolveBankQueryFilterAccountSubjects,
   resolveBankQueryFilterCategories,
+  withSelectedAccountSubjectOption,
 } from '@/lib/bank-query-filter-options'
 
 describe('bank-query-filter-options', () => {
@@ -46,5 +48,19 @@ describe('bank-query-filter-options', () => {
     expect(bankRowMatchesKeywordFilter(['Grab Food', 'note'], '')).toBe(true)
     expect(bankRowMatchesKeywordFilter(['Grab Food', 'note'], 'grab')).toBe(true)
     expect(bankRowMatchesKeywordFilter(['Grab Food', 'note'], 'memo')).toBe(false)
+  })
+
+  it('prepends orphan current subject so Select value stays valid', () => {
+    const expenseOnly = [
+      { id: 2, code: '5520', name: '기타', type: 'expense', sortOrder: 2 },
+    ]
+    const catalog = [
+      { id: 1, code: '1110', name: 'Cash', type: 'transfer', sortOrder: 1 },
+      ...expenseOnly,
+    ]
+    const withOrphan = withSelectedAccountSubjectOption(expenseOnly, 1, catalog)
+    expect(withOrphan.map((r) => r.code)).toEqual(['1110', '5520'])
+    expect(clearAccountSubjectIfNotInOptions({ accountSubjectId: 1, options: expenseOnly })).toBe('')
+    expect(clearAccountSubjectIfNotInOptions({ accountSubjectId: 2, options: expenseOnly })).toBe('2')
   })
 })

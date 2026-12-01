@@ -139,7 +139,9 @@ import {
 import {
   bankRowMatchesAmountFilter,
   bankRowMatchesKeywordFilter,
+  clearAccountSubjectIfNotInOptions,
   resolveBankQueryFilterAccountSubjects,
+  withSelectedAccountSubjectOption,
   resolveBankQueryFilterCategories,
 } from "@/lib/bank-query-filter-options"
 import {
@@ -1348,13 +1350,36 @@ export function BankTransactionsTab() {
   )
 
   const patchCategoryEditsForAdvance = React.useCallback(
-    (edits: QueryRowEdit, category: string): QueryRowEdit => {
-      if (category !== "advance") return { ...edits, category }
-      const next: QueryRowEdit = { ...edits, category: "advance" }
-      if (prepaymentSubject?.id) next.accountSubjectId = String(prepaymentSubject.id)
+    (
+      edits: QueryRowEdit,
+      category: string,
+      ctx?: { transType?: string; currentAccountSubjectId?: number | null }
+    ): QueryRowEdit => {
+      const next: QueryRowEdit = { ...edits, category }
+      if (category === "advance") {
+        if (prepaymentSubject?.id) next.accountSubjectId = String(prepaymentSubject.id)
+        return next
+      }
+      const opts = resolveBankQueryFilterAccountSubjects({
+        filterTransType: ctx?.transType || "withdraw",
+        filterCategory: category,
+        accountSubjectOptions,
+        revenueAccountOptions,
+        prepaymentSubject,
+      })
+      const current =
+        edits.accountSubjectId !== undefined && edits.accountSubjectId !== ""
+          ? edits.accountSubjectId
+          : ctx?.currentAccountSubjectId != null
+            ? String(ctx.currentAccountSubjectId)
+            : ""
+      next.accountSubjectId = clearAccountSubjectIfNotInOptions({
+        accountSubjectId: current,
+        options: opts,
+      })
       return next
     },
-    [prepaymentSubject]
+    [prepaymentSubject, accountSubjectOptions, revenueAccountOptions]
   )
 
   React.useEffect(() => {
@@ -1889,14 +1914,20 @@ export function BankTransactionsTab() {
   )
 
   const pickRowAccountSubjectOptions = React.useCallback(
-    (transType: string, category: string) =>
-      resolveBankQueryFilterAccountSubjects({
+    (transType: string, category: string, selectedId?: string | number | null) => {
+      const base = resolveBankQueryFilterAccountSubjects({
         filterTransType: transType,
         filterCategory: category,
         accountSubjectOptions,
         revenueAccountOptions,
         prepaymentSubject,
-      }),
+      })
+      return withSelectedAccountSubjectOption(base, selectedId, [
+        ...accountSubjectOptions,
+        ...revenueAccountOptions,
+        ...(prepaymentSubject ? [prepaymentSubject] : []),
+      ])
+    },
     [accountSubjectOptions, revenueAccountOptions, prepaymentSubject]
   )
 

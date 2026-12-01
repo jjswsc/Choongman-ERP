@@ -114,3 +114,43 @@ export function resolveBankQueryFilterAccountSubjects(params: {
     return true
   })
 }
+
+/**
+ * Radix Select: value가 SelectItem에 없으면 트리거가 안 바뀌어 새로고침해야 반영되는 것처럼 보임.
+ * 현재 저장값(예: 경비인데 1110 Cash)을 옵션 맨 앞에 끼워 넣는다.
+ */
+export function withSelectedAccountSubjectOption(
+  options: AccountSubjectItem[],
+  selectedId: string | number | null | undefined,
+  catalog: AccountSubjectItem[]
+): AccountSubjectItem[] {
+  const id = Math.floor(Number(selectedId || 0))
+  if (!id) return options
+  if (options.some((o) => Number(o.id) === id)) return options
+  const found =
+    catalog.find((o) => Number(o.id) === id) ||
+    options.find((o) => Number(o.id) === id) ||
+    null
+  if (found) return [found, ...options]
+  return [
+    {
+      id,
+      code: '?',
+      name: `#${id}`,
+      type: 'expense',
+      sortOrder: 0,
+    },
+    ...options,
+  ]
+}
+
+/** 용도 변경 후 현재 계정과목이 새 옵션에 없으면 비움(이체 1110 → 경비 등). */
+export function clearAccountSubjectIfNotInOptions(params: {
+  accountSubjectId: string | number | null | undefined
+  options: AccountSubjectItem[]
+}): string {
+  const id = Math.floor(Number(params.accountSubjectId || 0))
+  if (!id) return ''
+  if (params.options.some((o) => Number(o.id) === id)) return String(id)
+  return ''
+}

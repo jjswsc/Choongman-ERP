@@ -62,7 +62,11 @@ export type BankTransactionsInputPanelProps = {
   newAccountName: string
   newAccountStore: string
   openBankQuickMemosEdit: () => void
-  pickRowAccountSubjectOptions: (transType: string, category: string) => AccountSubjectItem[]
+  pickRowAccountSubjectOptions: (
+    transType: string,
+    category: string,
+    selectedId?: string | number | null
+  ) => AccountSubjectItem[]
   posStoreCategoryBanner: React.JSX.Element | null
   prepaymentSubject: AccountSubjectItem | undefined
   receivableOptions: string[]
@@ -506,12 +510,20 @@ export function BankTransactionsInputPanel({
                         />
                       ) : r.transType === "withdraw" &&
                         !isBankWithdrawCategoryWithoutSubject(impCat) ? (
-                        <Select
-                          value={
+                        {(() => {
+                          const acctValue =
                             (importRowEdits[idx]?.accountSubjectId !== undefined
                               ? importRowEdits[idx]?.accountSubjectId
                               : "__none__") || "__none__"
-                          }
+                          const acctOpts = pickRowAccountSubjectOptions(
+                            r.transType,
+                            impCat,
+                            acctValue === "__none__" ? null : acctValue
+                          )
+                          return (
+                        <Select
+                          key={`imp-wd-acct-${idx}-${acctValue}`}
+                          value={acctValue}
                           onValueChange={(v) => setImportRowEdit(idx, "accountSubjectId", v === "__none__" ? "" : v)}
                         >
                           <SelectTrigger className="h-8 text-xs max-w-[140px]">
@@ -519,11 +531,13 @@ export function BankTransactionsInputPanel({
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="__none__">—</SelectItem>
-                            {pickRowAccountSubjectOptions(r.transType, impCat).map((a) => (
+                            {acctOpts.map((a) => (
                               <SelectItem key={a.id} value={String(a.id)}>{a.code} {asDisplayName(a)}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
+                          )
+                        })()}
                       ) : r.transType === "deposit" && impCat === "receivable_receive" ? (
                         <Select
                           value={importRowEdits[idx]?.storeName || selectedAccountStore || "__none__"}
@@ -553,6 +567,7 @@ export function BankTransactionsInputPanel({
                         </Select>
                       ) : r.transType === "deposit" && !isBankDepositWithoutChannelGl(impCat) ? (
                         <Select
+                          key={`imp-dep-acct-${idx}-${importRowEdits[idx]?.accountSubjectId || "__none__"}`}
                           value={importRowEdits[idx]?.accountSubjectId || "__none__"}
                           onValueChange={(v) => setImportRowEdit(idx, "accountSubjectId", v === "__none__" ? "" : v)}
                         >
