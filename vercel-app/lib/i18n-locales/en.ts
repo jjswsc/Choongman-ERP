@@ -1952,7 +1952,7 @@ Only matters the employee must handle personally on a working day:
   helpSum_admin_payroll:
     'Calculate and save payroll, view statements, salary change history, holidays, rules, and help in one place. HQ, accounting, and supervisors. On Omni, franchisees and managers with Allow payroll view can open store payroll (Choongman managers/franchisees cannot).',
   helpHow_admin_payroll:
-    '① Payroll calc: pick the month (work period and pay date show below) → Calculate → review → Save to DB. Change the cycle in Payroll rules (default: 1st–last day, 5th of next month). P&L salary follows this month.\n② Records: view saved payroll (name and nickname), notify staff, export Excel. First publish needs [Announce] once; already announced rows keep the slip after edit and re-confirm (draft / Unpublish hides).\n③ Help tab: late, early, OT, and holiday rules.\n④ Confirming office (HQ) payroll posts one store/month total to Expense Management—not per-employee lines (individual detail stays in Payroll for office payroll managers).\n⑤ Access: HQ (Director/Officer etc.), accounting, and supervisors. Omni franchisees can use payroll; managers need Allow payroll view on their employee card. Choongman store managers and franchisees cannot open this menu.',
+    '① Payroll calc: pick the month (work period and pay date show below) → Calculate → review → Save to DB. Change the cycle in Payroll rules (default: 1st–last day, 5th of next month). P&L salary follows this month.\n② Records: view saved payroll (name and nickname), notify staff, export Excel. First publish needs [Announce] once; already announced rows keep the slip after edit and re-confirm (draft / Unpublish hides).\n③ Sales bonus: separate batch from payroll. After Calculate & draft, absence is auto-deducted; for incomplete months or extra cuts, edit Final then Save draft.\n④ Help tab: late, early, OT, and holiday rules.\n⑤ Confirming office (HQ) payroll posts one store/month total to Expense Management—not per-employee lines (individual detail stays in Payroll for office payroll managers).\n⑥ Access: HQ (Director/Officer etc.), accounting, and supervisors. Omni franchisees can use payroll; managers need Allow payroll view on their employee card. Choongman store managers and franchisees cannot open this menu.',
   adminHrCalendar: 'HR calendar',
   hrCalHint:
     'Shows birthdays, hire milestones (Year 1, 2, 3…), hire dates in the join year, and resignations by month. Labels use nickname; hover a cell for the full text.',
@@ -2620,7 +2620,11 @@ Only matters the employee must handle personally on a working day:
   hrSalesBonus_status_void: 'Void',
   hrSalesBonus_base: 'Base',
   hrSalesBonus_absence: 'Absence',
+  hrSalesBonus_calc: 'Calculated',
   hrSalesBonus_final: 'Final',
+  hrSalesBonus_edit_hint:
+    'Absence penalty is applied automatically. For incomplete months or extra deductions, edit Final then Save draft. Clear the field to restore the calculated amount.',
+  hrSalesBonus_save_draft_ok: 'Manual amounts saved.',
   pay_records_excel_download: 'Download Excel',
   pay_tab_salary_history: 'Salary Changes',
   pay_tab_holidays: 'Holidays',

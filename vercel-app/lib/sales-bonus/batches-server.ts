@@ -69,6 +69,65 @@ export function linePayableAmount(line: Pick<SalesBonusLineRow, 'final_amount' |
   return Math.max(0, Number(line.final_amount) || 0)
 }
 
+export type SalesBonusLineEditInput = {
+  employeeId?: number | null
+  employeeCode?: string | null
+  editedAmount: number | null
+}
+
+/** API body / client → 정규화된 수동 조정 맵 */
+export function buildSalesBonusEditMaps(lineEdits?: SalesBonusLineEditInput[] | null): {
+  byEmployeeId: Map<number, number | null>
+  byEmployeeCode: Map<string, number | null>
+} {
+  const byEmployeeId = new Map<number, number | null>()
+  const byEmployeeCode = new Map<string, number | null>()
+  for (const raw of lineEdits || []) {
+    if (!raw || typeof raw !== 'object') continue
+    const e = raw as SalesBonusLineEditInput & {
+      employee_id?: number | null
+      employee_code?: string | null
+      edited_amount?: number | null
+    }
+    const amountRaw = e.editedAmount !== undefined ? e.editedAmount : e.edited_amount
+    const amount =
+      amountRaw == null
+        ? null
+        : Number.isFinite(Number(amountRaw))
+          ? Math.max(0, Number(amountRaw) || 0)
+          : null
+    const empId = Math.floor(Number(e.employeeId ?? e.employee_id ?? 0))
+    const code = String(e.employeeCode ?? e.employee_code ?? '')
+      .trim()
+      .toLowerCase()
+    if (empId > 0) byEmployeeId.set(empId, amount)
+    else if (code) byEmployeeCode.set(code, amount)
+  }
+  return { byEmployeeId, byEmployeeCode }
+}
+
+export function resolveEditedAmountForEmployee(params: {
+  employeeId?: number | null
+  employeeCode?: string | null
+  editMaps: ReturnType<typeof buildSalesBonusEditMaps>
+  previousEdited?: number | null
+}): number | null {
+  const empId = Math.floor(Number(params.employeeId || 0))
+  const code = String(params.employeeCode || '')
+    .trim()
+    .toLowerCase()
+  if (empId > 0 && params.editMaps.byEmployeeId.has(empId)) {
+    return params.editMaps.byEmployeeId.get(empId)!
+  }
+  if (code && params.editMaps.byEmployeeCode.has(code)) {
+    return params.editMaps.byEmployeeCode.get(code)!
+  }
+  if (params.previousEdited != null && Number.isFinite(Number(params.previousEdited))) {
+    return Math.max(0, Number(params.previousEdited) || 0)
+  }
+  return null
+}
+
 export function buildSalesBonusPayeeCode(
   salesMonth: string,
   store: string,
@@ -214,7 +273,7 @@ export async function upsertDraftSalesBonusBatch(params: {
   payDate?: string
   request?: NextRequest
   userName?: string
-  lineEdits?: { employeeId: number; editedAmount: number | null }[]
+  lineEdits?: SalesBonusLineEditInput[]
 }): Promise<{ batch: SalesBonusBatchRow; lines: SalesBonusLineRow[] }> {
   const storeCode = String(params.storeCode || '').trim()
   const salesMonth = String(params.salesMonth || '').slice(0, 7)
@@ -251,20 +310,48 @@ export async function upsertDraftSalesBonusBatch(params: {
     throw new Error('이미 승인·지급된 배치입니다. 수정할 수 없습니다.')
   }
 
-  const editMap = new Map<number, number | null>()
-  for (const e of params.lineEdits || []) {
-    if (e.employeeId > 0) editMap.set(e.employeeId, e.editedAmount)
+  const editMaps = buildSalesBonusEditMaps(params.lineEdits)
+  const prevByEmpId = new Map<number, number | null>()
+  const prevByCode = new Map<string, number | null>()
+  if (ex?.id) {
+    const oldLines = (await supabaseSelectFilter('sales_bonus_lines', `batch_id=eq.${ex.id}`, {
+      select: 'employee_id,employee_code,edited_amount',
+      limit: 2000,
+    })) as Pick<SalesBonusLineRow, 'employee_id' | 'employee_code' | 'edited_amount'>[] | null
+    for (const ol of oldLines || []) {
+      if (ol.edited_amount == null || !Number.isFinite(Number(ol.edited_amount))) continue
+      const prev = Math.max(0, Number(ol.edited_amount) || 0)
+      const oid = Math.floor(Number(ol.employee_id || 0))
+      const ocode = String(ol.employee_code || '')
+        .trim()
+        .toLowerCase()
+      if (oid > 0) prevByEmpId.set(oid, prev)
+      else if (ocode) prevByCode.set(ocode, prev)
+    }
   }
 
   const linePayloads = preview.employees
     .map((emp) => {
       const finalAmount = Math.max(0, Number(emp.result.finalAmount) || 0)
-      const edited = editMap.has(emp.employeeId) ? editMap.get(emp.employeeId)! : null
+      const empId = emp.employeeId > 0 ? emp.employeeId : null
+      const empCode = emp.employeeCode || null
+      const prevEdited =
+        (empId != null && prevByEmpId.has(empId)
+          ? prevByEmpId.get(empId)!
+          : empCode && prevByCode.has(String(empCode).trim().toLowerCase())
+            ? prevByCode.get(String(empCode).trim().toLowerCase())!
+            : null) ?? null
+      const edited = resolveEditedAmountForEmployee({
+        employeeId: empId,
+        employeeCode: empCode,
+        editMaps,
+        previousEdited: prevEdited,
+      })
       const payable =
         edited != null && Number.isFinite(edited) ? Math.max(0, Number(edited) || 0) : finalAmount
       return {
-        employee_id: emp.employeeId > 0 ? emp.employeeId : null,
-        employee_code: emp.employeeCode || null,
+        employee_id: empId,
+        employee_code: empCode,
         employee_name: emp.name,
         store_code: emp.store || storeCode,
         role: emp.role || null,

@@ -243,7 +243,11 @@ export async function saveSalesBonusBatchDraft(params: {
   storeCode: string
   salesMonth: string
   payDate?: string
-  lineEdits?: { employeeId: number; editedAmount: number | null }[]
+  lineEdits?: {
+    employeeId?: number | null
+    employeeCode?: string | null
+    editedAmount: number | null
+  }[]
 }): Promise<{ batch: SalesBonusBatchDto; lines: SalesBonusLineDto[] }> {
   const res = await apiFetchWithOffline('/api/hr/sales-bonus/batches', {
     method: 'POST',

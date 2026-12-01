@@ -160,13 +160,52 @@ export function HrSalesBonusBatchPanel() {
     if (hit?.id) setBankAccountId(String(hit.id))
   }, [batch?.store_code, storeCode, bankAccounts])
 
-  const runCalculateAndDraft = async () => {
+  const canEditLines =
+    !!batch && (batch.status === "draft" || batch.status === "submitted")
+
+  const collectLineEdits = () =>
+    lines
+      .map((l) => {
+        const empId = Math.floor(Number(l.employee_id || 0))
+        const code = String(l.employee_code || "").trim()
+        if (empId <= 0 && !code) return null
+        const hasEdit = l.edited_amount != null && Number.isFinite(Number(l.edited_amount))
+        return {
+          employeeId: empId > 0 ? empId : null,
+          employeeCode: code || null,
+          editedAmount: hasEdit ? Math.max(0, Number(l.edited_amount) || 0) : null,
+        }
+      })
+      .filter(Boolean) as {
+      employeeId: number | null
+      employeeCode: string | null
+      editedAmount: number | null
+    }[]
+
+  const setLineEditedAmount = (lineId: number, raw: string) => {
+    setLines((prev) =>
+      prev.map((l) => {
+        if (l.id !== lineId) return l
+        const trimmed = raw.trim()
+        if (!trimmed) {
+          return { ...l, edited_amount: null }
+        }
+        const n = Number(trimmed.replace(/,/g, ""))
+        if (!Number.isFinite(n)) return l
+        return { ...l, edited_amount: Math.max(0, Math.round(n * 100) / 100) }
+      })
+    )
+  }
+
+  const runCalculateAndDraft = async (opts?: { withLineEdits?: boolean }) => {
     if (targetStores.length === 0) {
       await appAlert(tt("hrSalesBonus_pick_store", "매장을 선택하세요."))
       return
     }
     setBusy(true)
     try {
+      const lineEdits =
+        opts?.withLineEdits && storeCode !== ALL_STORES ? collectLineEdits() : undefined
       let last: { batch: SalesBonusBatchDto; lines: SalesBonusLineDto[] } | null = null
       for (const st of targetStores) {
         last = await saveSalesBonusBatchDraft({
@@ -174,6 +213,7 @@ export function HrSalesBonusBatchPanel() {
           storeCode: st,
           salesMonth,
           payDate,
+          lineEdits: st === storeCode ? lineEdits : undefined,
         })
       }
       if (storeCode === ALL_STORES) {
@@ -188,6 +228,9 @@ export function HrSalesBonusBatchPanel() {
       } else if (last) {
         setBatch(last.batch)
         setLines(last.lines)
+        if (opts?.withLineEdits) {
+          await appAlert(tt("hrSalesBonus_save_draft_ok", "수동 조정 금액을 저장했습니다."))
+        }
       }
     } catch (e) {
       await appAlert(e instanceof Error ? e.message : tt("processFail", "실패"))
@@ -415,7 +458,12 @@ export function HrSalesBonusBatchPanel() {
           {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Calculator className="mr-1 h-4 w-4" />}
           {tt("hrSalesBonus_calc_draft", "보너스 계산·초안")}
         </Button>
-        <Button type="button" variant="outline" disabled={busy || !batch} onClick={() => void runCalculateAndDraft()}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy || !batch || !canEditLines}
+          onClick={() => void runCalculateAndDraft({ withLineEdits: true })}
+        >
           <Save className="mr-1 h-4 w-4" />
           {tt("hrSalesBonus_save_draft", "초안 저장")}
         </Button>
@@ -466,37 +514,85 @@ export function HrSalesBonusBatchPanel() {
       </div>
 
       {lines.length > 0 ? (
-        <AdminTableScroll>
-          <table className="w-full min-w-[720px] text-sm">
-            <thead>
-              <tr className="border-b text-left text-xs text-muted-foreground">
-                <th className="px-2 py-2">{tt("name", "이름")}</th>
-                <th className="px-2 py-2">{tt("store", "매장")}</th>
-                <th className="px-2 py-2 text-right">{tt("hrSalesBonus_base", "기준")}</th>
-                <th className="px-2 py-2 text-right">{tt("hrSalesBonus_absence", "결근")}</th>
-                <th className="px-2 py-2 text-right">{tt("hrSalesBonus_final", "최종")}</th>
-                <th className="px-2 py-2 text-center">{tt("status", "상태")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((l) => (
-                <tr key={l.id} className={cn("border-b", lineAmount(l) <= 0 && "opacity-50")}>
-                  <td className="px-2 py-2">
-                    <div className="font-medium">{l.employee_name}</div>
-                    <div className="text-[11px] text-muted-foreground">{l.employee_code || l.role || ""}</div>
-                  </td>
-                  <td className="px-2 py-2">{l.store_code}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{fmtBaht(Number(l.role_amount) || 0)}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{l.absence_days ?? 0}</td>
-                  <td className="px-2 py-2 text-right font-semibold tabular-nums">{fmtBaht(lineAmount(l))}</td>
-                  <td className="px-2 py-2 text-center text-xs text-muted-foreground">
-                    {l.expense_accrual_id ? `#${l.expense_accrual_id}` : "—"}
-                  </td>
+        <div className="space-y-2">
+          {canEditLines ? (
+            <p className="text-xs text-muted-foreground">
+              {tt(
+                "hrSalesBonus_edit_hint",
+                "결근 패널티는 자동 반영됩니다. 근무 미달·추가 차감은 「최종」금액을 수정한 뒤 「초안 저장」하세요. 비우면 계산값으로 되돌립니다."
+              )}
+            </p>
+          ) : null}
+          <AdminTableScroll>
+            <table className="w-full min-w-[780px] text-sm">
+              <thead>
+                <tr className="border-b text-left text-xs text-muted-foreground">
+                  <th className="px-2 py-2">{tt("name", "이름")}</th>
+                  <th className="px-2 py-2">{tt("store", "매장")}</th>
+                  <th className="px-2 py-2 text-right">{tt("hrSalesBonus_base", "기준")}</th>
+                  <th className="px-2 py-2 text-right">{tt("hrSalesBonus_absence", "결근")}</th>
+                  <th className="px-2 py-2 text-right">{tt("hrSalesBonus_calc", "계산")}</th>
+                  <th className="px-2 py-2 text-right">{tt("hrSalesBonus_final", "최종")}</th>
+                  <th className="px-2 py-2 text-center">{tt("status", "상태")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </AdminTableScroll>
+              </thead>
+              <tbody>
+                {lines.map((l) => {
+                  const calcAmt = Math.max(0, Number(l.final_amount) || 0)
+                  const edited = l.edited_amount != null && Number.isFinite(Number(l.edited_amount))
+                  return (
+                    <tr key={l.id} className={cn("border-b", lineAmount(l) <= 0 && "opacity-50")}>
+                      <td className="px-2 py-2">
+                        <div className="font-medium">{l.employee_name}</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {l.employee_code || l.role || ""}
+                        </div>
+                      </td>
+                      <td className="px-2 py-2">{l.store_code}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">
+                        {fmtBaht(Number(l.role_amount) || 0)}
+                      </td>
+                      <td className="px-2 py-2 text-right tabular-nums">{l.absence_days ?? 0}</td>
+                      <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">
+                        {fmtBaht(calcAmt)}
+                      </td>
+                      <td className="px-2 py-2 text-right">
+                        {canEditLines ? (
+                          <Input
+                            type="number"
+                            min={0}
+                            step={1}
+                            className={cn(
+                              "ml-auto h-8 w-[110px] text-right font-semibold tabular-nums",
+                              edited && "border-amber-500/70"
+                            )}
+                            value={
+                              edited
+                                ? String(Number(l.edited_amount))
+                                : String(calcAmt)
+                            }
+                            onChange={(e) => setLineEditedAmount(l.id, e.target.value)}
+                            onBlur={(e) => {
+                              const v = e.target.value.trim()
+                              if (!v) setLineEditedAmount(l.id, "")
+                              else if (Number(v) === calcAmt) setLineEditedAmount(l.id, "")
+                            }}
+                            aria-label={tt("hrSalesBonus_final", "최종")}
+                          />
+                        ) : (
+                          <span className="font-semibold tabular-nums">{fmtBaht(lineAmount(l))}</span>
+                        )}
+                      </td>
+                      <td className="px-2 py-2 text-center text-xs text-muted-foreground">
+                        {l.expense_accrual_id ? `#${l.expense_accrual_id}` : "—"}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </AdminTableScroll>
+        </div>
       ) : (
         <p className="py-8 text-center text-sm text-muted-foreground">
           {tt(

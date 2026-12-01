@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildSalesBonusEditMaps,
   buildSalesBonusPayeeCode,
   defaultSalesBonusPayDate,
   linePayableAmount,
+  resolveEditedAmountForEmployee,
 } from './batches-server'
 import { mergePayrollAndSalesBonusIncome } from './tax-by-pay-month'
 
@@ -20,6 +22,34 @@ describe('sales bonus batches helpers', () => {
   it('uses edited amount when set', () => {
     expect(linePayableAmount({ final_amount: 1000, edited_amount: 800 })).toBe(800)
     expect(linePayableAmount({ final_amount: 1000, edited_amount: null })).toBe(1000)
+  })
+
+  it('prefers explicit line edits over previous edited amount', () => {
+    const editMaps = buildSalesBonusEditMaps([
+      { employeeId: 1, editedAmount: 1800 },
+      { employeeCode: 'SI032', editedAmount: null },
+    ])
+    expect(
+      resolveEditedAmountForEmployee({
+        employeeId: 1,
+        editMaps,
+        previousEdited: 2200,
+      })
+    ).toBe(1800)
+    expect(
+      resolveEditedAmountForEmployee({
+        employeeCode: 'SI032',
+        editMaps,
+        previousEdited: 2250,
+      })
+    ).toBeNull()
+    expect(
+      resolveEditedAmountForEmployee({
+        employeeId: 9,
+        editMaps,
+        previousEdited: 2500,
+      })
+    ).toBe(2500)
   })
 
   it('merges sales bonus into pay-month income map', () => {
