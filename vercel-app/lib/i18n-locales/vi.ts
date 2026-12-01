@@ -1349,7 +1349,7 @@ export const I18N_BASE_VI = {
   pL_diagInboundBankOverlap:
     'Các mã nhà cung cấp dưới đây vừa có nhập kho trực tiếp vừa có giao dịch ngân hàng loại «thanh toán mua hàng» trong cùng tháng. Nếu cùng một lần mua được ghi hai nơi, tổng mua có thể bị cộng trùng—nên giữ một luồng hoặc điều chỉnh theo quy định.',
   pL_purchaseCompositionNote:
-    'Mua hàng = (1) xuất kho HQ tới cửa hàng, (2) số nhập kho trực tiếp nhân viên ghi trên màn nhập. Thanh toán mua hàng qua ngân hàng chỉ để quyết toán, không đưa vào mua hàng/giá vốn cửa hàng.',
+    'Mua hàng = (1) xuất kho HQ tới cửa hàng, (2) số nhập kho trực tiếp nhân viên ghi trên màn nhập. Từ 2026-10 thanh toán mua hàng qua ngân hàng chỉ để quyết toán, không đưa vào mua hàng/giá vốn. Đến 2026-09 vẫn gồm thanh toán ngân hàng với nhà cung cấp không có nhập kho trong tháng (chính sách cũ).',
   pL_accountUnclassified: 'Chưa chọn tài khoản',
   pL_clickToExpand: 'Nhấn để mở rộng',
   pL_colAmount: 'Số tiền',

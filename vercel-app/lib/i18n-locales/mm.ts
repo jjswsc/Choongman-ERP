@@ -3271,7 +3271,7 @@ orderItemQty: 'အရေအတွက်',
   pL_diagInboundBankOverlap:
     'These vendor codes have both direct inbound (inventory) and bank “purchase payment” in the same month. If the same purchase was recorded in both places, purchase totals may be double-counted—keep one path or adjust amounts per your policy.',
   pL_purchaseCompositionNote:
-    'Purchases = (1) HQ warehouse outbound to the store, (2) direct inbound amounts staff recorded on the inbound screen. Bank purchase payments are for settlement only and are not included in store purchases / product cost.',
+    'Purchases = (1) HQ warehouse outbound to the store, (2) direct inbound amounts staff recorded on the inbound screen. From 2026-10, bank purchase payments are settlement only. Through 2026-09, bank purchase payments are included for vendors with no inbound that month (legacy).',
   pL_accountUnclassified: 'Account not set',
   pL_clickToExpand: 'Click to expand',
   pL_colAmount: 'Amount',

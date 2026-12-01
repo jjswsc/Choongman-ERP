@@ -2,6 +2,7 @@ import {
   bankPurchasePaymentsForStoreIncomeStatement,
   excludeBankPurchasesWhenDirectInboundPresent,
   normalizeVendorAmountMap,
+  storeIncomeStatementIncludesBankPurchasePayments,
 } from '@/lib/accounting-purchase-vendor-key'
 import {
   isHqVendorPurchaseKey,
@@ -735,11 +736,15 @@ export async function computeIncomeStatementReport(input: IncomeScopeInput): Pro
       bankPayVatByVendorStorePreHq,
       vendorPurchaseKeyIndexStore
     )
-    // 매장: 통장 매입대금은 합계에 안 넣음 → 입고·통장 이중계상 경고도 불필요 (본사 HQ만 overlap 유지)
-    purchaseInboundBankOverlapVendorKeys = []
+    // 2026-10~: 통장 매입대금 제외. 2026-09까지: 입고 없는 거래처만 통장분 포함(구 정책) + overlap 경고
+    const storeUsesBankPurchasePayments = storeIncomeStatementIncludesBankPurchasePayments(yearMonth)
+    purchaseInboundBankOverlapVendorKeys = storeUsesBankPurchasePayments
+      ? collectInboundBankOverlapVendorKeys(inboundByVendorStoreNorm, bankPayByVendorStoreNorm)
+      : []
     const bankPayByVendorStore = bankPurchasePaymentsForStoreIncomeStatement(
       inboundByVendorStoreNorm,
-      bankPayByVendorStoreNorm
+      bankPayByVendorStoreNorm,
+      yearMonth
     )
     const bankPayVatByVendorStore = pickVendorVatForKeptAmounts(
       bankPayVatByVendorStoreNorm,
@@ -750,7 +755,7 @@ export async function computeIncomeStatementReport(input: IncomeScopeInput): Pro
     mergeVendorAmountMap(purchaseVendorMapStore, cardBillPurchaseVendorMap)
     mergeVendorAmountMap(purchaseVendorVatMapAccum, bankPayVatByVendorStore)
     mergeVendorAmountMap(purchaseVendorVatMapAccum, cardBillPurchaseVendorVatMap)
-    /** 본사 출고 + 직원 직접입고만. 통장 purchase_payment는 매입 합계 제외(지급 정산) */
+    /** 본사 출고 + 직원 직접입고 (+ 컷오프 이전 월의 통장 매입대금) */
     const inboundStoreTotal = Object.values(inboundByVendorStoreNorm).reduce((a, b) => a + b, 0)
     const bankStoreTotal = sumVendorMap(bankPayByVendorStore)
     for (const k of Object.keys(bankPayByVendorStore)) bankPurchaseVendorKeys.add(k)

@@ -63,18 +63,30 @@ export function excludeBankPurchasesWhenDirectInboundPresent(
 }
 
 /**
- * 매장 손익 ต้นทุนสินค้า/รายจ่ายซื้อ:
- * 직원 직접입고(stock_logs Inbound) + 본사 창고 출고만.
- * 통장 purchase_payment(บัญชีโอนเงิน)는 지급 정산용 — 매입 합계에 넣지 않음.
+ * 매장 손익 매입 정책 컷오프 (YYYY-MM, 방콕 기준 손익 연월).
+ * - 이 연월부터: 본사 출고 + 직원 직접입고만 (통장 purchase_payment 제외)
+ * - 직전 연월까지: 입고 없는 거래처는 통장 매입대금 포함 (구 정책)
  */
-export const STORE_INCOME_STATEMENT_USES_BANK_PURCHASE_PAYMENTS = false
+export const STORE_PL_BANK_PURCHASE_EXCLUDED_FROM_YM = '2026-10'
 
-/** 매장 손익에 넣을 통장 매입대금 맵. 정책상 항상 빈 객체. */
+/** 손익 yearMonth(YYYY-MM)가 컷오프 이전이면 통장 매입대금을 매입에 넣을 수 있음 */
+export function storeIncomeStatementIncludesBankPurchasePayments(yearMonth: string): boolean {
+  const ym = String(yearMonth || '').trim().slice(0, 7)
+  if (!/^\d{4}-\d{2}$/.test(ym)) return false
+  return ym < STORE_PL_BANK_PURCHASE_EXCLUDED_FROM_YM
+}
+
+/**
+ * 매장 손익에 넣을 통장 매입대금 맵.
+ * 2026-09까지: 같은 기간 직접입고가 없는 거래처만 포함.
+ * 2026-10부터: 항상 빈 객체(지급 정산만).
+ */
 export function bankPurchasePaymentsForStoreIncomeStatement(
   inboundByVendor: Record<string, number>,
-  bankByVendor: Record<string, number>
+  bankByVendor: Record<string, number>,
+  yearMonth: string
 ): Record<string, number> {
-  if (!STORE_INCOME_STATEMENT_USES_BANK_PURCHASE_PAYMENTS) return {}
+  if (!storeIncomeStatementIncludesBankPurchasePayments(yearMonth)) return {}
   return excludeBankPurchasesWhenDirectInboundPresent(inboundByVendor, bankByVendor)
 }
 

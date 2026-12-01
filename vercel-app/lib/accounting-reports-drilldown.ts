@@ -3,6 +3,7 @@ import {
 } from '@/lib/accounting-bank-purchase-inbound-net'
 import {
   purchaseVendorKeyMatchesRaw,
+  storeIncomeStatementIncludesBankPurchasePayments,
   type VendorPurchaseKeyIndex,
 } from '@/lib/accounting-purchase-vendor-key'
 import {
@@ -460,9 +461,11 @@ export async function computeIncomeStatementPurchaseDrillDown(
   const bankAcc: IncomeStatementPurchaseDrillBankRow[] = []
   /**
    * 본사 HQ: 그 거래처 직접입고가 있으면 통장 줄 숨김, 입고 없으면 매입대금 표시.
-   * 매장: 손익 매입이 직원 입고·본사 출고만 — 통장 purchase_payment 드릴 제외.
+   * 매장: 2026-10~는 입고·본사 출고만(통장 제외). 2026-09까지는 입고 없을 때 통장 매입대금 표시(구 정책).
    */
-  const includeBankPaymentsInDrill = isHQ && inboundAcc.length === 0
+  const includeBankPaymentsInDrill =
+    inboundAcc.length === 0 &&
+    (isHQ || storeIncomeStatementIncludesBankPurchasePayments(yearMonth))
   if (includeBankPaymentsInDrill && accountIds.length > 0) {
     const idList = accountIds.join(',')
     let btRows: {

@@ -6,7 +6,8 @@ import {
   normalizeVendorAmountMap,
   purchaseVendorKeyMatchesRaw,
   resolvePurchaseVendorKey,
-  STORE_INCOME_STATEMENT_USES_BANK_PURCHASE_PAYMENTS,
+  STORE_PL_BANK_PURCHASE_EXCLUDED_FROM_YM,
+  storeIncomeStatementIncludesBankPurchasePayments,
 } from './accounting-purchase-vendor-key'
 
 const index = buildVendorPurchaseKeyIndex([
@@ -42,13 +43,36 @@ describe('excludeBankPurchasesWhenDirectInboundPresent', () => {
   })
 })
 
+describe('storeIncomeStatementIncludesBankPurchasePayments', () => {
+  it(`includes bank purchase payments before ${STORE_PL_BANK_PURCHASE_EXCLUDED_FROM_YM}`, () => {
+    expect(storeIncomeStatementIncludesBankPurchasePayments('2026-09')).toBe(true)
+    expect(storeIncomeStatementIncludesBankPurchasePayments('2026-06')).toBe(true)
+    expect(storeIncomeStatementIncludesBankPurchasePayments('2025-12')).toBe(true)
+  })
+
+  it(`excludes bank purchase payments from ${STORE_PL_BANK_PURCHASE_EXCLUDED_FROM_YM}`, () => {
+    expect(storeIncomeStatementIncludesBankPurchasePayments('2026-10')).toBe(false)
+    expect(storeIncomeStatementIncludesBankPurchasePayments('2026-11')).toBe(false)
+  })
+})
+
 describe('bankPurchasePaymentsForStoreIncomeStatement', () => {
-  it('never includes bank purchase payments in store PL (inbound-only policy)', () => {
-    expect(STORE_INCOME_STATEMENT_USES_BANK_PURCHASE_PAYMENTS).toBe(false)
-    const inbound = { KLEVER: 100 }
-    const bank = { NICE: 12_480 }
-    expect(bankPurchasePaymentsForStoreIncomeStatement(inbound, bank)).toEqual({})
-    expect(bankPurchasePaymentsForStoreIncomeStatement({}, bank)).toEqual({})
+  const inbound = { KLEVER: 100 }
+  const bank = { NICE: 12_480, KLEVER: 50 }
+
+  it('uses legacy bank-fill for months before cutoff', () => {
+    expect(bankPurchasePaymentsForStoreIncomeStatement(inbound, bank, '2026-09')).toEqual({
+      NICE: 12_480,
+    })
+    expect(bankPurchasePaymentsForStoreIncomeStatement({}, bank, '2026-09')).toEqual({
+      NICE: 12_480,
+      KLEVER: 50,
+    })
+  })
+
+  it('never includes bank purchase payments from cutoff month', () => {
+    expect(bankPurchasePaymentsForStoreIncomeStatement(inbound, bank, '2026-10')).toEqual({})
+    expect(bankPurchasePaymentsForStoreIncomeStatement({}, bank, '2026-11')).toEqual({})
   })
 })
 
