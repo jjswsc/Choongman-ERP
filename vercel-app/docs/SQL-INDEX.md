@@ -72,7 +72,7 @@
 > `npm run sql:index`로 갱신합니다. 이 구역은 직접 수정하지 마세요.
 > 유형은 파일명으로 추정: preview·verify·diagnose(읽기) / apply·backfill·bundle·rpc·rls(변경). `log` = 끝에 `sql_applied_log` 기록 블록 있음.
 
-- `sql/` 최상위: **895**개 · 접두어 그룹 **106**개
+- `sql/` 최상위: **896**개 · 접두어 그룹 **106**개
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
 - `sql/archive/` (진단 전용 등 보관): **79**개
 
@@ -1109,6 +1109,14 @@
 
 </details>
 
+<details><summary><code>coa_*</code> (3)</summary>
+
+- [`coa_building_improvements_1464_01_upsert.sql`](../sql/coa_building_improvements_1464_01_upsert.sql) — apply, log
+- [`coa_fixed_asset_accounts_146x_01_upsert.sql`](../sql/coa_fixed_asset_accounts_146x_01_upsert.sql) — apply, log
+- [`coa_fy2027_recognition_presets_01_upsert.sql`](../sql/coa_fy2027_recognition_presets_01_upsert.sql) — apply, log
+
+</details>
+
 <details><summary><code>crm_*</code> (3)</summary>
 
 - [`crm_coupon_campaigns_phase1.sql`](../sql/crm_coupon_campaigns_phase1.sql)
@@ -1192,13 +1200,6 @@
 
 - [`choongman_pos_api_columns_patch.sql`](../sql/choongman_pos_api_columns_patch.sql)
 - [`choongman_pos_printer_settings_pricing_columns.sql`](../sql/choongman_pos_printer_settings_pricing_columns.sql)
-
-</details>
-
-<details><summary><code>coa_*</code> (2)</summary>
-
-- [`coa_building_improvements_1464_01_upsert.sql`](../sql/coa_building_improvements_1464_01_upsert.sql) — apply, log
-- [`coa_fixed_asset_accounts_146x_01_upsert.sql`](../sql/coa_fixed_asset_accounts_146x_01_upsert.sql) — apply, log
 
 </details>
 
