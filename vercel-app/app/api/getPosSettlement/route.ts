@@ -26,7 +26,7 @@ import {
 import { shouldAutoAlignSettlementCashToLive } from '@/lib/pos-settlement-cash-ops-hints'
 import {
   buildPosSettlementOrdersDateFilters,
-  mergeSettlementOrderRowsById,
+  fetchMergedPosSettlementOrders,
 } from '@/lib/pos-settlement-order-window'
 import { buildGuestQrBillPayList } from '@/lib/pos-settlement-guest-qr-bills'
 
@@ -234,21 +234,14 @@ export async function GET(request: NextRequest) {
       'id,order_no,table_name,paid_at,created_at,created_by,subtotal,vat,total,status,order_type,discount_amt,coupon_discount_amt,payment_cash,payment_card,payment_qr,payment_delivery_app,payment_other,payment_crypto,payment_other_breakdown,delivery_payment_channel,delivery_app_code,linkpos_response_code,linkpos_requested_amount,linkpos_approved_amount'
 
     /** Omni 등 pos_orders 컬럼 미배포 시에도 시재(cash_actual)는 반환 — 영업 시작 게이트가 막히지 않게 */
-    let orders: PosOrderSettlementRow[] | null = null
+    let orders: PosOrderSettlementRow[] = []
     try {
-      const paidAtOrders = (await supabaseSelectFilterStrippingUnknownColumns(
-        'pos_orders',
+      orders = await fetchMergedPosSettlementOrders<PosOrderSettlementRow>({
         paidAtFilter,
-        { limit: 20000, select: orderSelect },
-        'getPosSettlementOrdersPaidAt'
-      )) as PosOrderSettlementRow[] | null
-      const nullPaidOrders = (await supabaseSelectFilterStrippingUnknownColumns(
-        'pos_orders',
         nullPaidCreatedFallbackFilter,
-        { limit: 20000, select: orderSelect },
-        'getPosSettlementOrdersPaidAtNull'
-      )) as PosOrderSettlementRow[] | null
-      orders = mergeSettlementOrderRowsById(paidAtOrders, nullPaidOrders)
+        select: orderSelect,
+        logLabel: 'getPosSettlementOrders',
+      })
     } catch (orderErr) {
       console.warn('getPosSettlement pos_orders (settlement-only fallback):', orderErr)
       orders = []
@@ -521,8 +514,10 @@ export async function GET(request: NextRequest) {
         if (synced.status === 'synced' && synced.savedCashAfter != null) {
           cashReconcileAutoFixed = true
           settlementRow.cashAmt = synced.savedCashAfter
+          /** reconcile 이 AllPages 로 다시 합산한 live 를 화면·저장에 통일 */
+          systemCashFromOrders = synced.liveCash
           cashReconcile = buildSettlementCashReconcile({
-            liveCash: systemCashFromOrders,
+            liveCash: synced.liveCash,
             savedCash: synced.savedCashAfter,
             closed: settlementRow.closed,
             depositCashDelta: systemDepositCashDelta,

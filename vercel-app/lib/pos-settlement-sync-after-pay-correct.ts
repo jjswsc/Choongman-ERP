@@ -5,7 +5,7 @@ import { shouldExcludeAdvanceFromSalesAggregate } from '@/lib/pos-deposit-domain
 import { isPosPaidLikeStatus } from '@/lib/pos-order-policy'
 import {
   buildPosSettlementOrdersDateFilters,
-  mergeSettlementOrderRowsById,
+  fetchMergedPosSettlementOrders,
 } from '@/lib/pos-settlement-order-window'
 import { appendPosInternalMemoStamp } from '@/lib/pos-tax-invoice'
 import {
@@ -160,27 +160,16 @@ export async function computeLiveSettlementCashAmt(
     store
   )
 
-  const paidAtOrders = (await supabaseSelectFilterStrippingUnknownColumns(
-    'pos_orders',
+  const orders = await fetchMergedPosSettlementOrders<{
+    id?: number
+    status?: string
+    payment_cash?: number
+  }>({
     paidAtFilter,
-    { limit: 20000, select: 'id,status,payment_cash' },
-    'syncPosSettlementCashPaidAt'
-  )) as {
-    id?: number
-    status?: string
-    payment_cash?: number
-  }[] | null
-  const nullPaidOrders = (await supabaseSelectFilterStrippingUnknownColumns(
-    'pos_orders',
     nullPaidCreatedFallbackFilter,
-    { limit: 20000, select: 'id,status,payment_cash' },
-    'syncPosSettlementCashPaidAtNull'
-  )) as {
-    id?: number
-    status?: string
-    payment_cash?: number
-  }[] | null
-  const orders = mergeSettlementOrderRowsById(paidAtOrders, nullPaidOrders)
+    select: 'id,status,payment_cash',
+    logLabel: 'syncPosSettlementCash',
+  })
 
   let cash = 0
   for (const o of orders) {

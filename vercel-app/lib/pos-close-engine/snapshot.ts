@@ -9,7 +9,7 @@ import {
 } from '@/lib/saas-tenant-scope'
 import {
   buildPosSettlementOrdersDateFilters,
-  mergeSettlementOrderRowsById,
+  fetchMergedPosSettlementOrders,
 } from '@/lib/pos-settlement-order-window'
 import { shouldExcludeAdvanceFromSalesAggregate } from '@/lib/pos-deposit-domain'
 
@@ -23,7 +23,7 @@ export type PosCloseSnapshot = {
   closeStatus: 'locked' | 'draft'
 }
 
-/** 결산 화면·getPosSettlement과 동일 — 결제 시각(paid_at) 영업일 UTC 구간 */
+/** 결산 화면·getPosSettlement과 동일 — 오픈(판매) 영업일(created_at) UTC 구간 */
 export async function computePosCloseSnapshot(params: {
   storeCode: string
   businessDate: string
@@ -48,23 +48,16 @@ export async function computePosCloseSnapshot(params: {
   )
 
   /** 선주문 컬럼 미배포 DB — select에 넣지 않음(마감 스냅샷 실패·400 방지) */
-  const paidAtOrders = (await supabaseSelectFilter('pos_orders', paidFilter, {
-    limit: 20000,
-    select: 'id,total,status',
-  })) as {
+  const orders = await fetchMergedPosSettlementOrders<{
     id?: number
     total?: number
     status?: string
-  }[] | null
-  const nullPaidOrders = (await supabaseSelectFilter('pos_orders', nullPaidFilter, {
-    limit: 20000,
+  }>({
+    paidAtFilter: paidFilter,
+    nullPaidCreatedFallbackFilter: nullPaidFilter,
     select: 'id,total,status',
-  })) as {
-    id?: number
-    total?: number
-    status?: string
-  }[] | null
-  const orders = mergeSettlementOrderRowsById(paidAtOrders, nullPaidOrders)
+    logLabel: 'computePosCloseSnapshot',
+  })
 
   let systemTotal = 0
   for (const o of orders) {
