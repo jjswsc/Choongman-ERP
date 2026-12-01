@@ -77,7 +77,8 @@ export function IncomeExpenseDrillDialog({
             {(expenseDrillData.truncated.petty ||
               expenseDrillData.truncated.bank ||
               expenseDrillData.truncated.fixed ||
-              expenseDrillData.truncated.payroll) && (
+              expenseDrillData.truncated.payroll ||
+              expenseDrillData.truncated.inbound) && (
               <p className="text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 rounded-md px-2 py-1.5">
                 {t("pL_expenseDrillTruncated")}
               </p>
@@ -311,14 +312,50 @@ export function IncomeExpenseDrillDialog({
               </div>
             )}
 
+            {(expenseDrillData.inboundExpense?.length || 0) > 0 && (
+              <div>
+                <p className="text-sm font-bold text-foreground mb-1.5">
+                  {t("pL_expenseDrillInbound")}
+                </p>
+                <p className="text-xs text-muted-foreground mb-2">{t("pL_expenseDrillInboundNote")}</p>
+                <AdminTableScroll className="rounded border" hint={false} lockViewport={false}>
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b bg-muted/40">
+                        <th className="text-left p-2">{t("date")}</th>
+                        <th className="text-left p-2">{t("pL_purchaseDrillColStore")}</th>
+                        <th className="text-left p-2">{t("pL_purchaseDrillColItem")}</th>
+                        <th className="text-right p-2">{t("pL_purchaseDrillColQty")}</th>
+                        <th className="text-right p-2">{t("amount")}</th>
+                        <th className="text-left p-2">{t("pL_purchaseDrillColMemo")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {expenseDrillData.inboundExpense!.map((r) => (
+                        <tr key={r.id} className="border-b border-border/60">
+                          <td className="p-2 whitespace-nowrap">{r.logDate}</td>
+                          <td className="p-2">{r.location || "—"}</td>
+                          <td className="p-2 font-mono text-xs">{r.itemCode}</td>
+                          <td className="p-2 text-right font-mono">{r.qty}</td>
+                          <td className="p-2 text-right font-mono">{formatBath(r.amount)}</td>
+                          <td className="p-2 max-w-[160px] truncate">{r.vendorTarget || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </AdminTableScroll>
+              </div>
+            )}
+
             {!(
               expenseDrillData.petty.length > 0 ||
               expenseDrillData.bankWithdrawals.length > 0 ||
               expenseDrillData.fixedExpenses.length > 0 ||
               (expenseDrillData.payroll?.length || 0) > 0 ||
+              (expenseDrillData.inboundExpense?.length || 0) > 0 ||
               (expenseDrillData.excludedChannelSettlements?.length || 0) > 0
             ) && (
-              <p className="text-sm text-muted-foreground py-4">{t("pL_purchaseDrillEmpty")}</p>
+              <p className="text-sm text-muted-foreground py-4">{t("pL_expenseDrillEmptyHint")}</p>
             )}
           </div>
         )}

@@ -5743,6 +5743,13 @@ Only matters the employee must handle personally on a working day:
   pL_purchaseDrillColMemo: 'Memo',
   pL_purchaseDrillEmpty: 'No detail rows for this period.',
   pL_purchaseDrillClickHint: 'Click to open this month’s breakdown',
+  pL_expenseDrillInbound: 'Inbound (expense-account items)',
+  pL_expenseDrillInboundNote:
+    'Inbound amounts for items mapped to expense accounts. Check items / inbound menus.',
+  pL_expenseDrillEmptyHint:
+    'No bank, petty, fixed, payroll, or inbound-expense lines in this period. If P&L still shows a total, it may be another month, opening balance, or depreciation.',
+  taxBooksLedgerBeginOnlyHint:
+    'If trial balance shows an amount but no lines here, it may be opening balance only. Widen ledger dates or check prior periods.',
   pL_expenseDrillTitle: 'Expense detail',
   pL_expenseDrillLoading: 'Loading…',
   pL_expenseDrillTruncated:

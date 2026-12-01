@@ -44,12 +44,18 @@ export function isExpenseWithdrawAccountSubjectType(type: string | null | undefi
   return EXPENSE_WITHDRAW_TYPE_SET.has(String(type || '').trim().toLowerCase())
 }
 
+/** 경비 용도 드롭다운에서 제외 — 현금·이체 GL (1110 Cash Transfer 등) */
+const EXPENSE_WITHDRAW_CODES_HIDDEN = new Set(['1010', '1110'])
+
 export function filterExpenseWithdrawAccountSubjects(
   items: AccountSubjectItem[]
 ): AccountSubjectItem[] {
   return items.filter((x) => {
     if (x.isHeader) return false
+    const code = String(x.code || '').trim()
+    if (EXPENSE_WITHDRAW_CODES_HIDDEN.has(code)) return false
     const t = String(x.type || '').trim().toLowerCase()
+    if (t === 'transfer') return false
     if (!isExpenseWithdrawAccountSubjectType(t)) return false
     // 매출원가(cost)는 매입 대금 전용
     if (t === 'expense' && x.pAndLSection === 'cost') return false

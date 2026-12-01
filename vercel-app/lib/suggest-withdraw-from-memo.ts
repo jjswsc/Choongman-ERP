@@ -31,7 +31,24 @@ export function suggestWithdrawFromMemo(
     return { category: 'expense' }
   }
 
-  // 이체/보충
+  // 일반 은행 수수료 — PAYROLL 적요에 붙은 fee 줄보다 급여보다 먼저
+  if (/ค่าธรรมเนียม|bank\s*fee|fee\s*ธนาคาร|ธนาคาร.*fee/i.test(m)) {
+    return {
+      category: 'expense',
+      accountSubjectId: byCode['5511'] ?? byCode['5520'] ?? byCode['5521'],
+    }
+  }
+
+  // 급여/Payroll — 이체 키워드보다 먼저 (KBANK PAYROLL · การโอนถอน 등)
+  if (
+    /\b(급여|salary|월급|ค่าจ้าง|payroll|เงินเดือน)\b/i.test(m) ||
+    /\bpayroll\b/i.test(m) ||
+    /\bsaraly\b/i.test(m)
+  ) {
+    return { category: 'expense', accountSubjectId: byCode['5310'] }
+  }
+
+  // 이체/보충 — 급여·payroll 적요는 제외
   if (/\b(보충|이체|정산|replenish|transfer|패티캐시|petty)\b/i.test(m)) {
     return { category: 'transfer', accountSubjectId: byCode['1110'] }
   }
@@ -63,7 +80,6 @@ export function suggestWithdrawFromMemo(
   if (/인터넷|통신|\binternet\b|โทรศัพท์/i.test(m)) {
     return { category: 'expense', accountSubjectId: byCode['5420'] ?? byCode['5470'] }
   }
-  if (/\b(급여|salary|월급|ค่าจ้าง)\b/i.test(m)) return { category: 'expense', accountSubjectId: byCode['5310'] }
   if (/\b(상여|bonus|보너스)\b/i.test(m)) return { category: 'expense', accountSubjectId: byCode['5320'] }
   if (/\b(복리|복지|welfare|สวัสดิการ)\b/i.test(m)) return { category: 'expense', accountSubjectId: byCode['5330'] }
   if (/\b(보험|insurance|ประกัน)\b/i.test(m)) return { category: 'expense', accountSubjectId: byCode['5490'] }

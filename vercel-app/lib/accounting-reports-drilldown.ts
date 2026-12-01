@@ -649,6 +649,18 @@ export type IncomeStatementExpenseDrillPayrollRow = {
   tax: number
 }
 
+export type IncomeStatementExpenseDrillInboundRow = {
+  kind: 'inbound_expense'
+  id: number
+  logDate: string
+  location: string | null
+  itemCode: string
+  qty: number
+  unitCost: number
+  amount: number
+  vendorTarget: string | null
+}
+
 export type IncomeStatementExpenseDrillDownResult = {
   accountSubjectKey: string
   accountSubjectId: number | null
@@ -660,9 +672,11 @@ export type IncomeStatementExpenseDrillDownResult = {
   bankWithdrawals: IncomeStatementExpenseDrillBankRow[]
   fixedExpenses: IncomeStatementExpenseDrillFixedRow[]
   payroll: IncomeStatementExpenseDrillPayrollRow[]
+  /** 입고 품목이 비용계정(예: 5491)으로 라우팅된 금액 — 손익 합계와 드릴 정합 */
+  inboundExpense: IncomeStatementExpenseDrillInboundRow[]
   /** 5528·5529 — 수수료율 비정상이라 손익에서 뺀 채널 정산 */
   excludedChannelSettlements?: ChannelSettlementFeeExcludedRow[]
-  truncated: { petty: boolean; bank: boolean; fixed: boolean; payroll: boolean }
+  truncated: { petty: boolean; bank: boolean; fixed: boolean; payroll: boolean; inbound: boolean }
 }
 
 /** 손익 비용 계정 행 클릭 — 패티 지출·통장 출금(손익 반영분)·고정비 */
@@ -687,11 +701,15 @@ export async function computeIncomeStatementExpenseDrillDown(
     bankWithdrawals: [],
     fixedExpenses: [],
     payroll: [],
-    truncated: { petty: false, bank: false, fixed: false, payroll: false },
+    inboundExpense: [],
+    truncated: { petty: false, bank: false, fixed: false, payroll: false, inbound: false },
   }
   if (wantSubjectId != null && isNaN(wantSubjectId)) return empty
 
-  const subjectMeta = await loadAccountSubjectMeta()
+  const [subjectMeta, itemAccountSubjectMap] = await Promise.all([
+    loadAccountSubjectMeta(),
+    loadItemAccountSubjectMap(),
+  ])
   const payrollAgg = await loadPayrollAggregateForIncomeStatement({
     yearMonth,
     storeFilter,
@@ -965,18 +983,131 @@ export async function computeIncomeStatementExpenseDrillDown(
   const payrollTruncated = payrollRows.length > EXPENSE_DRILL_LIMIT
   const payrollSlice = payrollTruncated ? payrollRows.slice(0, EXPENSE_DRILL_LIMIT) : payrollRows
 
+  // 입고 품목 → 비용계정 라우팅 (손익 expenseByAccountSubject 와 동일 소스)
+  const inboundExpenseAcc: IncomeStatementExpenseDrillInboundRow[] = []
+  let inboundFetchTruncated = false
+  try {
+    const { dayStartUtcIso, nextDayStartUtcIso } = getBangkokDateRangeUtc(startStr, endStr)
+    const locationPatterns = await resolvePurchaseLocationPatterns(
+      isHQ ? '입고등록' : storeFilter !== 'All' ? storeFilter : null,
+      !isHQ && storeFilter === 'All'
+    )
+    let inboundFilter = `log_type=eq.Inbound&log_date=gte.${dayStartUtcIso}&log_date=lt.${nextDayStartUtcIso}`
+    if (locationPatterns.length === 1) {
+      inboundFilter += `&location=ilike.${encodeURIComponent(locationPatterns[0])}`
+    } else if (locationPatterns.length > 1) {
+      inboundFilter += `&or=(${locationPatterns.map((p) => `location.ilike.${encodeURIComponent(p)}`).join(',')})`
+    }
+    const inboundRaw = (await supabaseSelectFilterAllPages('stock_logs', inboundFilter, {
+      select: 'id,log_date,location,item_code,qty,unit_cost,invoice_unit_price,vendor_target,reference_no',
+      order: 'id.desc',
+      pageSize: 8000,
+      maxRows: ACCOUNTING_ROWS_MAX,
+    })) as {
+      id?: number
+      log_date?: string
+      location?: string
+      item_code?: string
+      qty?: number
+      unit_cost?: number | null
+      invoice_unit_price?: number | null
+      vendor_target?: string
+      reference_no?: string | null
+    }[]
+    inboundFetchTruncated = (inboundRaw?.length || 0) >= ACCOUNTING_ROWS_MAX
+    const excludeFromHqInbound = !isHQ
+    const [hqVendorIndex, directSettlement] = await Promise.all([
+      excludeFromHqInbound
+        ? loadHqVendorMatchIndex()
+        : Promise.resolve({ codes: new Set<string>(), names: new Set<string>() }),
+      excludeFromHqInbound ? loadDirectSettlementPurchaseLookups() : Promise.resolve(null),
+    ])
+    for (const r of inboundRaw || []) {
+      const vendorTarget = String(r.vendor_target || '').trim()
+      const referenceNo = String(r.reference_no || '').trim()
+      if (
+        !isHQ &&
+        storeFilter !== 'All' &&
+        !purchaseInboundLocationMatchesStore(String(r.location || ''), storeFilter)
+      ) {
+        continue
+      }
+      const code = String(r.item_code || '').trim()
+      if (!code) continue
+      const directVendorKey =
+        directSettlement && code ? directSettlementVendorKey(code, directSettlement) : null
+      if (
+        shouldSkipStoreInboundForHqPurchase(
+          vendorTarget,
+          referenceNo,
+          excludeFromHqInbound,
+          hqVendorIndex
+        ) &&
+        !directVendorKey
+      ) {
+        continue
+      }
+      if (
+        !isHQ &&
+        storeFilter === 'All' &&
+        (r.location === '입고등록' || isHqAccountingStoreRow(String(r.location || '')))
+      ) {
+        continue
+      }
+      const routed = isExpenseRoutedItem(code, itemAccountSubjectMap, subjectMeta)
+      if (!routed.isExpense) continue
+      if (!expenseDrillMatchesSubject(routed.subjectId, wantSubjectId)) continue
+      const qty = Number(r.qty) || 0
+      const unitCost = directVendorKey
+        ? directSettlementStoreUnitPrice({
+            invoiceUnitPrice: r.invoice_unit_price,
+            masterPrice: directSettlement?.priceByItem.get(code) || 0,
+            masterCost: 0,
+          })
+        : r.invoice_unit_price != null && !isNaN(Number(r.invoice_unit_price))
+          ? Number(r.invoice_unit_price)
+          : r.unit_cost != null && !isNaN(Number(r.unit_cost))
+            ? Number(r.unit_cost)
+            : 0
+      const amount = qty * unitCost
+      if (!amount) continue
+      const id = Number(r.id)
+      if (!id) continue
+      inboundExpenseAcc.push({
+        kind: 'inbound_expense',
+        id,
+        logDate: String(r.log_date || '').slice(0, 10),
+        location: r.location != null ? String(r.location) : null,
+        itemCode: code,
+        qty,
+        unitCost,
+        amount,
+        vendorTarget: vendorTarget || null,
+      })
+    }
+  } catch (e) {
+    console.warn('expense drill inboundExpense:', e)
+  }
+  const inboundTruncated =
+    inboundFetchTruncated || inboundExpenseAcc.length > EXPENSE_DRILL_LIMIT
+  const inboundSlice = inboundTruncated
+    ? inboundExpenseAcc.slice(0, EXPENSE_DRILL_LIMIT)
+    : inboundExpenseAcc
+
   return {
     ...empty,
     petty: pettySlice,
     bankWithdrawals: bankSlice,
     fixedExpenses: fixedSlice,
     payroll: payrollSlice,
+    inboundExpense: inboundSlice,
     ...(excludedChannelSettlements.length > 0 ? { excludedChannelSettlements } : {}),
     truncated: {
       petty: pettyTruncated,
       bank: bankTruncated,
       fixed: fixedTruncated,
       payroll: payrollTruncated,
+      inbound: inboundTruncated,
     },
   }
 }

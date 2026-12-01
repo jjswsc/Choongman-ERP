@@ -194,6 +194,10 @@ export function TaxFilingBooksTab(props: {
   const [entries, setEntries] = React.useState<TaxBookEntriesResponse | null>(
     () => restoredBooks?.entries ?? null
   )
+  /** 원장·전표 조회로 extendedTrial 이 지워지지 않도록 시산표 스냅샷 유지 */
+  const trialEntriesCacheRef = React.useRef<TaxBookEntriesResponse | null>(
+    restoredBooks?.entries?.extendedTrial ? restoredBooks.entries : null
+  )
   const [loading, setLoading] = React.useState(false)
   const [posting, setPosting] = React.useState(false)
   const [message, setMessage] = React.useState<string | null>(null)
@@ -375,7 +379,19 @@ export function TaxFilingBooksTab(props: {
         if (book.error && !book.trial?.length && !book.vouchers?.length && !book.ledger?.length) {
           setMessage(book.error)
         }
-        setEntries(book)
+        if (entryView === "trial") {
+          trialEntriesCacheRef.current = book
+          setEntries(book)
+        } else {
+          const trialSnap = trialEntriesCacheRef.current
+          setEntries({
+            ...book,
+            trial: trialSnap?.trial ?? book.trial,
+            extendedTrial: trialSnap?.extendedTrial ?? book.extendedTrial,
+            totalDebit: trialSnap?.totalDebit ?? book.totalDebit,
+            totalCredit: trialSnap?.totalCredit ?? book.totalCredit,
+          })
+        }
       } catch (e) {
         if (seq !== loadSeqRef.current) return
         setMessage(e instanceof Error ? e.message : String(e))
@@ -474,6 +490,22 @@ export function TaxFilingBooksTab(props: {
       })),
     [entries?.trial, lang, accountSubjects]
   )
+  const localizedExtendedTrial = React.useMemo(() => {
+    const src = entries?.extendedTrial || trialEntriesCacheRef.current?.extendedTrial
+    if (!src) return null
+    const mapRow = (r: (typeof src.flatRows)[number]) => ({
+      ...r,
+      accountName: displayTaxBookAccountName(lang, r.accountCode, r.accountName, accountSubjects),
+    })
+    return {
+      ...src,
+      flatRows: src.flatRows.map(mapRow),
+      sections: src.sections.map((s) => ({
+        ...s,
+        rows: s.rows.map(mapRow),
+      })),
+    }
+  }, [entries?.extendedTrial, lang, accountSubjects])
   const statements = React.useMemo(() => buildTaxBookStatements(localizedTrial), [localizedTrial])
 
   const sourceTypes = React.useMemo(() => {
@@ -876,11 +908,11 @@ export function TaxFilingBooksTab(props: {
     let inner = ""
     let filename = ""
     if (kind === "trial") {
-      inner = entries?.extendedTrial
+      inner = localizedExtendedTrial
         ? buildExtendedTrialBalanceHtml(
             reportMeta.companyName,
             reportMeta.asOfLabel || reportMeta.periodLabel || ymLabel,
-            entries.extendedTrial,
+            localizedExtendedTrial,
             extendedTrialLabels
           )
         : buildFlowTrialBalanceHtml(reportMeta, localizedTrial, {
@@ -901,11 +933,11 @@ export function TaxFilingBooksTab(props: {
   const printFlow = (kind: "trial" | "income" | "balance") => {
     let inner = ""
     if (kind === "trial") {
-      inner = entries?.extendedTrial
+      inner = localizedExtendedTrial
         ? buildExtendedTrialBalanceHtml(
             reportMeta.companyName,
             reportMeta.asOfLabel || reportMeta.periodLabel || ymLabel,
-            entries.extendedTrial,
+            localizedExtendedTrial,
             extendedTrialLabels
           )
         : buildFlowTrialBalanceHtml(reportMeta, localizedTrial, {
@@ -1381,12 +1413,26 @@ export function TaxFilingBooksTab(props: {
               <div dangerouslySetInnerHTML={{ __html: ledgerReportHtml }} />
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">{t("taxBooksNoRows")}</p>
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">{t("taxBooksNoRows")}</p>
+              {(ledgerApplied.accountFrom || ledgerApplied.accountTo) && (
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    "taxBooksLedgerBeginOnlyHint",
+                    "If the trial balance shows a balance but no lines here, the amount may be opening balance only (no activity in this date range). Widen the ledger dates or check prior periods."
+                  )}
+                </p>
+              )}
+            </div>
           )}
         </div>
       ) : null}
 
-      {view === "trial" && entries?.trial ? (
+      {view === "trial" && loading && !localizedExtendedTrial && !(entries?.trial?.length) ? (
+        <p className="text-sm text-muted-foreground">{t("loading")}</p>
+      ) : null}
+
+      {view === "trial" && (localizedExtendedTrial || entries?.trial?.length) ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-end gap-2 rounded-md border bg-muted/20 p-2 no-print">
             <div className="space-y-1">
@@ -1465,7 +1511,7 @@ export function TaxFilingBooksTab(props: {
             <Button type="button" size="sm" variant="outline" onClick={() => printFlow("trial")}>
               {t("taxBooksPrint")}
             </Button>
-            {entries.extendedTrial ? (
+            {localizedExtendedTrial ? (
               <Button
                 type="button"
                 size="sm"
@@ -1477,7 +1523,7 @@ export function TaxFilingBooksTab(props: {
                       reportMeta.asOfLabel ||
                       reportMeta.periodLabel ||
                       "",
-                    entries.extendedTrial!,
+                    localizedExtendedTrial,
                     extendedTrialLabels
                   )
                   const w = window.open("", "_blank")
@@ -1493,9 +1539,9 @@ export function TaxFilingBooksTab(props: {
             ) : null}
           </div>
           <p className="text-xs text-muted-foreground no-print">{t("taxBooksTrialDrillHint")}</p>
-          {entries.extendedTrial ? (
+          {localizedExtendedTrial ? (
             <ExtendedTrialBalanceTable
-              data={entries.extendedTrial}
+              data={localizedExtendedTrial}
               empty={t("taxBooksNoRows")}
               onAccountClick={drillToLedger}
               labels={extendedTrialLabels}

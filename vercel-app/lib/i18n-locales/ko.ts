@@ -5748,7 +5748,14 @@ export const I18N_BASE_KO = {
   pL_purchaseDrillColMemo: '메모',
   pL_purchaseDrillEmpty: '해당 기간에 표시할 상세 행이 없습니다.',
   pL_purchaseDrillClickHint: '클릭하여 해당 월 상세 내역 보기',
+  pL_expenseDrillInbound: '입고(비용계정 품목)',
+  pL_expenseDrillInboundNote:
+    '품목 계정과목이 비용으로 지정된 입고 금액입니다. 품목·입고 메뉴에서 확인할 수 있습니다.',
+  pL_expenseDrillEmptyHint:
+    '해당 기간에 통장·패티·고정비·급여·입고(비용품목) 상세가 없습니다. 손익 합계만 있으면 다른 월·기초잔액·감가 등일 수 있습니다.',
   pL_expenseDrillTitle: '비용 상세',
+  taxBooksLedgerBeginOnlyHint:
+    '시산표에 잔액이 있는데 여기 행이 없으면 기초잔액만 있는 경우입니다. 원장 기간을 넓히거나 이전 월을 확인하세요.',
   pL_expenseDrillLoading: '불러오는 중…',
   pL_expenseDrillTruncated:
     '건수가 많아 최대 500건까지만 표시합니다. 전체는 각 메뉴에서 기간을 지정해 조회하세요.',

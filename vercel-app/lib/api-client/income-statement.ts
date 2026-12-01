@@ -435,6 +435,17 @@ export type IncomeStatementExpenseDrillDown = {
     sso: number
     tax: number
   }[]
+  inboundExpense?: {
+    kind: 'inbound_expense'
+    id: number
+    logDate: string
+    location: string | null
+    itemCode: string
+    qty: number
+    unitCost: number
+    amount: number
+    vendorTarget: string | null
+  }[]
   excludedChannelSettlements?: {
     id: number
     settleDate: string
@@ -448,7 +459,7 @@ export type IncomeStatementExpenseDrillDown = {
     accountSubjectId: number
     bankTransactionId: number | null
   }[]
-  truncated: { petty: boolean; bank: boolean; fixed: boolean; payroll?: boolean }
+  truncated: { petty: boolean; bank: boolean; fixed: boolean; payroll?: boolean; inbound?: boolean }
   error?: string
 }
 
@@ -482,7 +493,8 @@ export async function getIncomeStatementExpenseDrillDown(params: {
       petty: [],
       bankWithdrawals: [],
       fixedExpenses: [],
-      truncated: { petty: false, bank: false, fixed: false },
+      inboundExpense: [],
+      truncated: { petty: false, bank: false, fixed: false, inbound: false },
       error: data.error || `HTTP ${res.status}`,
     }
   }

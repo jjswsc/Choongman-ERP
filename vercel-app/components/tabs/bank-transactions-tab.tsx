@@ -2147,6 +2147,22 @@ ${rows.slice(1).map((row) => `<tr>${row.map((c) => `<td>${escapeXml(String(c))}<
       }
       if (field === "category" && value === "advance" && prepaymentSubject?.id) {
         nextRow.accountSubjectId = String(prepaymentSubject.id)
+      } else if (
+        field === "category" &&
+        (value === "expense" || value === "purchase_payment" || value === "tax")
+      ) {
+        // 이체(1110) 등 이전 추천이 경비 용도에 남지 않도록 — 적요 기준 재추천 또는 비움
+        const memo = String(importPreview?.rows?.[idx]?.memo || "")
+        const sug = suggestWithdrawWithRules(memo, memoRules, accountSubjectOptions)
+        if (
+          sug &&
+          (sug.category === value || (value === "expense" && sug.category === "expense")) &&
+          sug.accountSubjectId
+        ) {
+          nextRow.accountSubjectId = String(sug.accountSubjectId)
+        } else {
+          nextRow.accountSubjectId = undefined
+        }
       }
       return {
         ...prev,
