@@ -12,7 +12,11 @@ import {
   isSalesBonusExcusedLeaveType,
   isSalesBonusPenaltyLeaveType,
 } from '@/lib/sales-bonus/absence-leave'
-import { countSalesBonusAbsenceDays, findStoreSalesTotal } from '@/lib/sales-bonus/calc-store-month-server'
+import {
+  countSalesBonusAbsenceDays,
+  findStoreSalesTotal,
+  isSalesBonusEligibleEmployee,
+} from '@/lib/sales-bonus/calc-store-month-server'
 import {
   listYearMonthsInclusive,
   resolveSalesBonusCalendarPeriod,
@@ -279,6 +283,41 @@ describe('findStoreSalesTotal', () => {
     const rows = [{ storeName: 'CM The Street', total: 1_672_038 }]
     expect(findStoreSalesTotal(rows, 'CM The street')).toBe(1_672_038)
     expect(findStoreSalesTotal(rows, 'CM The Street')).toBe(1_672_038)
+  })
+})
+
+describe('isSalesBonusEligibleEmployee', () => {
+  const base = {
+    name: 'A',
+    startStr: '2026-11-01',
+    endStr: '2026-11-30',
+    hasAttendanceInPeriod: true,
+  }
+
+  it('includes active staff who worked in the month', () => {
+    expect(isSalesBonusEligibleEmployee(base)).toBe(true)
+  })
+
+  it('excludes resign on or before month end (mid-month quit)', () => {
+    expect(isSalesBonusEligibleEmployee({ ...base, resignDate: '2026-11-15' })).toBe(false)
+    expect(isSalesBonusEligibleEmployee({ ...base, resignDate: '2026-10-31' })).toBe(false)
+  })
+
+  it('keeps staff resigning after month end', () => {
+    expect(isSalesBonusEligibleEmployee({ ...base, resignDate: '2026-12-01' })).toBe(true)
+  })
+
+  it('excludes resigned/suspended/leave status and deleted', () => {
+    expect(isSalesBonusEligibleEmployee({ ...base, employmentStatus: 'resigned' })).toBe(false)
+    expect(isSalesBonusEligibleEmployee({ ...base, employmentStatus: 'suspended' })).toBe(false)
+    expect(isSalesBonusEligibleEmployee({ ...base, employmentStatus: 'leave' })).toBe(false)
+    expect(isSalesBonusEligibleEmployee({ ...base, deletedAt: '2026-11-01T00:00:00+07:00' })).toBe(
+      false
+    )
+  })
+
+  it('excludes no attendance in period', () => {
+    expect(isSalesBonusEligibleEmployee({ ...base, hasAttendanceInPeriod: false })).toBe(false)
   })
 })
 

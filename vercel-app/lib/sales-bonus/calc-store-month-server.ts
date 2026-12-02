@@ -53,6 +53,40 @@ function toYmd(v: unknown): string {
   return toDateStrBangkok(v as string | Date)
 }
 
+/**
+ * 매출 보너스 지급 대상.
+ * - 월말 이전(당월 포함) 퇴사·퇴직 → 제외
+ * - 재직상태가 resigned/suspended/leave → 제외
+ * - 소프트삭제 → 제외
+ * - 당월 출근 기록이 1건도 없으면 제외(중도 이탈·미근무)
+ */
+export function isSalesBonusEligibleEmployee(params: {
+  name?: string | null
+  joinDate?: string | null
+  resignDate?: string | null
+  employmentStatus?: string | null
+  deletedAt?: string | null
+  startStr: string
+  endStr: string
+  hasAttendanceInPeriod: boolean
+}): boolean {
+  const name = String(params.name || '').trim()
+  if (!name) return false
+  if (params.deletedAt != null && String(params.deletedAt).trim() !== '') return false
+  const status = String(params.employmentStatus || '')
+    .trim()
+    .toLowerCase()
+  if (status === 'resigned' || status === 'suspended' || status === 'leave') return false
+  const join = toYmd(params.joinDate)
+  if (join && join > params.endStr) return false
+  const resign = toYmd(params.resignDate)
+  // 당월 말일 이전·당일 퇴사면 제외(월중 퇴사 포함). 익월 이후 퇴사 예정만 포함
+  if (resign && resign <= params.endStr) return false
+  if (!params.hasAttendanceInPeriod) return false
+  return true
+}
+
+
 /** 매장 코드/별칭으로 매출 total 찾기 (CM The Street / CM The street 등 표기 차이 허용) */
 export function findStoreSalesTotal(
   salesByStore: { storeName: string; total: number }[],
@@ -125,6 +159,28 @@ function lookupSet(
     for (const d of s) out.add(d)
   }
   return out
+}
+
+function employeeHasAttendanceInPeriod(params: {
+  store: string
+  name: string
+  employeeId?: number
+  startStr: string
+  endStr: string
+  ctx: AbsenceCtx
+}): boolean {
+  const store = String(params.store || '').trim()
+  const name = String(params.name || '').trim()
+  const sid = params.employeeId && params.employeeId > 0 ? params.employeeId : 0
+  const nameNorm = normalizeEmployeeNameForGradeMatch(name)
+  const keys = [`${store}_${name}`, empKey(store, name, sid)]
+  if (sid > 0) keys.push(`${store}_#${sid}`)
+  if (nameNorm && nameNorm !== name) keys.push(`${store}_${nameNorm}`)
+  const present = lookupSet(params.ctx.presentDatesByKey, keys)
+  for (const d of present) {
+    if (d >= params.startStr && d <= params.endStr) return true
+  }
+  return false
 }
 
 async function buildAbsenceContext(params: {
@@ -335,11 +391,7 @@ export async function calcSalesBonusPreviewForStores(params: {
     const storePeriod = resolveSalesBonusCalendarPeriod(month, settings.payoutDay, payrollCycle)
     const salesTotal = findStoreSalesTotal(salesRows, storeCode)
     const empFilter = `store=eq.${encodeURIComponent(storeCode)}`
-    const empRows = (await supabaseSelectFilter('employees', empFilter, {
-      order: 'name.asc',
-      select: 'id,store,name,role,employee_code,join_date,resign_date',
-      limit: 2000,
-    }).catch(() => [])) as {
+    type EmpRow = {
       id?: number
       store?: string
       name?: string
@@ -347,17 +399,24 @@ export async function calcSalesBonusPreviewForStores(params: {
       employee_code?: string
       join_date?: string
       resign_date?: string
-    }[]
-
-    const activeEmps = (empRows || []).filter((e) => {
-      const name = String(e.name || '').trim()
-      if (!name) return false
-      const resign = toYmd(e.resign_date)
-      if (resign && resign < startStr) return false
-      const join = toYmd(e.join_date)
-      if (join && join > endStr) return false
-      return true
-    })
+      employment_status?: string
+      deleted_at?: string | null
+    }
+    let empRows: EmpRow[] = []
+    try {
+      empRows = (await supabaseSelectFilter('employees', empFilter, {
+        order: 'name.asc',
+        select:
+          'id,store,name,role,employee_code,join_date,resign_date,employment_status,deleted_at',
+        limit: 2000,
+      })) as EmpRow[]
+    } catch {
+      empRows = ((await supabaseSelectFilter('employees', empFilter, {
+        order: 'name.asc',
+        select: 'id,store,name,role,employee_code,join_date,resign_date',
+        limit: 2000,
+      }).catch(() => [])) || []) as EmpRow[]
+    }
 
     const ctx = await buildAbsenceContext({
       startStr,
@@ -366,11 +425,33 @@ export async function calcSalesBonusPreviewForStores(params: {
     })
 
     const employees: SalesBonusPreviewEmployee[] = []
-    for (const e of activeEmps) {
+    for (const e of empRows || []) {
       const name = String(e.name || '').trim()
-      const role = String(e.role || '').trim()
       const employeeId =
         e.id != null && Number.isFinite(Number(e.id)) ? Math.floor(Number(e.id)) : 0
+      const hasAttendance = employeeHasAttendanceInPeriod({
+        store: storeCode,
+        name,
+        employeeId,
+        startStr,
+        endStr,
+        ctx,
+      })
+      if (
+        !isSalesBonusEligibleEmployee({
+          name,
+          joinDate: toYmd(e.join_date),
+          resignDate: toYmd(e.resign_date),
+          employmentStatus: e.employment_status,
+          deletedAt: e.deleted_at,
+          startStr,
+          endStr,
+          hasAttendanceInPeriod: hasAttendance,
+        })
+      ) {
+        continue
+      }
+      const role = String(e.role || '').trim()
       const employeeCode = String(e.employee_code || '')
         .toUpperCase()
         .replace(/[^A-Z0-9]/g, '')

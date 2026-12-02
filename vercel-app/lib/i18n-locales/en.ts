@@ -1837,7 +1837,8 @@ Only matters the employee must handle personally on a working day:
   hrSalesBonus_store_summary: 'Store summary',
   hrSalesBonus_store_summary_hint: 'Click a row to open staff detail. Calendar-month POS sales, tiers, totals',
   hrSalesBonus_emp_detail: 'Employee detail',
-  hrSalesBonus_emp_detail_hint: 'Base × multiplier − absence penalty = final. Designee rows are tinted.',
+  hrSalesBonus_emp_detail_hint:
+    'Base × multiplier − absence penalty = final. Designee rows are tinted. Resigned, mid-month leavers, leave/suspended, and staff with no attendance that month are excluded.',
   hrSalesBonus_next_tier: 'Next tier',
   hrSalesBonus_top_tier: 'Top tier reached',
   hrSalesBonus_no_query_result: 'No query results.',
@@ -1855,7 +1856,7 @@ Only matters the employee must handle personally on a working day:
   helpSum_admin_hr_sales_bonus:
     'Sales bonus is separate from regular payroll. Compute from calendar-month POS sales (1–EOM), accrue at month-end on approve, pay next month (default day 5). Does not overwrite confirmed payroll.',
   helpHow_admin_hr_sales_bonus:
-    '① Payroll → Sales bonus: company, store, sales month, pay date.\n② Calculate/draft → submit → post ledger (EOM accrual) → pay with store bank.\n③ Settings below: tiers, designee, absence %.\n④ Absence penalty: scheduled no-shows + any approved leave (sick/annual/unpaid—none excused). Rest days excluded.\n⑤ Records → payout type Sales bonus for pay-month list.\n⑥ Do not create a batch for months already stored in payroll sales_bonus (duplicate guard).',
+    '① Payroll → Sales bonus: company, store, sales month, pay date.\n② Calculate/draft → submit → post ledger (EOM accrual) → pay with store bank.\n③ Settings below: tiers, designee, absence %.\n④ Absence penalty: scheduled no-shows + any approved leave (sick/annual/unpaid—none excused). Rest days excluded.\n⑤ Eligibility: exclude resigned/suspended/leave, quit on/before month-end, or zero attendance that month.\n⑥ Records → payout type Sales bonus for pay-month list.\n⑦ Do not create a batch for months already stored in payroll sales_bonus (duplicate guard).',
   homeSectionHrPolicies: 'HR policies',
   hrPolicyBodyOrFileRequired: 'Please enter the body or attach a file.',
   hrPolicyDefaultBodyWhenFileOnly: 'Please review the attached file. (Body is optional.)',
