@@ -1782,6 +1782,9 @@ export const I18N_BASE_KO = {
   hrSalesBonus_enabled: '이 매장에서 매출 보너스 사용',
   hrSalesBonus_enabled_hint: '매장 구간·패널티 설정입니다. 실제 지급은 급여 탭「매출 보너스」배치로 처리합니다(급여 계산에 섞지 않음).',
   hrSalesBonus_penalty_pct: '결근 1일당 패널티 (%)',
+  hrSalesBonus_penalty_hint:
+    '스케줄 근무일 미출근 + 승인 휴가(병가·연차·무급 등, 종류 면제 없음)를 결근으로 차감합니다. 주휴(스케줄 없음)는 제외.',
+  hrSalesBonus_tiers_unset: '구간 미설정',
   hrSalesBonus_mgr_mult: '지정자 배수',
   hrSalesBonus_staff_mult: '일반 직원 배수',
   hrSalesBonus_tiers: '매출 구간 (누적)',
@@ -1854,7 +1857,7 @@ export const I18N_BASE_KO = {
   helpSum_admin_hr_sales_bonus:
     '매출 보너스는 정기 급여와 분리합니다. 달력월 1–말일 POS 매출로 계산하고, 승인 시 매출월 말일 미지급 발생, 익월(기본 5일) 지급합니다. 확정 급여·세금 전표를 덮어쓰지 않습니다.',
   helpHow_admin_hr_sales_bonus:
-    '① 급여 메뉴「매출 보너스」탭에서 회사·매장·매출월·지급일 선택.\n② 계산·초안 → 승인 요청 → 회계 반영(월말 발생) → 은행 선택 후 지급 기록.\n③ 아래 설정에서 구간·지정자·결근 %를 관리.\n④ 명세서 조회에서 지급 유형「매출 보너스」로 지급월 목록을 봅니다.\n⑤ 이미 급여에 sales_bonus가 들어간 달은 배치를 만들지 마세요(이중 계상 차단).',
+    '① 급여 메뉴「매출 보너스」탭에서 회사·매장·매출월·지급일 선택.\n② 계산·초안 → 승인 요청 → 회계 반영(월말 발생) → 은행 선택 후 지급 기록.\n③ 아래 설정에서 구간·지정자·결근 %를 관리.\n④ 결근 패널티: 스케줄 미출근 + 승인 휴가(병가·연차·무급 모두 차감, 면제 없음). 주휴는 제외.\n⑤ 명세서 조회에서 지급 유형「매출 보너스」로 지급월 목록을 봅니다.\n⑥ 이미 급여에 sales_bonus가 들어간 달은 배치를 만들지 마세요(이중 계상 차단).',
   homeSectionHrPolicies: '인사 규정',
   hrPolicyBodyOrFileRequired: '본문을 입력하거나 파일을 첨부해 주세요.',
   hrPolicyDefaultBodyWhenFileOnly: '첨부 파일을 확인해 주세요. (본문은 선택)',

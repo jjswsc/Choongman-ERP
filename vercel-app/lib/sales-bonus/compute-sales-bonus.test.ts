@@ -8,7 +8,11 @@ import {
   buildPosterSalesBonusTiers,
   CHOONGMAN_POSTER_SALES_BONUS_BASES,
 } from '@/lib/sales-bonus/poster-tiers'
-import { isSalesBonusExcusedLeaveType } from '@/lib/sales-bonus/absence-leave'
+import {
+  isSalesBonusExcusedLeaveType,
+  isSalesBonusPenaltyLeaveType,
+} from '@/lib/sales-bonus/absence-leave'
+import { countSalesBonusAbsenceDays, findStoreSalesTotal } from '@/lib/sales-bonus/calc-store-month-server'
 import {
   listYearMonthsInclusive,
   resolveSalesBonusCalendarPeriod,
@@ -193,14 +197,88 @@ describe('resolveSalesBonusCalendarPeriod', () => {
 })
 
 describe('isSalesBonusExcusedLeaveType', () => {
-  it('excuses sick, annual, lakij; not unpaid or empty', () => {
-    expect(isSalesBonusExcusedLeaveType('병가')).toBe(true)
-    expect(isSalesBonusExcusedLeaveType('연차')).toBe(true)
-    expect(isSalesBonusExcusedLeaveType('ลากิจ')).toBe(true)
-    expect(isSalesBonusExcusedLeaveType('휴가')).toBe(true)
+  it('never excuses leave (병가·연차·무급 모두 패널티)', () => {
+    expect(isSalesBonusExcusedLeaveType('병가')).toBe(false)
+    expect(isSalesBonusExcusedLeaveType('연차')).toBe(false)
+    expect(isSalesBonusExcusedLeaveType('ลากิจ')).toBe(false)
+    expect(isSalesBonusExcusedLeaveType('휴가')).toBe(false)
     expect(isSalesBonusExcusedLeaveType('무급휴가')).toBe(false)
-    expect(isSalesBonusExcusedLeaveType('Unpaid')).toBe(false)
     expect(isSalesBonusExcusedLeaveType('')).toBe(false)
+  })
+
+  it('marks any typed leave as penalty leave', () => {
+    expect(isSalesBonusPenaltyLeaveType('병가')).toBe(true)
+    expect(isSalesBonusPenaltyLeaveType('연차')).toBe(true)
+    expect(isSalesBonusPenaltyLeaveType('무급휴가')).toBe(true)
+    expect(isSalesBonusPenaltyLeaveType('')).toBe(false)
+  })
+})
+
+describe('countSalesBonusAbsenceDays', () => {
+  const emptyCtx = {
+    scheduleDatesByKey: {} as Record<string, Set<string>>,
+    presentDatesByKey: {} as Record<string, Set<string>>,
+    leaveDatesByKey: {} as Record<string, Set<string>>,
+  }
+
+  it('counts approved leave even when schedule was deleted', () => {
+    const ctx = {
+      ...emptyCtx,
+      presentDatesByKey: { 'CM Silom_A': new Set(['2026-11-01', '2026-11-02']) },
+      leaveDatesByKey: { 'CM Silom_A': new Set(['2026-11-03', '2026-11-04']) },
+    }
+    expect(
+      countSalesBonusAbsenceDays({
+        store: 'CM Silom',
+        name: 'A',
+        startStr: '2026-11-01',
+        endStr: '2026-11-30',
+        ctx,
+      })
+    ).toBe(2)
+  })
+
+  it('does not double-count schedule + leave same day', () => {
+    const ctx = {
+      ...emptyCtx,
+      scheduleDatesByKey: { 'CM Silom_A': new Set(['2026-11-03']) },
+      presentDatesByKey: { 'CM Silom_A': new Set(['2026-11-01']) },
+      leaveDatesByKey: { 'CM Silom_A': new Set(['2026-11-03']) },
+    }
+    expect(
+      countSalesBonusAbsenceDays({
+        store: 'CM Silom',
+        name: 'A',
+        startStr: '2026-11-01',
+        endStr: '2026-11-30',
+        ctx,
+      })
+    ).toBe(1)
+  })
+
+  it('returns 0 when no attendance logs (guard)', () => {
+    const ctx = {
+      ...emptyCtx,
+      scheduleDatesByKey: { 'CM Silom_A': new Set(['2026-11-03']) },
+      leaveDatesByKey: { 'CM Silom_A': new Set(['2026-11-04']) },
+    }
+    expect(
+      countSalesBonusAbsenceDays({
+        store: 'CM Silom',
+        name: 'A',
+        startStr: '2026-11-01',
+        endStr: '2026-11-30',
+        ctx,
+      })
+    ).toBe(0)
+  })
+})
+
+describe('findStoreSalesTotal', () => {
+  it('matches CM The Street vs CM The street casing', () => {
+    const rows = [{ storeName: 'CM The Street', total: 1_672_038 }]
+    expect(findStoreSalesTotal(rows, 'CM The street')).toBe(1_672_038)
+    expect(findStoreSalesTotal(rows, 'CM The Street')).toBe(1_672_038)
   })
 })
 

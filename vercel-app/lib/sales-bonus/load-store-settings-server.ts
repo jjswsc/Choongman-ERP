@@ -6,6 +6,26 @@ import {
 } from '@/lib/sales-bonus/compute-sales-bonus'
 import { normalizeSalesBonusPayoutDay } from '@/lib/sales-bonus/period'
 import type { SalesBonusTier, StoreSalesBonusSettings } from '@/lib/sales-bonus/types'
+import { storesMatchForGradeLookup } from '@/lib/grade-store-key-variants'
+
+/** 동일 매장 표기 차이(CM The Street / CM The street) 중 가장 쓸 만한 설정 선택 */
+function pickBestMatchingSettings(
+  wantCode: string,
+  rows: StoreSalesBonusSettings[]
+): StoreSalesBonusSettings | null {
+  const exact = rows.find((s) => s.storeCode === wantCode)
+  if (exact) return { ...exact, storeCode: wantCode }
+  const fuzzy = rows.filter((s) => storesMatchForGradeLookup(s.storeCode, wantCode))
+  if (fuzzy.length === 0) return null
+  fuzzy.sort((a, b) => {
+    const ae = a.enabled ? 1 : 0
+    const be = b.enabled ? 1 : 0
+    if (ae !== be) return be - ae
+    return (b.tiers?.length || 0) - (a.tiers?.length || 0)
+  })
+  const best = fuzzy[0]!
+  return { ...best, storeCode: wantCode }
+}
 
 export async function loadAllStoreSalesBonusSettings(): Promise<StoreSalesBonusSettings[]> {
   try {
@@ -35,6 +55,10 @@ export async function loadStoreSalesBonusSettings(
       { limit: 1 }
     )) as Record<string, unknown>[]
     if (rows?.[0]) return parseStoreSalesBonusSettingsRow(rows[0], code)
+    // 표기 차이 폴백 (시드 CM The Street vs ERP CM The street)
+    const all = await loadAllStoreSalesBonusSettings()
+    const picked = pickBestMatchingSettings(code, all)
+    if (picked) return picked
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     if (/relation|does not exist|42P01|store_sales_bonus_settings/i.test(msg)) {
@@ -51,24 +75,16 @@ export async function loadStoreSalesBonusSettingsMap(
   const map = new Map<string, StoreSalesBonusSettings>()
   const codes = Array.from(new Set(storeCodes.map((s) => String(s || '').trim()).filter(Boolean)))
   if (codes.length === 0) return map
+  let all: StoreSalesBonusSettings[] = []
   try {
-    const filter =
-      codes.length === 1
-        ? `store_code=eq.${encodeURIComponent(codes[0])}`
-        : `store_code=in.(${codes.map((c) => `"${c.replace(/"/g, '')}"`).join(',')})`
-    const rows = (await supabaseSelectFilter('store_sales_bonus_settings', filter, {
-      limit: 500,
-    })) as Record<string, unknown>[]
-    for (const r of rows || []) {
-      const parsed = parseStoreSalesBonusSettingsRow(r)
-      if (parsed.storeCode) map.set(parsed.storeCode, parsed)
-    }
+    all = await loadAllStoreSalesBonusSettings()
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     if (!/relation|does not exist|42P01|store_sales_bonus_settings/i.test(msg)) throw e
   }
   for (const c of codes) {
-    if (!map.has(c)) map.set(c, defaultStoreSalesBonusSettings(c))
+    const picked = pickBestMatchingSettings(c, all)
+    map.set(c, picked || defaultStoreSalesBonusSettings(c))
   }
   return map
 }

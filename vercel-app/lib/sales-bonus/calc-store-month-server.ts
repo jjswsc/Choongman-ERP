@@ -5,12 +5,13 @@ import { canonicalSalesStoreRowKey } from '@/lib/pos-sales-store-filter'
 import { supabaseSelectFilter, supabaseSelectFilterAllPages } from '@/lib/supabase-server'
 import { scheduleDateKey, toDateStrBangkok } from '@/lib/attendance-utils'
 import { normalizeEmployeeNameForGradeMatch } from '@/lib/employee-display-name'
-import { isSalesBonusExcusedLeaveType } from '@/lib/sales-bonus/absence-leave'
+import { isSalesBonusPenaltyLeaveType } from '@/lib/sales-bonus/absence-leave'
 import { computePersonSalesBonus } from '@/lib/sales-bonus/compute-sales-bonus'
 import {
   loadStoreSalesBonusSettings,
   loadStoreSalesBonusSettingsMap,
 } from '@/lib/sales-bonus/load-store-settings-server'
+import { storesMatchForGradeLookup } from '@/lib/grade-store-key-variants'
 import {
   resolveSalesBonusCalendarPeriod,
   type SalesBonusResolvedPeriod,
@@ -52,17 +53,25 @@ function toYmd(v: unknown): string {
   return toDateStrBangkok(v as string | Date)
 }
 
-/** 매장 코드/별칭으로 매출 total 찾기 */
+/** 매장 코드/별칭으로 매출 total 찾기 (CM The Street / CM The street 등 표기 차이 허용) */
 export function findStoreSalesTotal(
   salesByStore: { storeName: string; total: number }[],
   storeCode: string
 ): number {
   const want = canonicalSalesStoreRowKey(storeCode)
   const raw = String(storeCode || '').trim()
+  const rawLower = raw.toLowerCase()
   for (const row of salesByStore) {
     const sn = String(row.storeName || '').trim()
     if (!sn) continue
-    if (sn === raw || canonicalSalesStoreRowKey(sn) === want) return Number(row.total) || 0
+    if (
+      sn === raw ||
+      sn.toLowerCase() === rawLower ||
+      canonicalSalesStoreRowKey(sn) === want ||
+      storesMatchForGradeLookup(sn, raw)
+    ) {
+      return Number(row.total) || 0
+    }
   }
   return 0
 }
@@ -90,7 +99,8 @@ export async function fetchPeriodStoreSalesTotals(params: {
 type AbsenceCtx = {
   scheduleDatesByKey: Record<string, Set<string>>
   presentDatesByKey: Record<string, Set<string>>
-  paidLeaveDatesByKey: Record<string, Set<string>>
+  /** 승인 휴가일(병가·연차·무급 등 종류 무관) — 스케줄 삭제분도 결근 가산 */
+  leaveDatesByKey: Record<string, Set<string>>
 }
 
 function addKeys(
@@ -220,11 +230,11 @@ async function buildAbsenceContext(params: {
     addKeys(presentDatesByKey, keys, d)
   }
 
-  // 승인 휴가 중 병가·연차/휴가·ลากิจ만 결근 면제 (무급·그 외는 패널티)
-  const paidLeaveDatesByKey: Record<string, Set<string>> = {}
+  // 승인 휴가(병가·연차·무급 등) — 종류 면제 없음. 승인 시 스케줄 삭제되어도 결근 가산
+  const leaveDatesByKey: Record<string, Set<string>> = {}
   for (const lr of leaveRows || []) {
     const type = String(lr.type || '').trim()
-    if (!isSalesBonusExcusedLeaveType(type)) continue
+    if (!isSalesBonusPenaltyLeaveType(type)) continue
     const d = toYmd(lr.leave_date)
     const store = String(lr.store || '').trim()
     const name = String(lr.name || '').trim()
@@ -237,15 +247,15 @@ async function buildAbsenceContext(params: {
     const keys = [`${store}_${name}`, empKey(store, name, sid)]
     if (sid > 0) keys.push(`${store}_#${sid}`)
     if (nameNorm && nameNorm !== name) keys.push(`${store}_${nameNorm}`)
-    addKeys(paidLeaveDatesByKey, keys, d)
+    addKeys(leaveDatesByKey, keys, d)
   }
 
-  return { scheduleDatesByKey, presentDatesByKey, paidLeaveDatesByKey }
+  return { scheduleDatesByKey, presentDatesByKey, leaveDatesByKey }
 }
 
 /**
- * 결근일 = 스케줄(근무 plan_in/out 있는 날) − 출근 − 면제휴가(병가·연차/휴가·ลากิจ).
- * 주휴(스케줄 없음)는 대상 아님. 출근 0건이면 0 (급여와 동일 가드).
+ * 결근일 = (스케줄 근무일 − 출근) ∪ (승인 휴가일 − 출근).
+ * 병가·연차·무급 모두 차감. 주휴(스케줄·휴가 없음)는 대상 아님. 출근 0건이면 0.
  */
 export function countSalesBonusAbsenceDays(params: {
   store: string
@@ -267,19 +277,22 @@ export function countSalesBonusAbsenceDays(params: {
 
   const schedule = lookupSet(params.ctx.scheduleDatesByKey, keys)
   const present = lookupSet(params.ctx.presentDatesByKey, keys)
-  const paidLeave = lookupSet(params.ctx.paidLeaveDatesByKey, keys)
+  const leave = lookupSet(params.ctx.leaveDatesByKey, keys)
 
   if (present.size === 0) return 0
 
   const join = (params.joinDate || '').slice(0, 10)
   const resign = (params.resignDate || '').slice(0, 10)
+  const candidate = new Set<string>()
+  for (const ds of schedule) candidate.add(ds)
+  for (const ds of leave) candidate.add(ds)
+
   let n = 0
-  for (const ds of schedule) {
+  for (const ds of candidate) {
     if (ds < params.startStr || ds > params.endStr) continue
     if (join && ds < join) continue
     if (resign && ds > resign) continue
     if (present.has(ds)) continue
-    if (paidLeave.has(ds)) continue
     n += 1
   }
   return n

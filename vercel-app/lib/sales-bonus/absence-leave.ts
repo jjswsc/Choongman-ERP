@@ -1,17 +1,16 @@
 /**
- * 매출 보너스 결근 패널티 — 면제(제외) 휴가.
+ * 매출 보너스 결근 패널티 — 휴가 면제 없음.
  * 주 6일 근무 + 1일 휴식: 휴식일은 스케줄(plan_in/out)이 없으면 애초에 결근 대상이 아님.
- * 승인 휴가 중 아래만 결근에서 제외. 그 외(무단·무급 등)는 패널티.
+ * 승인된 병가·연차·무급·ลากิจ 등 모든 휴가는 결근으로 차감(승인 여부만 인정, 종류 면제 없음).
+ * 휴가 승인 시 스케줄이 삭제되므로, 승인 휴가일은 스케줄과 별도로 결근에 가산한다.
  */
-const EXCUSED_LEAVE_RE =
-  /연차|반차|병가|휴가|annual|half|sick|leave|ลากิจ|lakij|ลาป่วย|พักร้อน/i
 
-const UNPAID_LEAVE_RE = /무급|unpaid/i
+/** @deprecated 면제 없음 — 항상 false. 호출부 호환용 */
+export function isSalesBonusExcusedLeaveType(_type: string | null | undefined): boolean {
+  return false
+}
 
-/** 병가·연차/반차/휴가·ลากิจ 등 — 결근 패널티에서 제외 */
-export function isSalesBonusExcusedLeaveType(type: string | null | undefined): boolean {
-  const t = String(type || '').trim()
-  if (!t) return false
-  if (UNPAID_LEAVE_RE.test(t)) return false
-  return EXCUSED_LEAVE_RE.test(t)
+/** 승인 휴가일이면 결근 가산 대상(종류 무관) */
+export function isSalesBonusPenaltyLeaveType(type: string | null | undefined): boolean {
+  return String(type || '').trim().length > 0
 }

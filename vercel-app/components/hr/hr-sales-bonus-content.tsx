@@ -401,6 +401,7 @@ export function HrSalesBonusContent() {
         basePerPerson: st.employees[0]?.result.baseAmount ?? 0,
         period: st.period,
         progress: prog,
+        tiersConfigured: (st.settings.tiers || []).length > 0,
       }
     })
   }, [previewStores, labelOf])
@@ -754,7 +755,11 @@ export function HrSalesBonusContent() {
                               ฿{fmtBaht(r.bonusSum)}
                             </td>
                             <td className="p-2">
-                              {r.progress.next ? (
+                              {!r.tiersConfigured ? (
+                                <span className="text-xs text-amber-700 dark:text-amber-300">
+                                  {t("hrSalesBonus_tiers_unset")}
+                                </span>
+                              ) : r.progress.next ? (
                                 <div className="space-y-1">
                                   <div className="flex justify-between text-[10px] text-muted-foreground">
                                     <span>฿{fmtBaht(r.progress.next.threshold)}</span>
@@ -1291,6 +1296,9 @@ export function HrSalesBonusContent() {
                           })
                         }
                       />
+                      <p className="text-[11px] text-muted-foreground leading-snug">
+                        {t("hrSalesBonus_penalty_hint")}
+                      </p>
                     </div>
                     <div className="space-y-1.5">
                       <Label>{t("hrSalesBonus_mgr_mult")}</Label>

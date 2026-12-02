@@ -29,7 +29,7 @@ export const CHOONGMAN_POSTER_SALES_BONUS_BASES: ReadonlyArray<{
   baseTarget: number
   staffCountNote: number
 }> = [
-  { storeCode: 'CM The Street', label: 'The Street', baseTarget: 1_600_000, staffCountNote: 15 },
+  { storeCode: 'CM The street', label: 'The Street', baseTarget: 1_600_000, staffCountNote: 15 },
   { storeCode: 'CM Silom', label: 'Silom', baseTarget: 1_700_000, staffCountNote: 14 },
   { storeCode: 'CM Ekkamai', label: 'At Ekkamai', baseTarget: 1_200_000, staffCountNote: 10 },
   { storeCode: 'CM Future Park', label: 'Future Park', baseTarget: 900_000, staffCountNote: 10 },
