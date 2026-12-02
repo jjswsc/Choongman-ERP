@@ -283,6 +283,7 @@ export const API_PATH_RULES: ReadonlyArray<{ prefix: string; module: SaasModuleK
   { prefix: "/api/getMyDailyPlan", module: "store_ops" },
   { prefix: "/api/updateDailyPlanItem", module: "store_ops" },
   { prefix: "/api/closeDailyPlan", module: "store_ops" },
+  { prefix: "/api/store/reopen-daily-plan", module: "store_ops" },
   { prefix: "/api/getDailyPlanBoard", module: "store_ops" },
   { prefix: "/api/getDailyPlanTimeSummary", module: "store_ops" },
   { prefix: "/api/getDailyPlanScoreSummary", module: "store_ops" },

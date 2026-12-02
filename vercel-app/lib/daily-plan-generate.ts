@@ -853,3 +853,18 @@ export function selectCarryItems<T extends { source: string; status: string }>(i
     (i) => (i.source === "hq_task" || i.source === "carry") && (i.status === "todo" || i.status === "doing")
   )
 }
+
+/**
+ * 마감 취소 시 내일 표에서 지울 수 있는 이월 항목.
+ * 손대지 않은(todo) carry만 — 이미 시작·완료한 건 남긴다.
+ */
+export function selectRemovableCarriedForwardItems<
+  T extends { id: number; source: string; status: string; refId?: string; ref_id?: string },
+>(tomorrowItems: T[], sourceItemIds: Array<number | string>): T[] {
+  const keys = new Set(sourceItemIds.map((id) => String(id)))
+  return tomorrowItems.filter((i) => {
+    if (i.source !== "carry" || i.status !== "todo") return false
+    const ref = String(i.refId ?? i.ref_id ?? "").trim()
+    return !!ref && keys.has(ref)
+  })
+}

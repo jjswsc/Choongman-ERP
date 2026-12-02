@@ -56,6 +56,8 @@ const API_MESSAGE_TO_KEY: Record<string, string> = {
   "오늘 이후 날짜만 배정할 수 있습니다.": "dp_msg_future_only_assign",
   "직원을 찾을 수 없습니다.": "dp_msg_employee_not_found",
   "마감된 일정표입니다.": "dp_err_closed",
+  "마감 취소는 당일 또는 전날 근무 그레이스 시간 안에만 가능합니다.": "dp_err_reopen_window",
+  "마감된 일정표만 취소할 수 있습니다.": "dp_err_reopen_not_closed",
   "일정표를 만들 수 없습니다.": "dp_msg_plan_create_fail",
   "일정을 만들지 못했습니다.": "dp_msg_plan_create_fail",
   "이름을 입력해 주세요.": "dp_msg_name_required",

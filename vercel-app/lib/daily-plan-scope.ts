@@ -168,6 +168,16 @@ export function canViewDailyPlan(scope: DailyPlanScope, plan: DailyPlanViewLite)
 }
 
 /**
+ * 마감 취소 — 본인 표, 또는 조회 가능한 범위의 매니저·SV·본사.
+ * (날짜 창·status 검사는 서버 reopen 로직에서 별도)
+ */
+export function canReopenDailyPlan(scope: DailyPlanScope, plan: DailyPlanViewLite): boolean {
+  if (!canViewDailyPlan(scope, plan)) return false
+  if (isOwnDailyPlan(scope, plan)) return true
+  return scope.office || scope.supervisor || scope.storeLead
+}
+
+/**
  * 일정 삭제·취소·이동.
  * 배정 권한과 같되, 직원 본인 일정은 빼지 못한다. 매니저·SV·본사만.
  */

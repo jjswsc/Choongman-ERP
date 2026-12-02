@@ -24,6 +24,7 @@ import {
   routineItemAppliesToEmployee,
   selectActionsForPlan,
   selectCarryItems,
+  selectRemovableCarriedForwardItems,
   summarizePlanItems,
   type OpenActionLite,
   type RoutineTemplate,
@@ -579,6 +580,15 @@ describe("summary and work log", () => {
       { source: "routine", status: "todo" },
     ]
     expect(selectCarryItems(rows)).toHaveLength(2)
+  })
+  it("reopen removes only untouched carry copies", () => {
+    const tomorrow = [
+      { id: 1, source: "carry", status: "todo", ref_id: "10" },
+      { id: 2, source: "carry", status: "doing", ref_id: "11" },
+      { id: 3, source: "carry", status: "todo", ref_id: "99" },
+      { id: 4, source: "routine", status: "todo", ref_id: "10" },
+    ]
+    expect(selectRemovableCarriedForwardItems(tomorrow, [10, 11]).map((i) => i.id)).toEqual([1])
   })
   it("computes actual minutes from start time, else estimate", () => {
     const start = "2026-10-08T02:00:00.000Z"

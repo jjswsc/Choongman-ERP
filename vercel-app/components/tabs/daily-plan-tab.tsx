@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, ChevronDown, ChevronUp, Copy, Lock, Plus, RefreshCw } from "lucide-react"
+import { ArrowLeft, ChevronDown, ChevronUp, Copy, Lock, Plus, RefreshCw, Undo2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -11,20 +11,35 @@ import { translateApiMessage } from "@/lib/translate-api-message"
 import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
-import { getBangkokTodayDateString } from "@/lib/bangkok-time"
+import { getBangkokDateTimeString, getBangkokTodayDateString } from "@/lib/bangkok-time"
 import { useStoreView } from "@/lib/store-view-context"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
 import {
   closeDailyPlan,
   getDailyPlanTeam,
   getMyDailyPlan,
+  reopenDailyPlan,
   saveDailyPlanAssignment,
+  type DailyPlan,
   type DailyPlanBundle,
   type DailyPlanItem,
   type DailyPlanTeamMember,
 } from "@/lib/api-client"
 import { buildDailyPlanLineText, dailyPlanLabelers, dailyPlanLinkHref, minutesLabel } from "@/lib/daily-plan-i18n"
+import { canReopenClosedDailyPlanByDate, hmToMin } from "@/lib/daily-plan-timeline"
 import { DailyPlanItems, type DailyPlanLinkKind } from "@/components/daily-plan/daily-plan-items"
+
+function planCanShowReopen(plan: DailyPlan): boolean {
+  if (plan.status !== "closed") return false
+  const nowMin = hmToMin(getBangkokDateTimeString().slice(11, 16)) ?? 0
+  return canReopenClosedDailyPlanByDate({
+    planDate: plan.plan_date,
+    todayYmd: getBangkokTodayDateString(),
+    nowMin,
+    shiftIn: plan.shift_in,
+    shiftOut: plan.shift_out,
+  })
+}
 
 function teamMemberMatchesViewStore(memberStore: string, viewStore: string | null): boolean {
   const selected = String(viewStore || "").trim()
@@ -109,6 +124,7 @@ export function DailyPlanTab({ onNavigate }: { onNavigate?: (tab: string) => voi
   const [notReady, setNotReady] = useState(false)
   const [showTomorrow, setShowTomorrow] = useState(false)
   const [closing, setClosing] = useState(false)
+  const [reopening, setReopening] = useState(false)
   const [canManageTeam, setCanManageTeam] = useState(false)
   const [teamMembers, setTeamMembers] = useState<DailyPlanTeamMember[]>([])
   const [view, setView] = useState<ViewMode>("mine")
@@ -197,6 +213,22 @@ export function DailyPlanTab({ onNavigate }: { onNavigate?: (tab: string) => voi
       await load()
     } finally {
       setClosing(false)
+    }
+  }
+
+  const onReopen = async (planId: number, after: () => Promise<void>) => {
+    if (!(await appConfirm(t("dp_reopen_confirm")))) return
+    setReopening(true)
+    try {
+      const res = await reopenDailyPlan(planId)
+      if (!res.success || !res.result) {
+        await appAlert(res.messageKey ? t(res.messageKey) : translateApiMessage(res.message, t) || t("dp_save_fail"))
+        return
+      }
+      await appAlert(t("dp_reopen_done").replace("{removed}", String(res.result.carryRemoved)))
+      await after()
+    } finally {
+      setReopening(false)
     }
   }
 
@@ -324,6 +356,17 @@ export function DailyPlanTab({ onNavigate }: { onNavigate?: (tab: string) => voi
             onChanged={() => void refreshMember()}
             onLink={onLink}
           />
+          {memberBundle.plan.status === "closed" && planCanShowReopen(memberBundle.plan) ? (
+            <Button
+              className="w-full"
+              variant="outline"
+              disabled={reopening}
+              onClick={() => void onReopen(memberBundle.plan.id, refreshMember)}
+            >
+              <Undo2 className="mr-1 h-4 w-4" />
+              {t("dp_btn_reopen_plan")}
+            </Button>
+          ) : null}
         </>
       ) : null}
 
@@ -424,10 +467,23 @@ export function DailyPlanTab({ onNavigate }: { onNavigate?: (tab: string) => voi
               {today.plan.status === "cancelled" ? (
                 <p className="rounded bg-muted p-2 text-center text-xs text-muted-foreground">{t("dp_cancelled_note")}</p>
               ) : today.plan.status === "closed" ? (
-                <p className="flex items-center justify-center gap-1 rounded bg-muted p-2 text-xs text-muted-foreground">
-                  <Lock className="h-3 w-3" />
-                  {t("dp_closed_note")}
-                </p>
+                <div className="space-y-2">
+                  <p className="flex items-center justify-center gap-1 rounded bg-muted p-2 text-xs text-muted-foreground">
+                    <Lock className="h-3 w-3" />
+                    {t("dp_closed_note")}
+                  </p>
+                  {planCanShowReopen(today.plan) ? (
+                    <Button
+                      className="w-full"
+                      variant="outline"
+                      disabled={reopening}
+                      onClick={() => void onReopen(today.plan.id, load)}
+                    >
+                      <Undo2 className="mr-1 h-4 w-4" />
+                      {t("dp_btn_reopen_plan")}
+                    </Button>
+                  ) : null}
+                </div>
               ) : (
                 <Button className="w-full" variant="secondary" disabled={closing} onClick={() => void onClose()}>
                   <Lock className="mr-1 h-4 w-4" />

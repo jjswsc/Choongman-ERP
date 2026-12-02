@@ -184,6 +184,27 @@ export function shouldKeepOvernightPlan(params: {
 }
 
 /**
+ * 마감 취소 허용 창 — 당일(방콕) 또는 전날 표의 야간·그레이스(익일 08:59, 야간은 더 길 수 있음).
+ * YMD ±1은 UTC 자정 기준(달력 날짜 문자열만 다루므로 충분).
+ */
+export function canReopenClosedDailyPlanByDate(params: {
+  planDate: string
+  todayYmd: string
+  nowMin: number
+  shiftIn?: string
+  shiftOut?: string
+}): boolean {
+  const planDate = String(params.planDate || "").trim()
+  const today = String(params.todayYmd || "").trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(planDate) || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return false
+  if (planDate === today) return true
+  const [y, m, d] = today.split("-").map(Number)
+  const yday = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10)
+  if (planDate !== yday) return false
+  return previousDayPlanStillActive(params.shiftIn || "", params.shiftOut || "", params.nowMin)
+}
+
+/**
  * 야간 표 타임라인은 22:00부터 24:00+로 이어진다.
  * 다음날 아침 벽시계(00:00–11:59)는 비교용으로 24시간을 더한다.
  */

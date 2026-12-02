@@ -5,6 +5,7 @@ import {
   canDismissDailyPlan,
   canEditRoutineTemplate,
   canListDailyPlanCandidate,
+  canReopenDailyPlan,
   canViewDailyPlan,
   canViewRoutineTemplate,
   resolveDailyPlanScope,
@@ -150,5 +151,41 @@ describe('canDismissDailyPlan — staff', () => {
       auth({ store: 'CM Silom', name: 'Staff', role: 'staff', employeeId: 50 })
     )
     expect(canDismissDailyPlan(scope, { role: 'staff', store: 'CM Silom', employeeId: 50 })).toBe(false)
+  })
+})
+
+describe('canReopenDailyPlan', () => {
+  it('allows own closed plan and Silom manager for store staff', () => {
+    const staff = resolveDailyPlanScope(
+      auth({ store: 'CM Silom', name: 'Staff', role: 'staff', employeeId: 50 })
+    )
+    expect(
+      canReopenDailyPlan(staff, {
+        employee_id: 50,
+        employee_name: 'Staff',
+        employee_store: 'CM Silom',
+        store_name: 'CM Silom',
+      })
+    ).toBe(true)
+    expect(
+      canReopenDailyPlan(staff, {
+        employee_id: 99,
+        employee_name: 'Other',
+        employee_store: 'CM Silom',
+        store_name: 'CM Silom',
+      })
+    ).toBe(false)
+
+    const manager = resolveDailyPlanScope(
+      auth({ store: 'CM Silom', name: 'Pimpakarn', role: 'manager', employeeId: 101 })
+    )
+    expect(
+      canReopenDailyPlan(manager, {
+        employee_id: 50,
+        employee_name: 'Staff',
+        employee_store: 'CM Silom',
+        store_name: 'CM Silom',
+      })
+    ).toBe(true)
   })
 })

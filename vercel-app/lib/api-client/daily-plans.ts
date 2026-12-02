@@ -191,6 +191,26 @@ export async function closeDailyPlan(planId: number) {
   return (await res.json()) as { success?: boolean; message?: string; messageKey?: string; result?: CloseDailyPlanResult }
 }
 
+export type ReopenDailyPlanResult = {
+  planId: number
+  carryRemoved: number
+  carryKept: number
+}
+
+export async function reopenDailyPlan(planId: number) {
+  const res = await apiFetch("/api/store/reopen-daily-plan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ planId }),
+  })
+  return (await res.json()) as {
+    success?: boolean
+    message?: string
+    messageKey?: string
+    result?: ReopenDailyPlanResult
+  }
+}
+
 export type DailyPlanBoardRow = DailyPlan & {
   total: number
   done: number

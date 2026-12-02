@@ -3,7 +3,7 @@
 > 이 파일은 `npm run api:inventory`로 생성합니다. 직접 수정하지 마세요.
 > 신규 라우트 규칙: [`.cursor/rules/api-route-conventions.mdc`](../../.cursor/rules/api-route-conventions.mdc) · 검사: `npm run api:check`
 
-- 라우트 수: **934**
+- 라우트 수: **935**
 - 도메인 그룹 수: **178** (평면 camelCase 라우트는 이름에서 동사를 뗀 첫 단어로 추정)
 - 외부 호출(웹훅·크론): **23** — 경로 변경 금지
 
@@ -40,7 +40,7 @@
 - [pos](#pos) (138)
 - [member-portal](#member-portal) (56)
 - [interior](#interior) (41)
-- [store](#store) (32)
+- [store](#store) (33)
 - [marketing](#marketing) (25)
 - [qr-table](#qr-table) (24)
 - [accounting](#accounting) (20)
@@ -497,6 +497,7 @@
 | `/api/store/dismiss-daily-plans` | POST |  |
 | `/api/store/move-daily-plan` | POST |  |
 | `/api/store/publish-daily-plans` | POST |  |
+| `/api/store/reopen-daily-plan` | POST |  |
 | `/api/storeActionDailyPlan` | GET, POST |  |
 | `/api/storeTaxFilingProfiles` | GET, POST |  |
 | `/api/submitStoreVisit` | POST |  |

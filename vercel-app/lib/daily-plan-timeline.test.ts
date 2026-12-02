@@ -8,6 +8,7 @@ import {
   overnightShiftEndMin,
   planDayStart,
   planMayContinuePastMidnight,
+  canReopenClosedDailyPlanByDate,
   previousDayPlanStillActive,
   shouldKeepOvernightPlan,
   suggestVisitStores,
@@ -200,6 +201,41 @@ describe("야간 근무표 — 자정 이후에도 출근일 표를 유지", () 
         yesterdayStatus: "cancelled",
         shiftIn: "14:00",
         shiftOut: "23:00",
+      })
+    ).toBe(false)
+  })
+
+  it("마감 취소 창 — 당일 또는 전날 그레이스만", () => {
+    expect(
+      canReopenClosedDailyPlanByDate({
+        planDate: "2026-12-02",
+        todayYmd: "2026-12-02",
+        nowMin: at("14:00"),
+      })
+    ).toBe(true)
+    expect(
+      canReopenClosedDailyPlanByDate({
+        planDate: "2026-12-01",
+        todayYmd: "2026-12-02",
+        nowMin: at("08:59"),
+        shiftIn: "11:00",
+        shiftOut: "22:00",
+      })
+    ).toBe(true)
+    expect(
+      canReopenClosedDailyPlanByDate({
+        planDate: "2026-12-01",
+        todayYmd: "2026-12-02",
+        nowMin: at("09:00"),
+        shiftIn: "11:00",
+        shiftOut: "22:00",
+      })
+    ).toBe(false)
+    expect(
+      canReopenClosedDailyPlanByDate({
+        planDate: "2026-11-30",
+        todayYmd: "2026-12-02",
+        nowMin: at("10:00"),
       })
     ).toBe(false)
   })

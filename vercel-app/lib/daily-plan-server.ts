@@ -10,6 +10,7 @@ import {
   canDismissDailyPlan,
   canEditRoutineTemplate,
   canListDailyPlanCandidate,
+  canReopenDailyPlan,
   canViewDailyPlan,
   canViewRoutineTemplate,
   dailyPlanScopeFilter,
@@ -25,6 +26,7 @@ export {
   canDismissDailyPlan,
   canEditRoutineTemplate,
   canListDailyPlanCandidate,
+  canReopenDailyPlan,
   canViewDailyPlan,
   canViewRoutineTemplate,
   dailyPlanScopeFilter,
@@ -41,7 +43,7 @@ import {
   supabaseUpdateByFilterReturning,
 } from '@/lib/supabase-server'
 import { primaryAreaForDisplay } from '@/lib/schedule-area'
-import { getBangkokTodayDateString } from '@/lib/bangkok-time'
+import { getBangkokDateTimeString, getBangkokTodayDateString } from '@/lib/bangkok-time'
 import { resolveWorkLogEmployeeById } from '@/lib/work-log-name-server'
 import { workLogStoredNameFromEmployeeMaster } from '@/lib/work-log-name'
 import { writeWorkLogAudit } from '@/lib/work-log-audit'
@@ -60,7 +62,12 @@ import {
   type SaasTenantScope,
 } from '@/lib/saas-tenant-scope'
 import { isLegacyChoongmanErpSupabase } from '@/lib/erp-legacy-supabase'
-import { DAILY_PLAN_DEFAULT_TRAVEL_MINUTES, suggestVisitStores } from '@/lib/daily-plan-timeline'
+import {
+  DAILY_PLAN_DEFAULT_TRAVEL_MINUTES,
+  canReopenClosedDailyPlanByDate,
+  hmToMin,
+  suggestVisitStores,
+} from '@/lib/daily-plan-timeline'
 import {
   addDaysYmdUtc,
   buildDailyPlanItems,
@@ -74,6 +81,7 @@ import {
   planItemDraftKey,
   dailyPlanDismissBlock,
   selectCarryItems,
+  selectRemovableCarriedForwardItems,
   summarizePlanItems,
   type DailyPlanCancelReason,
   type DailyPlanDismissItem,
@@ -1607,6 +1615,94 @@ export async function closeDailyPlan(plan: DailyPlanRow, opts: { actor: string; 
     workLogId: workLogId || '',
     carried,
   }
+}
+
+export type ReopenPlanResult = {
+  planId: number
+  carryRemoved: number
+  carryKept: number
+}
+
+/**
+ * 마감 취소 — status=planned, closed_at 비움.
+ * 내일 표의 손대지 않은(carry·todo) 이월만 회수. work_log 는 유지(재마감 시 덮어씀).
+ */
+export async function reopenDailyPlan(
+  plan: DailyPlanRow,
+  opts: { actor: string; todayYmd?: string; nowMin?: number }
+): Promise<ReopenPlanResult> {
+  if (plan.status !== 'closed') {
+    const err = new Error('not_closed')
+    ;(err as Error & { code?: string }).code = 'not_closed'
+    throw err
+  }
+  const today = opts.todayYmd || getBangkokTodayDateString()
+  const nowMin =
+    opts.nowMin ??
+    (hmToMin(getBangkokDateTimeString().slice(11, 16)) ?? 0)
+  if (
+    !canReopenClosedDailyPlanByDate({
+      planDate: plan.plan_date,
+      todayYmd: today,
+      nowMin,
+      shiftIn: plan.shift_in,
+      shiftOut: plan.shift_out,
+    })
+  ) {
+    const err = new Error('reopen_window')
+    ;(err as Error & { code?: string }).code = 'reopen_window'
+    throw err
+  }
+
+  const now = new Date().toISOString()
+  await supabaseUpdateByFilter('daily_plans', `id=eq.${plan.id}`, {
+    status: 'planned',
+    closed_at: null,
+    updated_at: now,
+  })
+
+  let carryRemoved = 0
+  let carryKept = 0
+  try {
+    const items = await getDailyPlanItems(plan.id)
+    const carrySources = selectCarryItems(items)
+    const sourceIds = carrySources.map((i) => i.id)
+    if (sourceIds.length > 0) {
+      const next = await getDailyPlanFor(addDaysYmdUtc(plan.plan_date, 1), plan.employee_id)
+      if (next && next.status !== 'closed' && next.status !== 'cancelled') {
+        const nextItems = await getDailyPlanItems(next.id)
+        const removable = selectRemovableCarriedForwardItems(nextItems, sourceIds)
+        const removableIds = new Set(removable.map((i) => i.id))
+        carryRemoved = removable.length
+        carryKept = nextItems.filter(
+          (i) =>
+            i.source === 'carry' &&
+            sourceIds.some((id) => String(id) === String(i.ref_id)) &&
+            !removableIds.has(i.id)
+        ).length
+        if (removable.length > 0) {
+          await supabaseDeleteByFilter(
+            'daily_plan_items',
+            `id=in.(${removable.map((i) => i.id).join(',')})`
+          )
+          const left = nextItems.filter((i) => !removableIds.has(i.id))
+          const est = summarizePlanItems(left.map(planItemLite)).estTotal
+          await supabaseUpdateByFilter('daily_plans', `id=eq.${next.id}`, {
+            est_total: est,
+            updated_at: now,
+          })
+        }
+      }
+    }
+  } catch (e) {
+    console.warn(
+      'daily plan reopen carry cleanup failed:',
+      opts.actor,
+      e instanceof Error ? e.message : e
+    )
+  }
+
+  return { planId: plan.id, carryRemoved, carryKept }
 }
 
 function isDailyPlanCancelSchemaError(e: unknown): boolean {
