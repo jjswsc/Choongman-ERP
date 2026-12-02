@@ -91,7 +91,6 @@ export function HrSalesBonusBatchPanel() {
     [stores]
   )
 
-  const [companyKey, setCompanyKey] = useState("S&J Global")
   const [storeCode, setStoreCode] = useState(ALL_STORES)
   const [salesMonth, setSalesMonth] = useState(currentMonthYm)
   const [payDate, setPayDate] = useState(() => defaultPayDateForSalesMonth(currentMonthYm()))
@@ -209,7 +208,6 @@ export function HrSalesBonusBatchPanel() {
       let last: { batch: SalesBonusBatchDto; lines: SalesBonusLineDto[] } | null = null
       for (const st of targetStores) {
         last = await saveSalesBonusBatchDraft({
-          companyKey,
           storeCode: st,
           salesMonth,
           payDate,
@@ -401,11 +399,7 @@ export function HrSalesBonusBatchPanel() {
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="space-y-1.5">
-          <Label>{tt("hrSalesBonus_company", "회사")}</Label>
-          <Input value={companyKey} onChange={(e) => setCompanyKey(e.target.value)} />
-        </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-1.5">
           <Label>{tt("hrSalesBonus_store", "매장")}</Label>
           <Select value={storeCode} onValueChange={setStoreCode}>
