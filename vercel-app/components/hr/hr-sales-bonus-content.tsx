@@ -155,6 +155,8 @@ export function HrSalesBonusContent() {
   const [storeEmployees, setStoreEmployees] = useState<{ id: number; name: string; role: string }[]>(
     []
   )
+  /** 직원 id → 표시명 (매장별 지정자 확인용) */
+  const [empNameById, setEmpNameById] = useState<Record<number, string>>({})
   const [statsFrom, setStatsFrom] = useState(() => {
     const m = currentPayrollMonthLabel()
     const [y, mo] = m.split("-").map(Number)
@@ -195,6 +197,43 @@ export function HrSalesBonusContent() {
   useEffect(() => {
     void loadSettingsList()
   }, [loadSettingsList])
+
+  /** 전 매장 직원 이름 맵 — 설정 개요·지정자 표시 */
+  useEffect(() => {
+    if (!auth?.store) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const res = await getAdminEmployeeList({
+          userStore: auth.store || "Office",
+          userRole: auth.role || "admin",
+          status: "active",
+        })
+        if (cancelled) return
+        const map: Record<number, string> = {}
+        for (const e of res.list || []) {
+          const id = Math.floor(Number(e.row) || 0)
+          const name = String(e.name || "").trim()
+          if (id > 0 && name) map[id] = name
+        }
+        setEmpNameById(map)
+      } catch {
+        if (!cancelled) setEmpNameById({})
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [auth?.store, auth?.role])
+
+  const designeeLabel = useCallback(
+    (employeeId: number | null | undefined) => {
+      const id = employeeId != null ? Math.floor(Number(employeeId)) : 0
+      if (!id) return ""
+      return empNameById[id] || `#${id}`
+    },
+    [empNameById]
+  )
 
   const loadSettings = useCallback(
     async (storeCode: string) => {
@@ -239,16 +278,20 @@ export function HrSalesBonusContent() {
           pageSize: 500,
         })
         if (cancelled) return
-        setStoreEmployees(
-          (res.list || [])
-            .map((e) => ({
-              id: Math.floor(Number(e.row) || 0),
-              name: String(e.name || "").trim(),
-              role: String(e.role || e.job || "").trim(),
-            }))
-            .filter((e) => e.id > 0 && e.name)
-            .sort((a, b) => a.name.localeCompare(b.name))
-        )
+        const mapped = (res.list || [])
+          .map((e) => ({
+            id: Math.floor(Number(e.row) || 0),
+            name: String(e.name || "").trim(),
+            role: String(e.role || e.job || "").trim(),
+          }))
+          .filter((e) => e.id > 0 && e.name)
+          .sort((a, b) => a.name.localeCompare(b.name))
+        setStoreEmployees(mapped)
+        setEmpNameById((prev) => {
+          const next = { ...prev }
+          for (const e of mapped) next[e.id] = e.name
+          return next
+        })
       } catch {
         if (!cancelled) setStoreEmployees([])
       }
@@ -389,6 +432,12 @@ export function HrSalesBonusContent() {
         ? st.employees[0].result.appliedTiers
         : st.settings.tiers.filter((tier) => st.salesTotal >= tier.threshold)
       const prog = nextTierProgress(st.salesTotal, st.settings.tiers)
+      const designeeEmp = st.employees.find((e) => e.result.isDoubleBonusDesignee)
+      const designeeId = st.settings.doubleBonusEmployeeId
+      const designeeName =
+        designeeEmp?.name ||
+        (designeeId ? designeeLabel(designeeId) : "") ||
+        ""
       return {
         storeCode: st.storeCode,
         label: labelOf(st.storeCode),
@@ -402,9 +451,11 @@ export function HrSalesBonusContent() {
         period: st.period,
         progress: prog,
         tiersConfigured: (st.settings.tiers || []).length > 0,
+        designeeName,
+        designeeMult: st.settings.managerMultiplier,
       }
     })
-  }, [previewStores, labelOf])
+  }, [previewStores, labelOf, designeeLabel])
 
   const periodLabel = previewStores[0]?.period
     ? `${previewStores[0].period.start} ~ ${previewStores[0].period.end}`
@@ -717,6 +768,7 @@ export function HrSalesBonusContent() {
                         <tr className="border-b bg-muted/50 text-left text-muted-foreground">
                           <th className="p-2 font-medium">{t("hrSalesBonus_col_store")}</th>
                           <th className="p-2 font-medium">{t("hrSalesBonus_status")}</th>
+                          <th className="p-2 font-medium">{t("hrSalesBonus_col_designee")}</th>
                           <th className="p-2 font-medium text-right">{t("hrSalesBonus_sales_total")}</th>
                           <th className="p-2 font-medium text-right">{t("hrSalesBonus_col_tiers_hit")}</th>
                           <th className="p-2 font-medium text-right">{t("hrSalesBonus_col_base")}</th>
@@ -743,6 +795,20 @@ export function HrSalesBonusContent() {
                                 </Badge>
                               ) : (
                                 <Badge variant="secondary">{t("hrSalesBonus_off")}</Badge>
+                              )}
+                            </td>
+                            <td className="p-2">
+                              {r.designeeName ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <Badge className="bg-violet-600 hover:bg-violet-600 text-[10px] px-1.5 py-0">
+                                    {t("hrSalesBonus_designee_badge")} ×{r.designeeMult}
+                                  </Badge>
+                                  <span className="text-sm">{r.designeeName}</span>
+                                </span>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  {t("hrSalesBonus_designee_none_short")}
+                                </span>
                               )}
                             </td>
                             <td className="p-2 text-right tabular-nums">฿{fmtBaht(r.salesTotal)}</td>
@@ -1252,8 +1318,24 @@ export function HrSalesBonusContent() {
                               {e.role ? ` (${e.role})` : ""}
                             </SelectItem>
                           ))}
+                          {settings.doubleBonusEmployeeId &&
+                          !storeEmployees.some((e) => e.id === settings.doubleBonusEmployeeId) ? (
+                            <SelectItem value={String(settings.doubleBonusEmployeeId)}>
+                              {designeeLabel(settings.doubleBonusEmployeeId)}
+                            </SelectItem>
+                          ) : null}
                         </SelectContent>
                       </Select>
+                      {settings.doubleBonusEmployeeId ? (
+                        <p className="text-sm font-medium text-violet-700 dark:text-violet-300">
+                          {t("hrSalesBonus_designee_current").replace(
+                            "{name}",
+                            designeeLabel(settings.doubleBonusEmployeeId)
+                          )}
+                        </p>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">{t("hrSalesBonus_designee_none")}</p>
+                      )}
                       <p className="text-[11px] text-muted-foreground">{t("hrSalesBonus_designee_hint")}</p>
                     </div>
                     <div className="space-y-1.5">
@@ -1427,29 +1509,63 @@ export function HrSalesBonusContent() {
                     <CardDescription>{t("hrSalesBonus_settings_overview_hint")}</CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <div className="flex flex-wrap gap-2">
-                      {settingsList.map((s) => (
-                        <button
-                          key={s.storeCode}
-                          type="button"
-                          onClick={() => setSettingsStore(s.storeCode)}
-                          className={cn(
-                            "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors",
-                            s.storeCode === settingsStore
-                              ? "border-primary bg-primary/10"
-                              : "hover:bg-muted"
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              "h-1.5 w-1.5 rounded-full",
-                              s.enabled ? "bg-emerald-500" : "bg-muted-foreground/40"
-                            )}
-                          />
-                          {labelOf(s.storeCode)}
-                        </button>
-                      ))}
-                    </div>
+                    <AdminTableScroll>
+                      <table className="w-full min-w-[560px] text-sm border-collapse">
+                        <thead>
+                          <tr className="border-b bg-muted/50 text-left text-muted-foreground">
+                            <th className="p-2 font-medium">{t("hrSalesBonus_col_store")}</th>
+                            <th className="p-2 font-medium">{t("hrSalesBonus_status")}</th>
+                            <th className="p-2 font-medium">{t("hrSalesBonus_col_designee")}</th>
+                            <th className="p-2 font-medium text-right">{t("hrSalesBonus_mgr_mult")}</th>
+                            <th className="p-2 font-medium text-right">{t("hrSalesBonus_staff_mult")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {[...settingsList]
+                            .sort((a, b) => a.storeCode.localeCompare(b.storeCode))
+                            .map((s) => {
+                              const name = designeeLabel(s.doubleBonusEmployeeId)
+                              return (
+                                <tr
+                                  key={s.storeCode}
+                                  className={cn(
+                                    "border-b border-border/60 cursor-pointer hover:bg-muted/40",
+                                    s.storeCode === settingsStore && "bg-sky-500/10"
+                                  )}
+                                  onClick={() => setSettingsStore(s.storeCode)}
+                                >
+                                  <td className="p-2 font-medium">{labelOf(s.storeCode)}</td>
+                                  <td className="p-2">
+                                    {s.enabled ? (
+                                      <Badge className="bg-emerald-600 hover:bg-emerald-600">
+                                        {t("hrSalesBonus_on")}
+                                      </Badge>
+                                    ) : (
+                                      <Badge variant="secondary">{t("hrSalesBonus_off")}</Badge>
+                                    )}
+                                  </td>
+                                  <td className="p-2">
+                                    {name ? (
+                                      <span className="inline-flex items-center gap-1.5">
+                                        <Badge className="bg-violet-600 hover:bg-violet-600 text-[10px] px-1.5 py-0">
+                                          {t("hrSalesBonus_designee_badge")}
+                                        </Badge>
+                                        {name}
+                                      </span>
+                                    ) : (
+                                      <span className="text-xs text-muted-foreground">
+                                        {t("hrSalesBonus_designee_none_short")}
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="p-2 text-right tabular-nums">×{s.managerMultiplier}</td>
+                                  <td className="p-2 text-right tabular-nums">×{s.staffMultiplier}</td>
+                                </tr>
+                              )
+                            })}
+                        </tbody>
+                      </table>
+                    </AdminTableScroll>
                   </CardContent>
                 </Card>
               ) : null}
