@@ -2658,7 +2658,7 @@ Only matters the employee must handle personally on a working day:
   pay_duty_rules_save: 'Save duty performance rules',
   pay_duty_performance_allow: 'Duty performance allow',
   pay_explain_duty_off: 'Duty pay linkage off',
-  pay_explain_duty_off_detail: 'Paid only after enabling in Payroll rules. Reference {amount} · grade {grade}',
+  pay_explain_duty_off_detail: 'Paid only after enabling in Payroll rules. Reference {amount} · grade {grade} · score {score}',
   pay_explain_duty_paid: 'Duty performance allowance',
   pay_explain_duty_paid_detail: 'Score {score} · grade {grade} · base {base}×{pct}%',
   pay_explain_duty_no_plan: 'No schedule in period — skip duty allow & diligence gate',

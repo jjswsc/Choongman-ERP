@@ -656,11 +656,11 @@ export function AttendanceManageContent({ readOnly = false }: { readOnly?: boole
                       <SelectItem value="all">{t("noticeFilterAll")}</SelectItem>
                       <SelectItem value="noRecord">{t("att_tab_no_record")}</SelectItem>
                       <SelectItem value="exceptNormal">{t("att_status_except_normal")}</SelectItem>
-                      <SelectItem value="연장">{statusToKey("연장") ? t(statusToKey("연장")!) : "연장"}</SelectItem>
-                      <SelectItem value="지각">{statusToKey("지각") ? t(statusToKey("지각")!) : "지각"}</SelectItem>
+                      <SelectItem value="연장">{t("att_status_overtime")}</SelectItem>
+                      <SelectItem value="지각">{t("att_status_late")}</SelectItem>
                       {uniqueStatuses.filter((s) => s !== "연장" && s !== "지각").map((s) => (
                         <SelectItem key={s} value={s}>
-                          {statusToKey(s) ? t(statusToKey(s)!) : s}
+                          {statusLabel(s, t)}
                         </SelectItem>
                       ))}
                     </SelectContent>

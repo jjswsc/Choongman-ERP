@@ -44,6 +44,7 @@ import { I18N_BASE_LA } from "./i18n-locales/la"
 import { I18N_BASE_KH } from "./i18n-locales/kh"
 import { I18N_BASE_VI } from "./i18n-locales/vi"
 import { I18N_BASE_MS } from "./i18n-locales/ms"
+import { PAYROLL_UI_I18N_BY_LANG, I18N_PAYROLL_UI_EN } from "./i18n-payroll-ui"
 
 export const i18n = {
   ko: I18N_BASE_KO,
@@ -132,7 +133,16 @@ const i18nWithPosBackfill: Record<string, Record<string, string>> = Object.fromE
     const storeAdminPack = STORE_ADMIN_BY_LANG[lang] ?? I18N_STORE_ADMIN_EN
     const marketingHubPack = MARKETING_HUB_BY_LANG[lang] ?? I18N_MARKETING_HUB_EN
     const dailyPlanPack = DAILY_PLAN_I18N_BY_LANG[lang] ?? I18N_DAILY_PLAN_EN
-    const merged = { ...base, ...accountingPack, ...interiorPack, ...storeAdminPack, ...marketingHubPack, ...dailyPlanPack }
+    const payrollUiPack = PAYROLL_UI_I18N_BY_LANG[lang] ?? I18N_PAYROLL_UI_EN
+    const merged = {
+      ...base,
+      ...accountingPack,
+      ...interiorPack,
+      ...storeAdminPack,
+      ...marketingHubPack,
+      ...dailyPlanPack,
+      ...payrollUiPack,
+    }
     const enDict = enOrKoDict()
 
     for (const key of Object.keys(enDict)) {
