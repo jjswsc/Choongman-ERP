@@ -21,12 +21,18 @@ export type WithdrawalFixedAssetFieldsProps = {
   assetSubjectOptions: AccountSubjectItem[]
   getSubjectLabel: (s: AccountSubjectItem) => string
   openQuickAddVendor: (seed?: Partial<QuickAddVendorSeed>) => void
+  payeeAccountHolder: string
+  payeeBankAccountNo: string
+  payeeBankName: string
   payeeCode: string
   payeeManual: boolean
   payeeName: string
   setAccountSubjectId: React.Dispatch<React.SetStateAction<string>>
   setAssetCode: React.Dispatch<React.SetStateAction<string>>
   setAssetName: React.Dispatch<React.SetStateAction<string>>
+  setPayeeAccountHolder: React.Dispatch<React.SetStateAction<string>>
+  setPayeeBankAccountNo: React.Dispatch<React.SetStateAction<string>>
+  setPayeeBankName: React.Dispatch<React.SetStateAction<string>>
   setPayeeCode: React.Dispatch<React.SetStateAction<string>>
   setPayeeManual: React.Dispatch<React.SetStateAction<boolean>>
   setPayeeName: React.Dispatch<React.SetStateAction<string>>
@@ -50,12 +56,18 @@ export function WithdrawalFixedAssetFields({
   assetSubjectOptions,
   getSubjectLabel,
   openQuickAddVendor,
+  payeeAccountHolder,
+  payeeBankAccountNo,
+  payeeBankName,
   payeeCode,
   payeeManual,
   payeeName,
   setAccountSubjectId,
   setAssetCode,
   setAssetName,
+  setPayeeAccountHolder,
+  setPayeeBankAccountNo,
+  setPayeeBankName,
   setPayeeCode,
   setPayeeManual,
   setPayeeName,
@@ -237,6 +249,33 @@ export function WithdrawalFixedAssetFields({
           />
         </div>
       </ExpenseRegisterField>
+      <ExpenseRegisterField label={tt("expensePayeeAccountHolder", "Account holder")}>
+        <Input
+          className="h-9 w-full"
+          value={payeeAccountHolder}
+          onChange={(e) => setPayeeAccountHolder(e.target.value)}
+          placeholder={payeeName || ""}
+        />
+      </ExpenseRegisterField>
+      <ExpenseRegisterField label={tt("expensePayeeBankName", "Bank")}>
+        <Input
+          className="h-9 w-full"
+          value={payeeBankName}
+          onChange={(e) => setPayeeBankName(e.target.value)}
+          placeholder="K-BANK"
+        />
+      </ExpenseRegisterField>
+      <ExpenseRegisterField label={tt("inv_account_no", "Account")}>
+        <Input
+          className="h-9 w-full"
+          value={payeeBankAccountNo}
+          onChange={(e) => setPayeeBankAccountNo(e.target.value)}
+          placeholder={
+            vendors.find((x) => x.code === payeeCode)?.bankAccountNo ||
+            tt("vendorBankAccountPh", "Account number")
+          }
+        />
+      </ExpenseRegisterField>
       <ExpenseRegisterField label={tt("wm_accountSubject", "Account Subject")}>
         <Select
           value={accountSubjectId || "__none__"}
@@ -255,6 +294,12 @@ export function WithdrawalFixedAssetFields({
         </Select>
       </ExpenseRegisterField>
       </ExpenseRegisterFieldRow>
+      <p className="text-[11px] leading-snug text-muted-foreground -mt-1">
+        {tt(
+          "expensePayeeBankRegisterHint",
+          "Saved on this expense for bank transfer. Also updates the vendor master when a vendor is selected."
+        )}
+      </p>
     </ExpenseRegisterSection>
   )
 }
