@@ -47,20 +47,27 @@ export function isExpenseWithdrawAccountSubjectType(type: string | null | undefi
 /** 경비 용도 드롭다운에서 제외 — 현금·이체 GL (1110 Cash Transfer 등) */
 const EXPENSE_WITHDRAW_CODES_HIDDEN = new Set(['1010', '1110'])
 
+function compareAccountSubjectCode(a: AccountSubjectItem, b: AccountSubjectItem): number {
+  return String(a.code || '').localeCompare(String(b.code || ''), 'en', { numeric: true })
+}
+
 export function filterExpenseWithdrawAccountSubjects(
   items: AccountSubjectItem[]
 ): AccountSubjectItem[] {
-  return items.filter((x) => {
-    if (x.isHeader) return false
-    const code = String(x.code || '').trim()
-    if (EXPENSE_WITHDRAW_CODES_HIDDEN.has(code)) return false
-    const t = String(x.type || '').trim().toLowerCase()
-    if (t === 'transfer') return false
-    if (!isExpenseWithdrawAccountSubjectType(t)) return false
-    // 매출원가(cost)는 매입 대금 전용
-    if (t === 'expense' && x.pAndLSection === 'cost') return false
-    return true
-  })
+  return items
+    .filter((x) => {
+      if (x.isHeader) return false
+      const code = String(x.code || '').trim()
+      if (EXPENSE_WITHDRAW_CODES_HIDDEN.has(code)) return false
+      const t = String(x.type || '').trim().toLowerCase()
+      if (t === 'transfer') return false
+      if (!isExpenseWithdrawAccountSubjectType(t)) return false
+      // 매출원가(cost)는 매입 대금 전용
+      if (t === 'expense' && x.pAndLSection === 'cost') return false
+      return true
+    })
+    .slice()
+    .sort(compareAccountSubjectCode)
 }
 
 /** UI SelectGroup용 — 범주 1→5 순, 코드 순 */
@@ -73,7 +80,7 @@ export function groupExpenseWithdrawAccountSubjects(
     items: filtered
       .filter((x) => String(x.type || '').trim().toLowerCase() === type)
       .slice()
-      .sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'en')),
+      .sort(compareAccountSubjectCode),
   })).filter((g) => g.items.length > 0)
 }
 

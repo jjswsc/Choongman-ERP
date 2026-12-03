@@ -25,13 +25,28 @@ describe('account-subject-withdraw-options', () => {
 
   it('allows COA classes 1-5 for withdraw expense picker (excludes cost and transfer)', () => {
     expect(filterExpenseWithdrawAccountSubjects(rows).map((r) => r.code)).toEqual([
-      '5520',
-      '5410',
-      '1490',
       '1460',
+      '1490',
       '2100',
       '3100',
       '4110',
+      '5410',
+      '5520',
+    ])
+  })
+
+  it('sorts expense withdraw subjects by account code', () => {
+    const shuffled = [
+      { id: 1, code: '5421', name: 'Common area', type: 'expense', sortOrder: 1 },
+      { id: 2, code: '1460', name: 'Inventory', type: 'asset', sortOrder: 2 },
+      { id: 3, code: '5491', name: 'Deposit expense', type: 'expense', sortOrder: 3 },
+      { id: 4, code: '1461', name: 'Office Equipment', type: 'asset', sortOrder: 4 },
+    ]
+    expect(filterExpenseWithdrawAccountSubjects(shuffled).map((r) => r.code)).toEqual([
+      '1460',
+      '1461',
+      '5421',
+      '5491',
     ])
   })
 

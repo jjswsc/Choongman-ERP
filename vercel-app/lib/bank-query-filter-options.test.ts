@@ -34,7 +34,7 @@ describe('bank-query-filter-options', () => {
       ],
       revenueAccountOptions: [],
     })
-    expect(rows.map((r) => r.code)).toEqual(['5520', '1490', '2100'])
+    expect(rows.map((r) => r.code)).toEqual(['1490', '2100', '5520'])
   })
 
   it('matches amount filter by absolute value', () => {
