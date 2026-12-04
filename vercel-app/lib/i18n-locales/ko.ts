@@ -5862,10 +5862,10 @@ export const I18N_BASE_KO = {
   pL_orphanLoadDetails: '상세 불러오기',
   acct_bank_orphanPurchaseFilter: '손익 미반영 매입대금',
   acct_bank_orphanPurchaseHint:
-    '매장 손익(2026-10~)에서 매입·비용에 안 잡힌 purchase_payment만 표시합니다. 분류 변경은 행 편집으로 하세요.',
+    '매장 손익(2026-10~)에서 매입·비용에 안 잡힌 매입대금만 표시합니다. 노란 배지는 권장 안내이고, 「연동됨」은 지급·채무 연동이라 별개입니다. 분류 변경은 행 편집으로 하세요.',
   acct_bank_orphanSuggestExpense: '비용 제안',
   acct_bank_orphanSuggestInbound: '입고 제안',
-  acct_bank_orphanSuggestReview: '확인',
+  acct_bank_orphanSuggestReview: '분류 확인',
   pL_purchaseCompositionNoteHq:
     '본사 매입은 외부 거래처 직접입고와, 그 달에 입고가 없는 거래처의 통장 매입 대금입니다. 통장 금액은 인식일이 있으면 그 달, 없으면 출금일입니다. 가맹 매장으로의 창고 출고는 매출(물류 출고)이며 매입이 아닙니다.',
   pL_accountUnclassified: '계정 미지정',

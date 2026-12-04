@@ -5859,10 +5859,10 @@ Only matters the employee must handle personally on a working day:
   pL_orphanLoadDetails: 'Load details',
   acct_bank_orphanPurchaseFilter: 'P&L unposted purchase payments',
   acct_bank_orphanPurchaseHint:
-    'Shows purchase_payment rows not in store P&L purchases/expenses (from 2026-10). Edit category on the row to fix.',
+    'Shows purchase payments not yet in store P&L purchases/expenses (from 2026-10). The yellow badge is a suggestion; Linked status is AP/payment linking and is separate. Edit category on the row to fix.',
   acct_bank_orphanSuggestExpense: 'Expense',
   acct_bank_orphanSuggestInbound: 'Inbound',
-  acct_bank_orphanSuggestReview: 'Review',
+  acct_bank_orphanSuggestReview: 'Check type',
   pL_purchaseCompositionNoteHq:
     'HQ purchases are external-vendor direct inbound plus bank purchase payments for vendors with no inbound that month. Bank amounts use the recognition date when set, otherwise the withdrawal date. Warehouse outbound to franchise stores is revenue, not purchases.',
   pL_accountUnclassified: 'Account not set',

@@ -734,7 +734,10 @@ export function BankTransactionsQueryPanel({
                               </Select>
                             )}
                             {orphanSuggestLabel ? (
-                              <span className="mt-1 inline-flex rounded bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-medium text-amber-950 dark:bg-amber-900/50 dark:text-amber-100">
+                              <span
+                                className="mt-1 inline-flex rounded bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-medium text-amber-950 dark:bg-amber-900/50 dark:text-amber-100"
+                                title={t("acct_bank_orphanPurchaseHint")}
+                              >
                                 {orphanSuggestLabel}
                               </span>
                             ) : null}
@@ -784,10 +787,12 @@ export function BankTransactionsQueryPanel({
                                 </SelectContent>
                               </Select>
                               {r.transType === "withdraw" && cat === "purchase_payment" && r.id ? (
-                                <div className="mt-1 space-y-1" title={t("bankPurchaseWhtHint") || "통장 금액은 실이체입니다. 원천세는 거래처 잔액에서 따로 빠집니다."}>
-                                  <div className="flex items-center gap-1">
+                                <div
+                                  className="mt-1 flex items-center gap-1"
+                                  title={t("bankPurchaseWhtHint") || "통장 금액은 실이체입니다. 원천세는 거래처 잔액에서 따로 빠집니다."}
+                                >
                                   <Input
-                                    className="h-8 w-16 shrink-0 text-sm tabular-nums px-1.5"
+                                    className="h-7 w-10 shrink-0 text-xs tabular-nums px-1"
                                     inputMode="decimal"
                                     aria-label={t("bankPurchaseWhtRate") || "WHT %"}
                                     placeholder="%"
@@ -797,8 +802,9 @@ export function BankTransactionsQueryPanel({
                                     }
                                     onChange={(e) => setQueryRowEdit(r.id!, "withholdingTaxRate", e.target.value)}
                                   />
+                                  <span className="shrink-0 text-[10px] text-muted-foreground">%</span>
                                   <Input
-                                    className="h-8 min-w-0 flex-1 text-sm tabular-nums px-1.5"
+                                    className="h-7 w-[4.5rem] shrink-0 text-xs tabular-nums px-1.5"
                                     inputMode="decimal"
                                     aria-label={t("bankPurchaseWhtAmount") || "WHT"}
                                     placeholder={t("bankPurchaseWhtAmount") || "WHT"}
@@ -816,12 +822,11 @@ export function BankTransactionsQueryPanel({
                                       })
                                     }}
                                   />
-                                  </div>
                                   <Button
                                     type="button"
                                     variant="outline"
                                     size="sm"
-                                    className="h-8 w-full px-2 text-xs"
+                                    className="h-7 shrink-0 px-1.5 text-[10px] leading-none"
                                     onClick={() => {
                                       const rateRaw = edits?.withholdingTaxRate ?? (r.withholdingTaxRate != null ? String(r.withholdingTaxRate) : "3")
                                       const rate = Number(String(rateRaw).replace(/,/g, "")) || 3
