@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildPayableListWithCumulative,
   cumulativeBalanceByVendor,
+  excludeOfficeAttributedPurchaseExpenseClaims,
   filterPayableRowsByStore,
   filterPurchasePayableLedgerRows,
   isPurchasePayableLedgerRow,
@@ -323,5 +324,79 @@ describe('filterPayableRowsByStore', () => {
     ]
     const officeScoped = filterPayableRowsByStore(rows, 'CM Office', m)
     expect(officeScoped).toHaveLength(2)
+  })
+})
+
+describe('excludeOfficeAttributedPurchaseExpenseClaims', () => {
+  it('drops HQ purchase expense bills but keeps store bills, inbound, and payments', () => {
+    const m = maps({
+      locationByInboundId: new Map([
+        [1, 'CM Office'],
+        [2, 'CM Ekkamai'],
+      ]),
+      storeByAccrualId: new Map([
+        [10, 'CM Office'],
+        [11, 'CM Ekkamai'],
+        [12, '입고등록'],
+      ]),
+      storeByBankId: new Map([[9, 'CM Office']]),
+    })
+    const rows: PayableTransactionRow[] = [
+      { id: 1, vendor_code: '1006', ref_type: 'Inbound', ref_id: 1, amount: 19300000, trans_date: '2026-06-01' },
+      {
+        id: 2,
+        vendor_code: '1006',
+        ref_type: 'Expense',
+        expense_accrual_id: 10,
+        amount: 16400000,
+        trans_date: '2026-06-01',
+      },
+      {
+        id: 3,
+        vendor_code: '1006',
+        ref_type: 'Expense',
+        expense_accrual_id: 12,
+        amount: 500000,
+        trans_date: '2026-06-02',
+      },
+      {
+        id: 4,
+        vendor_code: '1079',
+        ref_type: 'Expense',
+        expense_accrual_id: 11,
+        amount: 281074,
+        trans_date: '2026-06-01',
+      },
+      { id: 5, vendor_code: '1079', ref_type: 'Inbound', ref_id: 2, amount: 1000, trans_date: '2026-06-01' },
+      {
+        id: 6,
+        vendor_code: '1006',
+        ref_type: 'Payment',
+        bank_transaction_id: 9,
+        amount: -8000000,
+        trans_date: '2026-06-15',
+      },
+    ]
+    const kept = excludeOfficeAttributedPurchaseExpenseClaims(rows, m)
+    expect(kept.map((r) => r.id).sort((a, b) => Number(a) - Number(b))).toEqual([1, 4, 5, 6])
+    expect(cumulativeBalanceByVendor(kept)).toEqual({
+      '1006': 11300000,
+      '1079': 282074,
+    })
+  })
+
+  it('keeps unattributed expense rows (no store to classify as HQ)', () => {
+    const m = maps({})
+    const rows: PayableTransactionRow[] = [
+      {
+        id: 1,
+        vendor_code: '1008',
+        ref_type: 'Expense',
+        expense_accrual_id: 99,
+        amount: 1000,
+        trans_date: '2026-06-01',
+      },
+    ]
+    expect(excludeOfficeAttributedPurchaseExpenseClaims(rows, m)).toHaveLength(1)
   })
 })

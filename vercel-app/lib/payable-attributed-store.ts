@@ -88,7 +88,9 @@ export type PurchasePayableLedgerFilterOptions = {
  * 미지급금(매입) 원장 — 입고·매입 지급·기초이월만.
  * - 발주(PO)는 제외: 매입채무는 입고(검수 완료) 기준으로 확정한다(회계 규칙). 발주 미지급 행이 입고와
  *   같이 남으면 이중 계상되므로, 발주는 미지급금에 넣지 않는다(발주 예정은 발주 관리에서 확인).
- * - 일반 경비·급여 지출발생은 제외. 매입대금·매입선급 지출 발생(청구)과 그 지급은 포함한다.
+ * - 일반 경비·급여 지출발생은 제외. 매장 매입대금·매입선급 지출 발생(청구)과 그 지급은 포함한다.
+ * - 본사(CM Office) 귀속 매입 지출발생 청구는 제외: 창고 입고와 이중 계상된다. 지급(Payment)은 유지.
+ *   (매장 직접 매입 청구·지급 상계는 유지 — 2026-10-05 de2f352d 취지)
  */
 export function isPurchasePayableLedgerRow(
   r: PayableTransactionRow,
@@ -508,15 +510,32 @@ export async function loadPayableTransactionsToEnd(params: {
   return dedupePayablePaymentLedgerRows(dedupeInboundPayableLedgerRows(rows))
 }
 
+/**
+ * 본사(CM Office·입고등록 등)에 귀속된 매입 지출발생(Expense) 청구만 원장에서 뺀다.
+ * 매장 직접 매입 청구는 유지하고, Payment/Inbound/Opening은 건드리지 않는다.
+ */
+export function excludeOfficeAttributedPurchaseExpenseClaims(
+  rows: PayableTransactionRow[],
+  maps: PayableAttributionMaps
+): PayableTransactionRow[] {
+  return (rows || []).filter((r) => {
+    if (String(r.ref_type || '').trim() !== 'Expense') return true
+    const attributed = resolvePayableAttributedStore(r, maps)
+    if (!attributed) return true
+    return !isPayableOfficeLocation(attributed)
+  })
+}
+
 export async function scopePayableLedgerRows(
   rows: PayableTransactionRow[],
   storeFilter?: string
 ): Promise<{ maps: PayableAttributionMaps; scopedRows: PayableTransactionRow[] }> {
   const maps = await buildPayableAttributionMaps(rows)
+  const withoutOfficeExpense = excludeOfficeAttributedPurchaseExpenseClaims(rows, maps)
   const index = await ensureErpStoreMatchIndex()
   const scopedRows = isPayableStoreFilterActive(storeFilter)
-    ? filterPayableRowsByStore(rows, storeFilter!, maps, index)
-    : rows
+    ? filterPayableRowsByStore(withoutOfficeExpense, storeFilter!, maps, index)
+    : withoutOfficeExpense
   return { maps, scopedRows }
 }
 
