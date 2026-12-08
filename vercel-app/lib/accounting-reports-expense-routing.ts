@@ -155,6 +155,8 @@ export type DeliveryCardFeeAccrualPlRow = {
   id: number
   expenseDate: string
   amount: number
+  /** 명시 VAT — 손익 VAT 제외 표시·드릴 정합용 */
+  vatAmount: number
   store: string | null
   memo: string | null
   payeeCode: string | null
@@ -260,6 +262,7 @@ export async function loadDeliveryCardFeeAccrualsForPl(params: {
           id: accrualId,
           expenseDate: String(r.expense_date || '').slice(0, 10),
           amount: amt,
+          vatAmount: vat,
           store: storeName || null,
           memo: r.memo != null ? String(r.memo) : null,
           payeeCode: r.payee_code != null ? String(r.payee_code) : null,

@@ -5804,6 +5804,8 @@ Only matters the employee must handle personally on a working day:
   pL_expenseDrillLinkPetty: 'Petty cash',
   pL_expenseDrillPetty: 'Petty cash expenses',
   pL_expenseDrillBank: 'Bank withdrawals',
+  pL_expenseDrillColVat: 'VAT',
+  pL_expenseDrillSectionTotal: 'Total (same basis as P&L)',
   pL_expenseDrillFixed: 'Fixed costs (monthly)',
   pL_expenseDrillFixedNote: 'Fixed costs are monthly amounts on the P&L. Edit items in accounting settings.',
   pL_expenseDrillPayroll: 'Confirmed payroll',

@@ -401,6 +401,7 @@ export type IncomeStatementExpenseDrillDown = {
     id: number
     transDate: string
     amount: number
+    vatAmount?: number
     store: string | null
     memo: string | null
     transType: string
@@ -411,6 +412,7 @@ export type IncomeStatementExpenseDrillDown = {
     transDate: string
     expenseDate: string | null
     amount: number
+    vatAmount?: number
     category: string | null
     memo: string | null
     store: string | null

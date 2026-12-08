@@ -13,7 +13,19 @@ import {
   buildExpenseDrillAdminHref,
   expenseDrillNavContextFromDrill,
 } from "@/lib/income-statement-purchase-drill-nav"
+import {
+  convertExpenseSubjectAmount,
+  type IncomeStatementVatDisplayMode,
+} from "@/lib/income-statement-display"
 import { normalizePosChannelSettlementChannel } from "@/lib/pos-channel-settlement"
+
+function drillDisplayAmount(
+  amount: number,
+  vatAmount: number | undefined,
+  vatMode: IncomeStatementVatDisplayMode
+): number {
+  return convertExpenseSubjectAmount(amount, vatAmount, vatMode)
+}
 
 export function IncomeExpenseDrillDialog({
   open,
@@ -21,6 +33,7 @@ export function IncomeExpenseDrillDialog({
   expenseDrillTitle,
   expenseDrillLoading,
   expenseDrillData,
+  vatMode = "included",
   t,
   onChannelSettlePosted,
 }: {
@@ -29,6 +42,8 @@ export function IncomeExpenseDrillDialog({
   expenseDrillTitle: string
   expenseDrillLoading: boolean
   expenseDrillData: IncomeStatementExpenseDrillDown | null
+  /** 손익 본표와 동일 — VAT 제외 시 상세 금액도 공급가로 표시 */
+  vatMode?: IncomeStatementVatDisplayMode
   t: (k: string) => string
   /** 제외 채널 정산 Fee edit 후 손익 드릴 재조회 */
   onChannelSettlePosted?: () => void
@@ -46,6 +61,21 @@ export function IncomeExpenseDrillDialog({
     bankTransactionId?: number
   } | null>(null)
 
+  const bankDisplayTotal =
+    expenseDrillData && !expenseDrillData.error
+      ? expenseDrillData.bankWithdrawals.reduce(
+          (s, r) => s + drillDisplayAmount(r.amount, r.vatAmount, vatMode),
+          0
+        )
+      : 0
+  const pettyDisplayTotal =
+    expenseDrillData && !expenseDrillData.error
+      ? expenseDrillData.petty.reduce(
+          (s, r) => s + drillDisplayAmount(r.amount, r.vatAmount, vatMode),
+          0
+        )
+      : 0
+
   return (
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -62,6 +92,9 @@ export function IncomeExpenseDrillDialog({
                 : ""}
             </p>
           )}
+          <p className="text-xs text-muted-foreground font-normal leading-relaxed">
+            {vatMode === "included" ? t("pL_vatDisplayIncludedNote") : t("pL_vatDisplayExcludedNote")}
+          </p>
         </DialogHeader>
         {expenseDrillLoading && (
           <div className="flex items-center gap-2 py-8 text-muted-foreground text-sm">
@@ -126,6 +159,9 @@ export function IncomeExpenseDrillDialog({
                         <th className="text-left p-2">{t("pL_purchaseDrillColDate")}</th>
                         <th className="text-left p-2">{t("pL_purchaseDrillColStore")}</th>
                         <th className="text-right p-2">{t("amount")}</th>
+                        {vatMode === "excluded" ? (
+                          <th className="text-right p-2">{t("pL_expenseDrillColVat")}</th>
+                        ) : null}
                         <th className="text-left p-2">{t("pL_purchaseDrillColMemo")}</th>
                       </tr>
                     </thead>
@@ -135,12 +171,27 @@ export function IncomeExpenseDrillDialog({
                           <td className="p-2 font-mono">{r.id}</td>
                           <td className="p-2 whitespace-nowrap">{r.transDate}</td>
                           <td className="p-2 max-w-[120px] truncate">{r.store || "—"}</td>
-                          <td className="p-2 text-right font-mono">{formatBath(r.amount)}</td>
+                          <td className="p-2 text-right font-mono">
+                            {formatBath(drillDisplayAmount(r.amount, r.vatAmount, vatMode))}
+                          </td>
+                          {vatMode === "excluded" ? (
+                            <td className="p-2 text-right font-mono text-muted-foreground">
+                              {r.vatAmount && r.vatAmount > 0 ? formatBath(r.vatAmount) : "—"}
+                            </td>
+                          ) : null}
                           <td className="p-2 max-w-[220px] truncate" title={r.memo || ""}>
                             {r.memo || "—"}
                           </td>
                         </tr>
                       ))}
+                      <tr className="border-t bg-muted/30 font-medium">
+                        <td className="p-2" colSpan={3}>
+                          {t("pL_expenseDrillSectionTotal")}
+                        </td>
+                        <td className="p-2 text-right font-mono">{formatBath(pettyDisplayTotal)}</td>
+                        {vatMode === "excluded" ? <td className="p-2" /> : null}
+                        <td className="p-2" />
+                      </tr>
                     </tbody>
                   </table>
                 </AdminTableScroll>
@@ -158,6 +209,9 @@ export function IncomeExpenseDrillDialog({
                         <th className="text-left p-2">{t("pL_purchaseDrillColDate")}</th>
                         <th className="text-left p-2">{t("pL_expenseDrillColCategory")}</th>
                         <th className="text-right p-2">{t("amount")}</th>
+                        {vatMode === "excluded" ? (
+                          <th className="text-right p-2">{t("pL_expenseDrillColVat")}</th>
+                        ) : null}
                         <th className="text-left p-2">{t("pL_purchaseDrillColMemo")}</th>
                       </tr>
                     </thead>
@@ -167,12 +221,27 @@ export function IncomeExpenseDrillDialog({
                           <td className="p-2 font-mono">{r.id}</td>
                           <td className="p-2 whitespace-nowrap">{r.expenseDate || r.transDate}</td>
                           <td className="p-2">{r.category || "—"}</td>
-                          <td className="p-2 text-right font-mono">{formatBath(r.amount)}</td>
+                          <td className="p-2 text-right font-mono">
+                            {formatBath(drillDisplayAmount(r.amount, r.vatAmount, vatMode))}
+                          </td>
+                          {vatMode === "excluded" ? (
+                            <td className="p-2 text-right font-mono text-muted-foreground">
+                              {r.vatAmount && r.vatAmount > 0 ? formatBath(r.vatAmount) : "—"}
+                            </td>
+                          ) : null}
                           <td className="p-2 max-w-[220px] truncate" title={r.memo || ""}>
                             {r.memo || "—"}
                           </td>
                         </tr>
                       ))}
+                      <tr className="border-t bg-muted/30 font-medium">
+                        <td className="p-2" colSpan={3}>
+                          {t("pL_expenseDrillSectionTotal")}
+                        </td>
+                        <td className="p-2 text-right font-mono">{formatBath(bankDisplayTotal)}</td>
+                        {vatMode === "excluded" ? <td className="p-2" /> : null}
+                        <td className="p-2" />
+                      </tr>
                     </tbody>
                   </table>
                 </AdminTableScroll>

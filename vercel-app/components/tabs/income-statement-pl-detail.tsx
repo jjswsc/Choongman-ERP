@@ -784,6 +784,7 @@ export function IncomePlDetailTableContent({
         expenseDrillTitle={expenseDrillTitle}
         expenseDrillLoading={expenseDrillLoading}
         expenseDrillData={expenseDrillData}
+        vatMode={vatMode}
         t={t}
         onChannelSettlePosted={() => {
           if (!expenseDrillData?.yearMonth || !purchaseDrillContext) return

@@ -5807,6 +5807,8 @@ export const I18N_BASE_KO = {
   pL_expenseDrillLinkPetty: '패티캐시',
   pL_expenseDrillPetty: '패티캐시 지출',
   pL_expenseDrillBank: '통장 출금',
+  pL_expenseDrillColVat: 'VAT',
+  pL_expenseDrillSectionTotal: '합계(본표와 동일 기준)',
   pL_expenseDrillFixed: '고정비 (월액)',
   pL_expenseDrillFixedNote: '고정비는 월 정액으로 손익에 반영됩니다. 항목별 수정은 회계 설정에서 확인하세요.',
   pL_expenseDrillPayroll: '확정 급여',

@@ -55,10 +55,12 @@ import {
   directSettlementVendorKey,
   fetchBankWithdrawRowsForPl,
   loadDirectSettlementPurchaseLookups,
+  loadExpenseAccrualVatByBankIds,
   loadHqVendorMatchIndex,
   loadInboundLinkedAmountByBankId,
   loadVendorPurchaseKeyIndex,
 } from '@/lib/accounting-reports-purchase-sources'
+import { resolveBankPlCashVat, safePlCashVat } from '@/lib/income-statement-cash-vat'
 import {
   ACCOUNTING_ROWS_MAX,
   BASE_LIMIT,
@@ -614,6 +616,8 @@ export type IncomeStatementExpenseDrillPettyRow = {
   id: number
   transDate: string
   amount: number
+  /** 명시 VAT — 손익 VAT 제외 모드와 드릴 금액 정합 */
+  vatAmount?: number
   store: string | null
   memo: string | null
   transType: string
@@ -625,6 +629,8 @@ export type IncomeStatementExpenseDrillBankRow = {
   transDate: string
   expenseDate: string | null
   amount: number
+  /** 통장·연결 지출등록·지급예정 명시 VAT (본표 expenseByAccountSubject.vatAmount와 동일 기준) */
+  vatAmount?: number
   category: string | null
   memo: string | null
   store: string | null
@@ -751,13 +757,14 @@ export async function computeIncomeStatementExpenseDrillDown(
     pettyFilter += `&${buildStoreFieldOrIlikeFragment('store', storeFilter)}`
   }
   const pettyRaw = (await supabaseSelectFilter('petty_cash_transactions', pettyFilter, {
-    select: 'id,trans_date,amount,store,memo,trans_type,account_subject_id',
+    select: 'id,trans_date,amount,vat_amount,store,memo,trans_type,account_subject_id',
     limit: BASE_LIMIT,
     order: 'trans_date.desc',
   })) as {
     id?: number
     trans_date?: string
     amount?: number
+    vat_amount?: number | null
     store?: string
     memo?: string | null
     trans_type?: string
@@ -780,11 +787,14 @@ export async function computeIncomeStatementExpenseDrillDown(
     }
     const pid = Number(r.id)
     if (!pid) continue
+    const gross = Math.abs(Number(r.amount) || 0)
+    const vat = safePlCashVat(gross, r.vat_amount).vat
     petty.push({
       kind: 'petty',
       id: pid,
       transDate: String(r.trans_date || '').slice(0, 10),
-      amount: Math.abs(Number(r.amount) || 0),
+      amount: gross,
+      ...(vat > 0 ? { vatAmount: vat } : {}),
       store: r.store != null ? String(r.store) : null,
       memo: r.memo != null ? String(r.memo) : null,
       transType: String(r.trans_type || 'expense'),
@@ -824,6 +834,16 @@ export async function computeIncomeStatementExpenseDrillDown(
       }
     )
     bankFetchTruncated = truncated
+    const bankCandidates: {
+      id: number
+      transDate: string
+      expenseDate: string | null
+      amount: number
+      bankVatAmount: number | null
+      category: string | null
+      memo: string | null
+      store: string | null
+    }[] = []
     for (const r of btRows) {
       if (!bankWithdrawCountsTowardPlExpense(r.category)) continue
       const salaryDecision = salaryDrillDecision(r)
@@ -843,15 +863,37 @@ export async function computeIncomeStatementExpenseDrillDown(
         r
       )
       if (!expenseDrillMatchesSubject(r.account_subject_id, wantSubjectId)) continue
-      bankAcc.push({
-        kind: 'bank',
+      bankCandidates.push({
         id: bid,
         transDate: String(r.trans_date || '').slice(0, 10),
         expenseDate: r.expense_date ? String(r.expense_date).slice(0, 10) : null,
         amount: Math.abs(Number(r.amount) || 0),
+        bankVatAmount: r.vat_amount != null ? Number(r.vat_amount) : null,
         category: r.category != null ? String(r.category) : null,
         memo: r.memo != null ? String(r.memo) : null,
         store: r.store != null ? String(r.store) : null,
+      })
+    }
+    // 본표와 동일: 통장 vat_amount → 없으면 연결 지출등록 VAT(부분지급 비례)
+    const accrualVatByBank = await loadExpenseAccrualVatByBankIds(bankCandidates.map((c) => c.id))
+    for (const c of bankCandidates) {
+      const accrual = accrualVatByBank.get(c.id)
+      const resolved = resolveBankPlCashVat({
+        bankAmount: c.amount,
+        bankVatAmount: c.bankVatAmount,
+        accrualGross: accrual?.gross,
+        accrualVat: accrual?.vat,
+      })
+      bankAcc.push({
+        kind: 'bank',
+        id: c.id,
+        transDate: c.transDate,
+        expenseDate: c.expenseDate,
+        amount: resolved.gross,
+        ...(resolved.vat > 0 ? { vatAmount: resolved.vat } : {}),
+        category: c.category,
+        memo: c.memo,
+        store: c.store,
       })
     }
   }
@@ -865,6 +907,7 @@ export async function computeIncomeStatementExpenseDrillDown(
       transDate: ar.expenseDate || startStr,
       expenseDate: ar.expenseDate || null,
       amount: ar.amount,
+      ...(ar.vatAmount > 0 ? { vatAmount: ar.vatAmount } : {}),
       category: 'expense_accrual',
       memo: memoParts.join(' ').trim() || '[지급예정]',
       store: ar.store,
@@ -908,12 +951,14 @@ export async function computeIncomeStatementExpenseDrillDown(
     if (!expenseDrillMatchesSubject(line.accountSubjectId, wantSubjectId)) continue
     if (!isPlExpenseAccountSubject(line.accountSubjectId, subjectMeta)) continue
     const memoParts = ['[카드배분]', line.memo || ''].filter(Boolean)
+    const lineVat = Math.max(0, Number(line.vatAmount) || 0)
     bankAcc.push({
       kind: 'bank',
       id: line.id,
       transDate: line.transDate || startStr,
       expenseDate: line.transDate || null,
       amount: line.amount,
+      ...(lineVat > 0 ? { vatAmount: lineVat } : {}),
       category: 'card_bill',
       memo: memoParts.join(' ').trim() || '[카드배분]',
       store: line.store,

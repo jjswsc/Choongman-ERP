@@ -53,6 +53,12 @@ describe('income-statement-display', () => {
     expect(convertExpenseSubjectAmount(107, 7, 'excluded')).toBe(100)
   })
 
+  // Ekkamai 5410 rent: P&L excluded row vs bank gross in drill (before VAT-aware drill)
+  it('convertExpenseSubjectAmount matches rent gross vs net (68390 − 1406.65)', () => {
+    expect(convertExpenseSubjectAmount(68390, 1406.65, 'included')).toBe(68390)
+    expect(convertExpenseSubjectAmount(68390, 1406.65, 'excluded')).toBe(66983.35)
+  })
+
   it('buildIncomeStatementViewNumbers switches sales by vat mode', () => {
     const data = stubData()
     const incl = buildIncomeStatementViewNumbers({ data, vatMode: 'included' })
