@@ -328,7 +328,7 @@ describe('filterPayableRowsByStore', () => {
 })
 
 describe('excludeOfficeAttributedPurchaseExpenseClaims', () => {
-  it('drops HQ purchase expense bills but keeps store bills, inbound, and payments', () => {
+  it('drops HQ expense only for vendors that already have HQ inbound', () => {
     const m = maps({
       locationByInboundId: new Map([
         [1, 'CM Office'],
@@ -338,6 +338,7 @@ describe('excludeOfficeAttributedPurchaseExpenseClaims', () => {
         [10, 'CM Office'],
         [11, 'CM Ekkamai'],
         [12, '입고등록'],
+        [13, 'CM Office'],
       ]),
       storeByBankId: new Map([[9, 'CM Office']]),
     })
@@ -376,12 +377,22 @@ describe('excludeOfficeAttributedPurchaseExpenseClaims', () => {
         amount: -8000000,
         trans_date: '2026-06-15',
       },
+      // 본사 입고 없는 물류 거래처 — Expense 유지
+      {
+        id: 7,
+        vendor_code: '1013',
+        ref_type: 'Expense',
+        expense_accrual_id: 13,
+        amount: 92063.58,
+        trans_date: '2026-06-01',
+      },
     ]
     const kept = excludeOfficeAttributedPurchaseExpenseClaims(rows, m)
-    expect(kept.map((r) => r.id).sort((a, b) => Number(a) - Number(b))).toEqual([1, 4, 5, 6])
+    expect(kept.map((r) => r.id).sort((a, b) => Number(a) - Number(b))).toEqual([1, 4, 5, 6, 7])
     expect(cumulativeBalanceByVendor(kept)).toEqual({
       '1006': 11300000,
       '1079': 282074,
+      '1013': 92063.58,
     })
   })
 

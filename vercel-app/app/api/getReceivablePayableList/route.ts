@@ -5,7 +5,7 @@
  * - startStr, endStr — 기간 열·상세 내역은 startStr~endStr, 누적 잔액·목록 거래처는 종료일까지 전체 이력 기준
  * - receivable: store_name으로 vendors 매칭 → vendorCode, vendorName 포함
  * - payable: 입고·매입 지급·기초이월 + 매장 매입 지출발생 청구.
- *   본사(CM Office) 귀속 Expense 청구는 입고와 이중이므로 제외. 발주 PO·급여 Expense 제외.
+ *   본사 Expense는 같은 거래처에 본사 입고가 있을 때만 제외(이중 방지). 발주 PO·급여 Expense 제외.
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseSelectFilter } from '@/lib/supabase-server'
