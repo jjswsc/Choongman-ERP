@@ -42,6 +42,12 @@ import {
   preserveOfficeEmployeePayrollOnSave,
   restoreEmployeePayrollFieldsOnSave,
 } from '@/lib/office-payroll-access'
+import {
+  canAssignStorePayrollView,
+  isEmployeeStorePayrollViewFlag,
+  isStorePayrollViewTargetRole,
+} from '@/lib/store-payroll-access'
+import { getAppBrandConfigFromEnv } from '@/lib/app-brand'
 import { resolveCanManageOfficePayrollAuth } from '@/lib/office-payroll-auth-server'
 import {
   appendSaasTenantFilter,
@@ -341,6 +347,28 @@ export async function POST(req: NextRequest) {
         }
       }
       payload.can_manage_office_payroll = officePayrollFlag
+    }
+    {
+      const brandKey = getAppBrandConfigFromEnv().key
+      let storePayrollFlag = false
+      const targetIsManager = isStorePayrollViewTargetRole(String(payload.role || ''))
+      if (targetIsManager && canAssignStorePayrollView(actorRole, brandKey)) {
+        storePayrollFlag = !!(d as { canViewStorePayroll?: unknown }).canViewStorePayroll
+      } else if (rowIdForRole > 0 && targetIsManager) {
+        try {
+          const prevRows = (await supabaseSelectFilter(
+            'employees',
+            appendSaasTenantFilter(`id=eq.${rowIdForRole}`, tenantScope, 'employees'),
+            { limit: 1, select: 'can_view_store_payroll' }
+          )) as { can_view_store_payroll?: unknown }[]
+          storePayrollFlag = isEmployeeStorePayrollViewFlag(prevRows?.[0]?.can_view_store_payroll)
+        } catch (e) {
+          const em = e instanceof Error ? e.message : String(e)
+          if (!/can_view_store_payroll|42703|column/i.test(em)) throw e
+        }
+      }
+      // 매니저가 아니면 항상 false (역할 변경 시 플래그 해제)
+      payload.can_view_store_payroll = targetIsManager ? storePayrollFlag : false
     }
     if (employmentStatus === 'resigned') {
       if (!payload.resign_date) payload.resign_date = bangkokTodayDateStr()

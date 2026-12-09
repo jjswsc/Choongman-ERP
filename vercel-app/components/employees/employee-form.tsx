@@ -30,6 +30,7 @@ import { labelForStore } from "@/lib/store-list-keys"
 import { getEmployeeJobOptionLabel } from "@/lib/employee-job-catalog"
 import { isOfficeStore } from "@/lib/permissions"
 import { canViewOfficeEmployeePayroll, type OfficePayrollAuth } from "@/lib/office-payroll-access"
+import { roleTextMatchesManager } from "@/lib/permissions"
 import { IdCardCaptureDialog } from "@/components/employees/id-card-capture-dialog"
 import { ID_CARD_ASPECT } from "@/lib/id-card-image"
 
@@ -185,6 +186,8 @@ export interface EmployeeFormData {
   ssoExempt: boolean
   /** 오피스(본사) 급여 조회·계산·확정 담당 */
   canManageOfficePayroll: boolean
+  /** Omni 매장 매니저 급여 조회 허용 */
+  canViewStorePayroll: boolean
   address: string
   bankName: string
   accountNumber: string
@@ -223,6 +226,7 @@ const emptyForm: EmployeeFormData = {
   ssoNumber: "",
   ssoExempt: false,
   canManageOfficePayroll: false,
+  canViewStorePayroll: false,
   address: "",
   bankName: "",
   accountNumber: "",
@@ -256,6 +260,8 @@ interface EmployeeFormProps {
   canAssignDirectorRole?: boolean
   /** false면 오피스 급여 담당 체크 불가 */
   canAssignOfficePayrollManager?: boolean
+  /** Omni: 점주·본사가 매니저 「급여 조회」플래그 지정 */
+  canAssignStorePayrollView?: boolean
   /** 시스템 설정: 가맹점주 복수 매장 사용 */
   franchiseeMultiEnabled?: boolean
   /** 본사 등 추가 매장 편집 가능 */
@@ -288,6 +294,7 @@ export function EmployeeForm({
   canAssignOfficerRole = false,
   canAssignDirectorRole = false,
   canAssignOfficePayrollManager = false,
+  canAssignStorePayrollView = false,
   franchiseeMultiEnabled = false,
   canEditFranchiseeExtraStores = false,
   allStoresForFranchiseePick = [],
@@ -528,7 +535,7 @@ export function EmployeeForm({
                   </div>
 
                   <div className="grid grid-cols-1 gap-x-1.5 gap-y-2 sm:grid-cols-2">
-                    <FormField label={t("emp_label_job")}>
+                    <FormField label={t("emp_label_job")} hint={t("emp_job_manager_daily_hint")}>
                       <Select value={form.job || jobOptions[0]} onValueChange={(v) => update("job", v)}>
                         <SelectTrigger className={fieldInputCn}>
                           <SelectValue />
@@ -780,6 +787,20 @@ export function EmployeeForm({
                         <label htmlFor="emp-office-payroll-mgr" className="cursor-pointer text-sm leading-snug">
                           <span className="block font-semibold">{t("emp_can_manage_office_payroll_label")}</span>
                           <span className="text-muted-foreground">{t("emp_can_manage_office_payroll_hint")}</span>
+                        </label>
+                      </div>
+                    ) : null}
+                    {canAssignStorePayrollView && roleTextMatchesManager(form.role) ? (
+                      <div className="flex items-start gap-2 rounded-lg border border-sky-200/60 bg-sky-50/30 p-2.5 dark:border-sky-900/50 dark:bg-sky-950/15 sm:col-span-2">
+                        <Checkbox
+                          id="emp-store-payroll-view"
+                          checked={form.canViewStorePayroll}
+                          onCheckedChange={(c) => update("canViewStorePayroll", c === true)}
+                          className="mt-0.5"
+                        />
+                        <label htmlFor="emp-store-payroll-view" className="cursor-pointer text-sm leading-snug">
+                          <span className="block font-semibold">{t("emp_can_view_store_payroll_label")}</span>
+                          <span className="text-muted-foreground">{t("emp_can_view_store_payroll_hint")}</span>
                         </label>
                       </div>
                     ) : null}

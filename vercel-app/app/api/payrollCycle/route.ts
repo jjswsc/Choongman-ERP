@@ -100,7 +100,7 @@ export async function GET(req: NextRequest) {
 
   const authResult = await requireAuth(req, 'manager')
   if (authResult.errorResponse) return authResult.errorResponse
-  const payrollGate = forbidUnlessAdminPayroll(authResult.auth.role, headers)
+  const payrollGate = forbidUnlessAdminPayroll(authResult.auth, headers)
   if (payrollGate) return payrollGate
 
   const tenantScope = await resolveSaasTenantScope({ auth: authResult.auth })
@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
 
   const authResult = await requireAuth(req, 'manager')
   if (authResult.errorResponse) return authResult.errorResponse
-  const payrollGate = forbidUnlessAdminPayroll(authResult.auth.role, headers)
+  const payrollGate = forbidUnlessAdminPayroll(authResult.auth, headers)
   if (payrollGate) return payrollGate
   if (!canEditPayrollRules(authResult.auth.role || '')) {
     return NextResponse.json({ success: false, message: '본사 또는 회계 권한이 필요합니다.' }, { status: 403, headers })

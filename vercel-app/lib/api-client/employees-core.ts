@@ -36,6 +36,8 @@ export interface AdminEmployeeItem {
   ssoExempt?: boolean
   /** 오피스(본사) 급여 조회·계산·확정 담당 */
   canManageOfficePayroll?: boolean
+  /** Omni 매장 매니저 급여 조회 허용 (점주·본사 지정) */
+  canViewStorePayroll?: boolean
   address: string
   bankName: string
   accountNumber: string

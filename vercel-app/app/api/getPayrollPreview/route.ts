@@ -274,7 +274,7 @@ export async function GET(request: NextRequest) {
     return authResult.errorResponse
   }
   const auth = authResult.auth
-  const payrollGate = forbidUnlessAdminPayroll(auth.role, headers)
+  const payrollGate = forbidUnlessAdminPayroll(auth, headers)
   if (payrollGate) return payrollGate
   const tenantScope = await resolveSaasTenantScope({ auth })
   if (isSaasTenantQueryBlocked(tenantScope, 'employees')) {

@@ -31,6 +31,8 @@ import {
   canViewEmployeePayrollFields,
   canonicalEmployeeFormRole,
 } from "@/lib/permissions"
+import { canAssignStorePayrollView } from "@/lib/store-payroll-access"
+import { useAppBrandConfig } from "@/components/app-brand-provider"
 import {
   adminTabsIconCn,
   adminTabsListRowCn,
@@ -183,6 +185,7 @@ function toFormData(e: AdminEmployeeItem): EmployeeFormData {
     ssoNumber: e.ssoNumber || "",
     ssoExempt: !!(e as AdminEmployeeItem).ssoExempt,
     canManageOfficePayroll: !!(e as AdminEmployeeItem).canManageOfficePayroll,
+    canViewStorePayroll: !!(e as AdminEmployeeItem).canViewStorePayroll,
     address: e.address || "",
     bankName: e.bankName || "",
     accountNumber: e.accountNumber || "",
@@ -204,6 +207,7 @@ export default function EmployeesPage() {
   const pageActiveRef = useErpPageActiveRef()
   const router = useRouter()
   const { auth } = useAuth()
+  const brand = useAppBrandConfig()
   useSyncOfficePayrollAccess()
   const officePayrollAuth = React.useMemo<OfficePayrollAuth>(
     () => ({
@@ -540,7 +544,9 @@ export default function EmployeesPage() {
     }
     downloadEmployeeListCsv(filteredRows, t, {
       officePayrollAuth,
-      canViewPayrollFields: canViewEmployeePayrollFields(userRole),
+      canViewPayrollFields: canViewEmployeePayrollFields(userRole, brand.key, {
+        canViewStorePayroll: auth?.canViewStorePayroll === true,
+      }),
     })
   }
 
@@ -582,10 +588,13 @@ export default function EmployeesPage() {
     }
   }
 
-  const isManager = isManagerRole(userRole)
+  const isManager = isManagerRole(userRole, brand.key)
   const isManagerOrFranchisee = isManager || isFranchiseeRole(userRole)
   const isOffice = hasOfficeStaffScope(userRole, userStore)
-  const canViewPayroll = canViewEmployeePayrollFields(userRole)
+  const canViewPayroll = canViewEmployeePayrollFields(userRole, brand.key, {
+    canViewStorePayroll: auth?.canViewStorePayroll === true,
+  })
+  const canAssignStorePayroll = canAssignStorePayrollView(userRole, brand.key)
   const showEvalAnalyticsTab = isOffice || isManagerOrFranchisee
   const showEmployeeEvalTab = isOffice || isManagerOrFranchisee
   const showEmployeeInputHistoryTab = isOffice || isAccountingRole(userRole) || isManagerOrFranchisee
@@ -797,6 +806,7 @@ export default function EmployeesPage() {
                     canAssignOfficerRole={canAssignEmployeeOfficerRole(userRole)}
                     canAssignDirectorRole={canAssignEmployeeDirectorRole(userRole)}
                     canAssignOfficePayrollManager={canAssignEmployeeDirectorRole(userRole)}
+                    canAssignStorePayrollView={canAssignStorePayroll}
                     officePayrollAuth={officePayrollAuth}
                     canViewPayrollFields={canViewPayroll}
                     franchiseeMultiEnabled={!!franchiseeMulti?.enabled}

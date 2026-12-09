@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
     return authResult.errorResponse
   }
   const { auth } = authResult
-  const payrollGate = forbidUnlessAdminPayroll(auth.role, headers)
+  const payrollGate = forbidUnlessAdminPayroll(auth, headers)
   if (payrollGate) return payrollGate
 
   const tenantScope = await resolveSaasTenantScope({ auth })

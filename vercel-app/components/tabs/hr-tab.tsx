@@ -2,7 +2,7 @@
 import { appAlert, appConfirm, appPrompt } from "@/lib/app-message"
 import { AdminTableScroll } from "@/components/erp/admin-responsive-list"
 
-import { useEffect, useState, useCallback, useRef } from "react"
+import { useEffect, useState, useCallback, useRef, useMemo } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -27,6 +27,7 @@ import {
 } from "@/lib/api-client"
 import { todayStrBangkok, daysAgoStrBangkok, ATTENDANCE_TZ, isAttendanceOvernightClockOut } from "@/lib/attendance-utils"
 import { translateLeaveTypeFromDb } from "@/lib/leave-type-i18n"
+import { useTranslatedTextMap } from "@/lib/use-ui-translate"
 import { cn, compressImageForUpload } from "@/lib/utils"
 import { canEmployeeUseAttendanceQr } from "@/lib/attendance-qr-pilot"
 import { AttendanceQrScannerDialog } from "@/components/attendance/attendance-qr-scanner-dialog"
@@ -108,6 +109,26 @@ export function HrTab() {
   const [now, setNow] = useState(() => new Date())
 
   const useAttendanceQr = Boolean(auth?.store && canEmployeeUseAttendanceQr(auth.store))
+
+  /** 사유·반려사유: 입력은 원문, 조회는 UI 언어로 자동번역 */
+  const leaveFreeTexts = useMemo(() => {
+    const out: string[] = []
+    const seen = new Set<string>()
+    for (const h of leaveHistory) {
+      for (const s of [String(h.reason || "").trim(), String(h.rejectReason || "").trim()]) {
+        if (!s || seen.has(s)) continue
+        seen.add(s)
+        out.push(s)
+      }
+    }
+    return out
+  }, [leaveHistory])
+  const trLeaveFreeText = useTranslatedTextMap(leaveFreeTexts, lang, { force: true })
+  const displayLeaveFreeText = (raw: string) => {
+    const original = String(raw || "").trim()
+    if (!original) return ""
+    return trLeaveFreeText(original) || original
+  }
 
   // 내 급여 명세서
   const [payrollMonth, setPayrollMonth] = useState(() => {
@@ -745,9 +766,21 @@ ${payrollData.pay_date ? `<dt>${t("pay_pay_date_label")}</dt><dd>${payrollData.p
                     key={h.id ?? i}
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2.5"
                   >
-                    <div>
-                      <span className="text-sm font-medium">{h.date}</span>
-                      <span className="ml-2 text-xs text-muted-foreground">{translateLeaveType(h.type, t)}</span>
+                    <div className="min-w-0 flex-1">
+                      <div>
+                        <span className="text-sm font-medium">{h.date}</span>
+                        <span className="ml-2 text-xs text-muted-foreground">{translateLeaveType(h.type, t)}</span>
+                      </div>
+                      {h.reason ? (
+                        <p
+                          className="mt-0.5 text-xs text-muted-foreground leading-snug"
+                          title={
+                            displayLeaveFreeText(h.reason) !== h.reason.trim() ? h.reason : undefined
+                          }
+                        >
+                          {displayLeaveFreeText(h.reason)}
+                        </p>
+                      ) : null}
                     </div>
                     <div className="flex items-center gap-2">
                       {canUpload && (
@@ -781,8 +814,16 @@ ${payrollData.pay_date ? `<dt>${t("pay_pay_date_label")}</dt><dd>${payrollData.p
                       </Badge>
                     </div>
                     {(h.status === "반려" || h.status === "Rejected") && h.rejectReason && (
-                      <p className="text-xs text-destructive/90 mt-1.5 border-l-2 border-destructive/50 pl-2">
-                        {t("leaveRejectReasonLabel") || "Reject Reason"}: {h.rejectReason}
+                      <p
+                        className="w-full text-xs text-destructive/90 mt-1.5 border-l-2 border-destructive/50 pl-2"
+                        title={
+                          displayLeaveFreeText(h.rejectReason) !== h.rejectReason.trim()
+                            ? h.rejectReason
+                            : undefined
+                        }
+                      >
+                        {t("leaveRejectReasonLabel") || "Reject Reason"}:{" "}
+                        {displayLeaveFreeText(h.rejectReason)}
                       </p>
                     )}
                   </div>

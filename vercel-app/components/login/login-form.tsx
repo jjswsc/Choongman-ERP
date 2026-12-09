@@ -1110,6 +1110,7 @@ export function LoginForm({ redirectTo, isAdminPage, initialNoticeKey }: LoginFo
             ? { allowedStores: res.allowedStores }
             : {}),
           ...(res.canManageOfficePayroll ? { canManageOfficePayroll: true } : {}),
+          ...(res.canViewStorePayroll ? { canViewStorePayroll: true } : {}),
         })
         const postLoginPath =
           res.saasPartnerLogin && loginPath === "/admin/login" ? "/saas-admin" : effectiveRedirectTo
