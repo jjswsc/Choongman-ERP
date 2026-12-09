@@ -1394,6 +1394,7 @@ export const I18N_BASE_KH = {
   pL_expenseDrillPetty: 'Petty cash expenses',
   pL_expenseDrillBank: 'Bank withdrawals',
   pL_expenseDrillColVat: 'VAT',
+  pL_expenseDrillColNetExVat: 'Excl. VAT',
   pL_expenseDrillSectionTotal: 'Total (same basis as P&L)',
   pL_expenseDrillFixed: 'Fixed costs (monthly)',
   pL_expenseDrillFixedNote: 'Fixed costs are monthly amounts on the P&L. Edit items in accounting settings.',
