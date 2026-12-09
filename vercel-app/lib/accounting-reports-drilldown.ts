@@ -874,7 +874,7 @@ export async function computeIncomeStatementExpenseDrillDown(
         store: r.store != null ? String(r.store) : null,
       })
     }
-    // 본표와 동일: 통장 vat_amount → 없으면 연결 지출등록 VAT(부분지급 비례)
+    // 본표와 동일: 연결 지출등록이 있으면 등록 총액(세금포함)·VAT (원천징수 후 실이체 아님)
     const accrualVatByBank = await loadExpenseAccrualVatByBankIds(bankCandidates.map((c) => c.id))
     for (const c of bankCandidates) {
       const accrual = accrualVatByBank.get(c.id)
@@ -883,6 +883,7 @@ export async function computeIncomeStatementExpenseDrillDown(
         bankVatAmount: c.bankVatAmount,
         accrualGross: accrual?.gross,
         accrualVat: accrual?.vat,
+        accrualWht: accrual?.wht,
       })
       bankAcc.push({
         kind: 'bank',

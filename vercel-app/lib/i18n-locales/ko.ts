@@ -5730,9 +5730,9 @@ export const I18N_BASE_KO = {
   pL_vatDisplayIncluded: 'VAT 포함',
   pL_vatDisplayExcluded: 'VAT 제외 (공급가)',
   pL_vatDisplayIncludedNote:
-    'VAT 포함 보기: POS 매출은 결제 총액, 물류·입고·재고는 품목 tax_type(과세/면세/영세)에 따라 과세 줄만 7% 환산(태국 반올림)입니다. 통장·패티·수수료 지급예정도 실지급(세금포함) 그대로입니다. PP.30 납부는 세금 귀속월 비용으로 넣습니다(통장 출금일이 아님). 원천 메뉴 집계는 변경되지 않습니다.',
+    'VAT 포함 보기: POS 매출은 결제 총액, 물류·입고·재고는 품목 tax_type(과세/면세/영세)에 따라 과세 줄만 7% 환산(태국 반올림)입니다. 지출관리에 연결한 통장 출금은 원천징수 후 실이체가 아니라 지출등록 총액(세금포함)을 씁니다. 미연결 통장·패티·수수료 지급예정은 실지급(세금포함) 그대로입니다. PP.30 납부는 세금 귀속월 비용으로 넣습니다(통장 출금일이 아님). 원천 메뉴 집계는 변경되지 않습니다.',
   pL_vatDisplayExcludedNote:
-    'VAT 제외(공급가) 보기: POS는 total−vat, 물류·입고·재고는 공급가(품목 tax_type 반영). 통장·패티·수수료 지급예정은 등록된 vat_amount(없으면 연결 지출등록 VAT)만 차감하고, VAT가 없으면 실지급액 유지합니다. 7% 추정은 하지 않습니다. PP.30 납부·PND는 비용에 넣지 않습니다. PP30·출고 관리와 대조할 때 이 모드를 쓰세요.',
+    'VAT 제외(공급가) 보기: POS는 total−vat, 물류·입고·재고는 공급가(품목 tax_type 반영). 지출관리 연결 통장은 등록 VAT를 그대로 차감하고, 미연결 통장·패티·수수료는 등록된 vat_amount만 차감합니다. VAT가 없으면 총액을 유지합니다. 7% 추정은 하지 않습니다. PP.30 납부·PND는 비용에 넣지 않습니다. PP30·출고 관리와 대조할 때 이 모드를 쓰세요.',
   pL_showEbitdaOn: 'EBITDA 표시 ON',
   pL_showEbitdaOff: 'EBITDA 표시 OFF',
   pL_ebitda: 'EBITDA',

@@ -254,9 +254,13 @@ type BankWithdrawPlRow = {
   store?: string | null
 }
 
-type ExpenseAccrualVatByBankId = Map<number, { gross: number; vat: number }>
+export type ExpenseAccrualPlByBank = { gross: number; vat: number; wht: number }
+type ExpenseAccrualVatByBankId = Map<number, ExpenseAccrualPlByBank>
 
-/** 통장 출금 ↔ 지급예정 VAT 보완용 (추정 없음) */
+/**
+ * 통장 출금 ↔ 지급예정(지출등록) 연결.
+ * 손익은 원천징수 후 실이체가 아니라 등록 총액(세금포함)·VAT·WHT를 쓴다.
+ */
 export async function loadExpenseAccrualVatByBankIds(bankIds: number[]): Promise<ExpenseAccrualVatByBankId> {
   const out: ExpenseAccrualVatByBankId = new Map()
   const ids = [...new Set(bankIds.filter((id) => id > 0))]
@@ -288,25 +292,33 @@ export async function loadExpenseAccrualVatByBankIds(bankIds: number[]): Promise
       'expense_accruals',
       `id=in.(${[...new Set(accrualIds)].join(',')})`,
       {
-        select: 'id,amount,vat_amount',
+        select: 'id,amount,vat_amount,withholding_tax_amount',
         order: 'id.asc',
         pageSize: 2000,
         maxRows: ACCOUNTING_ROWS_MAX,
       }
-    )) as { id?: number; amount?: number; vat_amount?: number | null }[]
-    const accrualById = new Map<number, { gross: number; vat: number }>()
+    )) as {
+      id?: number
+      amount?: number
+      vat_amount?: number | null
+      withholding_tax_amount?: number | null
+    }[]
+    const accrualById = new Map<number, ExpenseAccrualPlByBank>()
     for (const a of accruals || []) {
       const id = Number(a.id || 0)
       if (id <= 0) continue
       const split = safePlCashVat(Number(a.amount) || 0, a.vat_amount)
-      if (split.vat > 0) accrualById.set(id, { gross: split.gross, vat: split.vat })
+      if (split.gross <= 0) continue
+      const wht = Math.max(0, Math.abs(Number(a.withholding_tax_amount) || 0))
+      // VAT 없어도 WHT만 있는 건도 등록 총액으로 손익에 넣기 위해 항상 맵에 둠
+      accrualById.set(id, { gross: split.gross, vat: split.vat, wht })
     }
     for (const [bankId, accrualId] of bankToAccrual) {
       const acc = accrualById.get(accrualId)
       if (acc) out.set(bankId, acc)
     }
   } catch {
-    // VAT 보완 실패 시 통장 명시 VAT만 사용
+    // 연결 로드 실패 시 통장 amount·vat만 사용
   }
   return out
 }

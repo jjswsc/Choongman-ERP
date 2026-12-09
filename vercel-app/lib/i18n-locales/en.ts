@@ -5727,9 +5727,9 @@ Only matters the employee must handle personally on a working day:
   pL_vatDisplayIncluded: 'VAT inclusive',
   pL_vatDisplayExcluded: 'VAT exclusive (net)',
   pL_vatDisplayIncludedNote:
-    'VAT inclusive view: POS sales use payment totals; logistics, inbound, and inventory add 7% VAT only on taxable items (items.tax_type), Thai rounding. Bank, petty, and fee accruals stay as cash paid (gross). PP.30 remittance is added as an expense in the tax month (not the bank pay date). Source menus are unchanged.',
+    'VAT inclusive view: POS sales use payment totals; logistics, inbound, and inventory add 7% VAT only on taxable items (items.tax_type), Thai rounding. Bank withdrawals linked to Expense Management use the recorded invoice total (incl. VAT), not the post-WHT transfer. Unlinked bank, petty, and fee accruals stay as cash paid (gross). PP.30 remittance is added as an expense in the tax month (not the bank pay date). Source menus are unchanged.',
   pL_vatDisplayExcludedNote:
-    'VAT exclusive view: POS uses total−vat; logistics, inbound, and inventory use supply amounts per item tax_type. Bank, petty, and fee accruals subtract only stored vat_amount (or linked expense accrual VAT); if missing, cash paid stays. No 7% estimation. PP.30 remittance and PND are not expenses in this view. Use this to reconcile with PP30 and outbound management.',
+    'VAT exclusive view: POS uses total−vat; logistics, inbound, and inventory use supply amounts per item tax_type. Linked expense withdrawals subtract the recorded vat_amount; unlinked bank, petty, and fee accruals subtract only stored vat_amount. If missing, the total stays. No 7% estimation. PP.30 remittance and PND are not expenses in this view. Use this to reconcile with PP30 and outbound management.',
   pL_showEbitdaOn: 'Show EBITDA',
   pL_showEbitdaOff: 'Hide EBITDA',
   pL_ebitda: 'EBITDA',

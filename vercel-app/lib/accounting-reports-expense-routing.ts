@@ -379,6 +379,8 @@ export function addBankExpenseWithdrawToPl(params: {
   purchaseVendorVatMap: Record<string, number>
   expenseBySubjectMap: Map<number | null, number>
   expenseVatBySubjectMap: Map<number | null, number>
+  /** 연결 지출등록 총액(세금포함) 등 — 없으면 row.amount */
+  resolvedAmount?: number
   resolvedVat?: number
   onExpense: (amt: number) => void
   onExpenseVat?: (vat: number) => void
@@ -389,7 +391,9 @@ export function addBankExpenseWithdrawToPl(params: {
   onSkippedNonPl?: (amt: number) => void
   cashVendorKeys?: Set<string>
 }) {
-  const amt = Math.abs(Number(params.row.amount) || 0)
+  const amt = Math.abs(
+    Number(params.resolvedAmount != null ? params.resolvedAmount : params.row.amount) || 0
+  )
   if (!amt) return
   const vat =
     params.resolvedVat != null

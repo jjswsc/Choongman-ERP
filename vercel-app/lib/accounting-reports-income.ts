@@ -501,14 +501,15 @@ export async function computeIncomeStatementReport(input: IncomeScopeInput): Pro
           if (salaryDecision === 'not-salary') {
             if (!bankExpenseInPlPeriod(String(r.trans_date || ''), r.expense_date, startStr, endStr)) continue
           }
-          if (cat === 'fixed') bankCategoryFixedExpense += Math.abs(Number(r.amount) || 0)
           const accrual = bankId > 0 ? accrualVatByBank.get(bankId) : undefined
           const resolved = resolveBankPlCashVat({
             bankAmount: Number(r.amount) || 0,
             bankVatAmount: r.vat_amount,
             accrualGross: accrual?.gross,
             accrualVat: accrual?.vat,
+            accrualWht: accrual?.wht,
           })
+          if (cat === 'fixed') bankCategoryFixedExpense += resolved.gross
           addBankExpenseWithdrawToPl({
             row: r,
             subjectMeta,
@@ -517,6 +518,7 @@ export async function computeIncomeStatementReport(input: IncomeScopeInput): Pro
             cashVendorKeys: bankPurchaseVendorKeys,
             expenseBySubjectMap,
             expenseVatBySubjectMap,
+            resolvedAmount: resolved.gross,
             resolvedVat: resolved.vat,
             onExpense: (amt) => {
               bankWithdrawExpense += amt
@@ -854,14 +856,15 @@ export async function computeIncomeStatementReport(input: IncomeScopeInput): Pro
           if (salaryDecision === 'not-salary') {
             if (!bankExpenseInPlPeriod(String(r.trans_date || ''), r.expense_date, startStr, endStr)) continue
           }
-          if (cat === 'fixed') bankCategoryFixedExpense += Math.abs(Number(r.amount) || 0)
           const accrual = bankId > 0 ? accrualVatByBank.get(bankId) : undefined
           const resolved = resolveBankPlCashVat({
             bankAmount: Number(r.amount) || 0,
             bankVatAmount: r.vat_amount,
             accrualGross: accrual?.gross,
             accrualVat: accrual?.vat,
+            accrualWht: accrual?.wht,
           })
+          if (cat === 'fixed') bankCategoryFixedExpense += resolved.gross
           const rowStore = String(r.store || '').trim() || (storeFilter !== 'All' ? storeFilter : '')
           addBankExpenseWithdrawToPl({
             row: r,
@@ -871,6 +874,7 @@ export async function computeIncomeStatementReport(input: IncomeScopeInput): Pro
             cashVendorKeys: bankPurchaseVendorKeys,
             expenseBySubjectMap,
             expenseVatBySubjectMap,
+            resolvedAmount: resolved.gross,
             resolvedVat: resolved.vat,
             onExpense: (amt) => {
               bankWithdrawExpense += amt
