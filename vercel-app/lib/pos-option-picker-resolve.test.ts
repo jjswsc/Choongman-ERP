@@ -147,4 +147,45 @@ describe("resolvePosOptionPickerMatch", () => {
     })
     expect(match).toBeNull()
   })
+
+  it("skips Small Kimchi Soup on Chicken Rice even when add config is missing", () => {
+    const mainRow: PosMenuOption = {
+      id: "rice-main",
+      menuId: "rice-1",
+      name: "ORIGINAL",
+      priceModifier: 0,
+      priceModifierDelivery: 0,
+      priceModifierPackaging: null,
+      sortOrder: 0,
+      optionType: "substitution",
+      optionStepValues: { set_main: "ORIGINAL" },
+      sellHall: true,
+      sellDelivery: true,
+      sellPackaging: true,
+    }
+    const addOnRow: PosMenuOption = {
+      id: "add-soup",
+      menuId: "rice-1",
+      name: "Small Kimchi Soup",
+      priceModifier: 30,
+      priceModifierDelivery: 30,
+      priceModifierPackaging: null,
+      sortOrder: 1,
+      optionType: "substitution",
+      optionStepValues: { add: "Small Kimchi Soup" },
+      sellHall: true,
+      sellDelivery: true,
+      sellPackaging: true,
+    }
+    const match = resolvePosOptionPickerMatch({
+      menuCode: "K040",
+      groups: ["set_main", "add"],
+      selections: { set_main: "ORIGINAL" },
+      optionsWithSteps: [mainRow, addOnRow],
+      allOptions: [mainRow, addOnRow],
+      groupConfigByKey: new Map([["set_main", { required: true }]]),
+    })
+    expect(match?.id).toBe("rice-main")
+    expect(match?.name).toBe("ORIGINAL")
+  })
 })

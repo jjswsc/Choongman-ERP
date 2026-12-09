@@ -4986,7 +4986,9 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
   useEffect(() => {
     if (typeof window === 'undefined') return
     const onRemotePaid = (ev: Event) => {
-      const id = Math.trunc(Number((ev as CustomEvent<{ orderId?: number }>).detail?.orderId) || 0)
+      const id = Math.trunc(
+        Number((ev as CustomEvent<{ orderId?: number }>).detail?.orderId) || 0
+      )
       if (id > 0) closePaymentModalIfOrderPaid(id)
     }
     window.addEventListener('cm-pos-remote-order-paid', onRemotePaid as EventListener)

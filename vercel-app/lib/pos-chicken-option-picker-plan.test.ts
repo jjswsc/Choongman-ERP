@@ -206,6 +206,47 @@ describe("resolveChickenOptionPickerPlan", () => {
     ).toBe("")
   })
 
+  it("shows Skip for Chicken Rice add step when config omits required flag", () => {
+    const riceMenu: PosMenu = {
+      ...soyMenu,
+      id: "rice",
+      code: "K040",
+      name: "Snow Onion Chicken Rice",
+      category: "CHICKEN RICE",
+      categoryMain: "Korean",
+      optionSelectionGroups: ["set_main", "add"],
+      optionSelectionConfig: [{ key: "set_main", label: "set_main", required: true }],
+    }
+    const setMain: PosMenuOption = {
+      ...mBoneless,
+      id: "sm1",
+      menuId: "rice",
+      name: "ORIGINAL",
+      priceModifier: 0,
+      optionStepValues: { set_main: "ORIGINAL" },
+    }
+    const soup: PosMenuOption = {
+      ...kimchi,
+      id: "soup1",
+      menuId: "rice",
+      name: "Small Kimchi Soup",
+      priceModifier: 30,
+      optionStepValues: { add: "Small Kimchi Soup" },
+    }
+    const plan = resolveChickenOptionPickerPlan({
+      menu: riceMenu,
+      options: [setMain, soup],
+      orderType: "dine-in",
+      twoPhasePhase: null,
+      optionPickerStep: 1,
+      optionPickerSelections: { set_main: "ORIGINAL" },
+      t,
+    })
+    expect(plan.mode).toBe("multistep")
+    expect(plan.multistep?.groupKey).toBe("add")
+    expect(plan.multistep?.groupRequired).toBe(false)
+  })
+
   it("opens Supreme sidedish picker when Kimchi remains after hiding Size S", () => {
     const supremeMenu: PosMenu = {
       ...soyMenu,

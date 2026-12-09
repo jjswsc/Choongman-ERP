@@ -4,8 +4,11 @@ import {
   filterPosOptionsForVisibleGroups,
   inferOptionSelectionGroupsFromOptions,
   isGroupVisibleForStepAudience,
+  isPosOptionalAddonSelectionGroupKey,
   normalizeOptionGroupsForMenu,
   parseOptionSelectionConfigFromDb,
+  resolvePosOptionGroupRequired,
+  syncOptionSelectionConfigToGroupKeys,
 } from "@/lib/pos-option-selection-groups"
 
 describe("pos-option-selection-groups audience", () => {
@@ -65,5 +68,20 @@ describe("pos-option-selection-groups audience", () => {
       "C020"
     )
     expect(groups).toEqual(["sidedish"])
+  })
+
+  it("treats add/soup as optional by default so QR can skip Small Kimchi Soup", () => {
+    expect(isPosOptionalAddonSelectionGroupKey("add")).toBe(true)
+    expect(isPosOptionalAddonSelectionGroupKey("soup")).toBe(true)
+    expect(isPosOptionalAddonSelectionGroupKey("part")).toBe(false)
+    expect(resolvePosOptionGroupRequired("add", undefined)).toBe(false)
+    expect(resolvePosOptionGroupRequired("add", { required: true })).toBe(true)
+    expect(resolvePosOptionGroupRequired("part", undefined)).toBe(true)
+
+    const synced = syncOptionSelectionConfigToGroupKeys(["set_main", "add"], [
+      { key: "set_main", label: "set_main", required: true },
+    ])
+    expect(synced.find((r) => r.key === "add")?.required).toBe(false)
+    expect(synced.find((r) => r.key === "set_main")?.required).toBe(true)
   })
 })

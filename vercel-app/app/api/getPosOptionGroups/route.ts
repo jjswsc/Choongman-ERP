@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 import { loadMenuGroupLinks, loadPosOptionGroupsWithItems } from "@/lib/pos-option-groups-server"
 import { resolvePosOptionGroupCode } from "@/lib/pos-option-group-code"
+import { getVerifiedAuth } from "@/lib/verify-auth"
+import {
+  isPosCatalogTenantQueryBlocked,
+  resolvePosCatalogTenantScope,
+} from "@/lib/pos-catalog-tenant-scope"
 
 export async function GET(req: NextRequest) {
   const headers = new Headers()
@@ -9,7 +14,12 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url)
     const menuIdRaw = searchParams.get("menuId")?.trim() || ""
     const menuId = menuIdRaw ? Number(menuIdRaw) : NaN
-    const { groups, itemsByGroupId } = await loadPosOptionGroupsWithItems()
+    const auth = await getVerifiedAuth(req, { skipSaasGate: true })
+    const catalogScope = await resolvePosCatalogTenantScope({ auth })
+    if (isPosCatalogTenantQueryBlocked(catalogScope)) {
+      return NextResponse.json([], { headers })
+    }
+    const { groups, itemsByGroupId } = await loadPosOptionGroupsWithItems(catalogScope)
     const menuLinks =
       Number.isFinite(menuId) && menuId > 0
         ? await loadMenuGroupLinks(menuId)
