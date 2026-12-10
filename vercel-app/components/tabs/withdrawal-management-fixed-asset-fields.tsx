@@ -20,7 +20,8 @@ export type WithdrawalFixedAssetFieldsProps = {
   assetName: string
   assetSubjectOptions: AccountSubjectItem[]
   getSubjectLabel: (s: AccountSubjectItem) => string
-  openQuickAddVendor: (seed?: Partial<QuickAddVendorSeed>) => void
+  /** null 이면 거래처 추가 불가(매장 직원) */
+  openQuickAddVendor: ((seed?: Partial<QuickAddVendorSeed>) => void) | null
   payeeAccountHolder: string
   payeeBankAccountNo: string
   payeeBankName: string
@@ -166,7 +167,7 @@ export function WithdrawalFixedAssetFields({
             value={payeeManual ? "__manual__" : (payeeCode || "__none__")}
             onValueChange={(v) => {
               if (v === "__add_vendor__") {
-                openQuickAddVendor()
+                openQuickAddVendor?.()
                 return
               }
               if (v === "__manual__") {
@@ -189,12 +190,14 @@ export function WithdrawalFixedAssetFields({
               <SelectValue placeholder={tt("vendor", "Payee")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__add_vendor__" className="text-primary font-medium">
-                <span className="inline-flex items-center gap-1.5">
-                  <Plus className="h-3.5 w-3.5" />
-                  {tt("vendorQuickAdd", "Add vendor")}
-                </span>
-              </SelectItem>
+              {openQuickAddVendor && (
+                <SelectItem value="__add_vendor__" className="text-primary font-medium">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Plus className="h-3.5 w-3.5" />
+                    {tt("vendorQuickAdd", "Add vendor")}
+                  </span>
+                </SelectItem>
+              )}
               <SelectItem value="__manual__">{tt("bankRegisterPayeeManual", "Enter Manually")}</SelectItem>
               <SelectItem value="__none__">-</SelectItem>
               {vendors.map((v) => (
@@ -225,7 +228,7 @@ export function WithdrawalFixedAssetFields({
               placeholder={tt("expensePayeeName", "Payee Name")}
             />
           )}
-          <QuickAddVendorTriggerButton onClick={() => openQuickAddVendor()} />
+          {openQuickAddVendor && <QuickAddVendorTriggerButton onClick={() => openQuickAddVendor()} />}
           <VendorRdSearchButton
             triggerSize="sm"
             triggerVariant="outline"
@@ -243,7 +246,7 @@ export function WithdrawalFixedAssetFields({
                 setPayeeCode(matched.code)
                 setPayeeName(matched.name)
               } else {
-                openQuickAddVendor({ name: c.name, taxId: c.taxId })
+                openQuickAddVendor?.({ name: c.name, taxId: c.taxId })
               }
             }}
           />

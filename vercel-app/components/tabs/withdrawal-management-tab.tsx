@@ -71,6 +71,8 @@ import {
   QuickAddVendorDialog,
   type QuickAddVendorResult,
 } from "@/components/erp/quick-add-vendor-dialog"
+import { canManageVendorMaster } from "@/lib/permissions"
+import { isSaasBrand } from "@/lib/app-brand"
 import {
   resolveExpenseFeeAmounts,
   type ExpenseFeeVatMode,
@@ -984,6 +986,8 @@ export function WithdrawalManagementTab({ onAccrualSaved, onBatchWithdrawalSaved
     },
     [vendors, isEditAccrualMode]
   )
+
+  const canAddVendor = isSaasBrand() || canManageVendorMaster(auth?.role || "", auth?.store || "")
 
   const openQuickAddVendor = React.useCallback(
     (seed?: Partial<QuickAddVendorSeed>) => {
@@ -2930,7 +2934,7 @@ export function WithdrawalManagementTab({ onAccrualSaved, onBatchWithdrawalSaved
               isEditMode={isEditMode}
               isLaterPayment={isLaterPayment}
               loadInboundBatchesForLink={loadInboundBatchesForLink}
-              openQuickAddVendor={openQuickAddVendor}
+              openQuickAddVendor={canAddVendor ? openQuickAddVendor : null}
               payeeAccountHolder={payeeAccountHolder}
               payeeBankAccountNo={payeeBankAccountNo}
               payeeBankName={payeeBankName}
@@ -2988,7 +2992,7 @@ export function WithdrawalManagementTab({ onAccrualSaved, onBatchWithdrawalSaved
               assetName={assetName}
               assetSubjectOptions={assetSubjectOptions}
               getSubjectLabel={getSubjectLabel}
-              openQuickAddVendor={openQuickAddVendor}
+              openQuickAddVendor={canAddVendor ? openQuickAddVendor : null}
               payeeAccountHolder={payeeAccountHolder}
               payeeBankAccountNo={payeeBankAccountNo}
               payeeBankName={payeeBankName}

@@ -11,6 +11,7 @@ import {
 } from '@/lib/inventory-tenant-scope'
 import { getVerifiedAuth } from '@/lib/verify-auth'
 import { mapVendorTypeToDb } from '@/lib/vendor-type'
+import { canManageVendorMaster } from '@/lib/permissions'
 
 function mapTypeToDb(type: string): string {
   return mapVendorTypeToDb(type)
@@ -22,10 +23,20 @@ export async function POST(request: NextRequest) {
 
   try {
     const auth = await getVerifiedAuth(request, { skipSaasGate: true })
+    if (!auth) {
+      return NextResponse.json({ success: false, message: '로그인이 필요합니다.' }, { status: 401, headers })
+    }
     const scope = await resolveInventoryTenantScope({ auth })
     const writeBlock = assertInventoryTenantWritable(scope)
     if (writeBlock) {
       return NextResponse.json({ success: false, message: writeBlock }, { headers })
+    }
+    // 매장 직원이 거래처를 만들면 같은 거래처가 이름만 다르게 늘어나 매입·통장 대조가 깨진다
+    if (!scope.enforce && !canManageVendorMaster(String(auth.role || ''), String(auth.store || ''))) {
+      return NextResponse.json(
+        { success: false, message: '거래처 등록·수정은 본사·회계만 할 수 있습니다. 본사에 요청해 주세요.' },
+        { status: 403, headers }
+      )
     }
 
     const body = (await request.json()) as {

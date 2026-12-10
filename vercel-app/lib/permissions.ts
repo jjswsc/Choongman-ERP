@@ -233,6 +233,11 @@ export function canViewAllStoreVisitActivity(role: string, store?: string): bool
   return hasOfficeStaffScope(role, store) || isSupervisorRole(role)
 }
 
+/** 거래처 마스터 등록·수정 (본사·회계·오피스 소속만) */
+export function canManageVendorMaster(role: string, store?: string): boolean {
+  return hasOfficeStaffScope(role, store)
+}
+
 /** 미수금·미지급금에서 전체 매장 선택 가능 (본사 + 회계직원) */
 export function canManageReceivablePayableAllStores(role: string): boolean {
   return isOfficeRole(role) || isAccountingRole(role)

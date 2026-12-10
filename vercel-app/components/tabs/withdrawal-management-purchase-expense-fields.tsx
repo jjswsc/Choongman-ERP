@@ -50,7 +50,8 @@ export type WithdrawalPurchaseExpenseFieldsProps = {
   isEditMode: boolean
   isLaterPayment: boolean
   loadInboundBatchesForLink: () => Promise<void>
-  openQuickAddVendor: (seed?: Partial<QuickAddVendorSeed>) => void
+  /** null 이면 거래처 추가 불가(매장 직원) */
+  openQuickAddVendor: ((seed?: Partial<QuickAddVendorSeed>) => void) | null
   payeeAccountHolder: string
   payeeBankAccountNo: string
   payeeBankName: string
@@ -116,7 +117,7 @@ export function WithdrawalPurchaseExpenseFields({
                 value={vendorCode}
                 onValueChange={(v) => {
                   if (v === "__add_vendor__") {
-                    openQuickAddVendor()
+                    openQuickAddVendor?.()
                     return
                   }
                   setVendorCode(v)
@@ -132,12 +133,14 @@ export function WithdrawalPurchaseExpenseFields({
                   <SelectValue placeholder={tt("vendor", "Select Vendor")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__add_vendor__" className="text-primary font-medium">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Plus className="h-3.5 w-3.5" />
-                      {tt("vendorQuickAdd", "Add vendor")}
-                    </span>
-                  </SelectItem>
+                  {openQuickAddVendor && (
+                    <SelectItem value="__add_vendor__" className="text-primary font-medium">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Plus className="h-3.5 w-3.5" />
+                        {tt("vendorQuickAdd", "Add vendor")}
+                      </span>
+                    </SelectItem>
+                  )}
                   {vendors.map((v) => (
                     <SelectItem key={v.code} value={v.code}>
                       {v.name} ({v.code})
@@ -145,7 +148,7 @@ export function WithdrawalPurchaseExpenseFields({
                   ))}
                 </SelectContent>
               </Select>
-              <QuickAddVendorTriggerButton onClick={() => openQuickAddVendor()} />
+              {openQuickAddVendor && <QuickAddVendorTriggerButton onClick={() => openQuickAddVendor()} />}
               <VendorRdSearchButton
                 triggerSize="sm"
                 triggerVariant="outline"
@@ -163,7 +166,7 @@ export function WithdrawalPurchaseExpenseFields({
                     setPayeeName(matched.name)
                     setPayeeManual(false)
                   } else {
-                    openQuickAddVendor({ name: c.name, taxId: c.taxId })
+                    openQuickAddVendor?.({ name: c.name, taxId: c.taxId })
                   }
                 }}
               />
@@ -287,7 +290,7 @@ export function WithdrawalPurchaseExpenseFields({
                 value={payeeManual ? "__manual__" : (payeeCode || "__none__")}
                 onValueChange={(v) => {
                   if (v === "__add_vendor__") {
-                    openQuickAddVendor()
+                    openQuickAddVendor?.()
                     return
                   }
                   if (v === "__manual__") {
@@ -306,12 +309,14 @@ export function WithdrawalPurchaseExpenseFields({
                   <SelectValue placeholder={tt("vendor", "Payee")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__add_vendor__" className="text-primary font-medium">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Plus className="h-3.5 w-3.5" />
-                      {tt("vendorQuickAdd", "Add vendor")}
-                    </span>
-                  </SelectItem>
+                  {openQuickAddVendor && (
+                    <SelectItem value="__add_vendor__" className="text-primary font-medium">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Plus className="h-3.5 w-3.5" />
+                        {tt("vendorQuickAdd", "Add vendor")}
+                      </span>
+                    </SelectItem>
+                  )}
                   <SelectItem value="__manual__">{tt("bankRegisterPayeeManual", "Enter Manually")}</SelectItem>
                   <SelectItem value="__none__">-</SelectItem>
                   {vendors.map((v) => (
@@ -342,7 +347,7 @@ export function WithdrawalPurchaseExpenseFields({
                   placeholder={tt("expensePayeeName", "Payee Name")}
                 />
               )}
-              <QuickAddVendorTriggerButton onClick={() => openQuickAddVendor()} />
+              {openQuickAddVendor && <QuickAddVendorTriggerButton onClick={() => openQuickAddVendor()} />}
               <VendorRdSearchButton
                 triggerSize="sm"
                 triggerVariant="outline"
@@ -360,7 +365,7 @@ export function WithdrawalPurchaseExpenseFields({
                     setPayeeCode(matched.code)
                     setPayeeName(matched.name)
                   } else {
-                    openQuickAddVendor({ name: c.name, taxId: c.taxId })
+                    openQuickAddVendor?.({ name: c.name, taxId: c.taxId })
                   }
                 }}
               />
