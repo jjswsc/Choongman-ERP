@@ -1417,10 +1417,7 @@ export function TaxFilingBooksTab(props: {
               <p className="text-sm text-muted-foreground">{t("taxBooksNoRows")}</p>
               {(ledgerApplied.accountFrom || ledgerApplied.accountTo) && (
                 <p className="text-xs text-muted-foreground">
-                  {t(
-                    "taxBooksLedgerBeginOnlyHint",
-                    "If the trial balance shows a balance but no lines here, the amount may be opening balance only (no activity in this date range). Widen the ledger dates or check prior periods."
-                  )}
+                  {t("taxBooksLedgerBeginOnlyHint")}
                 </p>
               )}
             </div>
@@ -1552,8 +1549,8 @@ export function TaxFilingBooksTab(props: {
               <div
                 dangerouslySetInnerHTML={{
                   __html: buildFlowTrialBalanceHtml(reportMeta, localizedTrial, {
-                    debit: entries.totalDebit || 0,
-                    credit: entries.totalCredit || 0,
+                    debit: entries?.totalDebit || 0,
+                    credit: entries?.totalCredit || 0,
                   }),
                 }}
               />

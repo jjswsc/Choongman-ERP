@@ -24,6 +24,8 @@ export interface AuthState {
   allowedStores?: string[]
   /** employees.can_manage_office_payroll — 오피스 급여 조회·계산·확정 */
   canManageOfficePayroll?: boolean
+  /** employees.can_view_store_payroll — Omni 매니저 매장 급여 조회 */
+  canViewStorePayroll?: boolean
 }
 
 const LAST_LOGIN_SNAPSHOT_KEY = 'cm_last_login_snapshot'
