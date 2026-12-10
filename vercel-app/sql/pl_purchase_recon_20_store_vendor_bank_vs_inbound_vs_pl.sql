@@ -1,5 +1,6 @@
 -- 매장 × 거래처: ① 통장 출금 vs 매입(입고)  ② 매입이 손익에 들어가는 금액 — 조회 전용
--- 기간: params 만 바꾼다. 손익 화면과 맞춰 볼 때는 한 달(예: 11-01~11-30)로.
+-- 기간: 손익 맞추기 시작한 2026-10 ~ 11. 손익 화면과 맞춰 볼 때는 한 달(예: 11-01~11-30)로.
+-- 대상 외 매장: Phuket, Asoke, Bangna
 --
 -- inbound_net        매장 입고 매입(공급가). 본사 발주 수령(From HQ)은 제외하되 직접정산 품목 수령은 포함
 -- inbound_gross      위 금액 + 과세 품목 VAT 7% (통장 출금과 비교용)
@@ -100,4 +101,5 @@ FROM keys k
 LEFT JOIN inb i ON i.store_key = k.store_key AND i.vcode = k.vcode
 LEFT JOIN paid pd ON pd.store_key = k.store_key AND pd.vcode = k.vcode
 WHERE k.store_key !~* 'office|본사|입고등록|warehouse|창고|^hq$|head'
+  AND k.store_key !~* 'phuket|asoke|bangna'
 ORDER BY k.store_key, abs(coalesce(pd.amt, 0) - coalesce(i.gross, 0)) DESC;
