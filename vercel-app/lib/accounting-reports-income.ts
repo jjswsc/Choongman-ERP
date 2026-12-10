@@ -1,6 +1,8 @@
 import {
   bankPurchasePaymentsForStoreIncomeStatement,
+  dayBeforeYmd,
   excludeBankPurchasesWhenDirectInboundPresent,
+  hqPriorInboundLookbackStart,
   normalizeVendorAmountMap,
   storeIncomeStatementIncludesBankPurchasePayments,
 } from '@/lib/accounting-purchase-vendor-key'
@@ -352,7 +354,9 @@ export async function computeIncomeStatementReport(input: IncomeScopeInput): Pro
       )
     }
 
-    const [inboundHq, vendorPurchaseKeyIndex] = await Promise.all([
+    const priorInboundStart = hqPriorInboundLookbackStart(startStr)
+    const priorInboundEnd = dayBeforeYmd(startStr)
+    const [inboundHq, vendorPurchaseKeyIndex, priorInboundHq] = await Promise.all([
       getDirectInboundPurchasesByVendor(
         '입고등록',
         startStr,
@@ -364,8 +368,16 @@ export async function computeIncomeStatementReport(input: IncomeScopeInput): Pro
         itemTaxMap
       ),
       loadVendorPurchaseKeyIndex(),
+      priorInboundStart && priorInboundEnd
+        ? getDirectInboundPurchasesByVendor('입고등록', priorInboundStart, priorInboundEnd, itemUnitCostMap, {})
+        : Promise.resolve(null),
     ])
     const inboundByVendorHq = normalizeVendorAmountMap(inboundHq.byVendor, vendorPurchaseKeyIndex)
+    const priorInboundVendorKeysHq = new Set(
+      Object.keys(
+        priorInboundHq ? normalizeVendorAmountMap(priorInboundHq.byVendor, vendorPurchaseKeyIndex) : {}
+      )
+    )
     directInboundVatBuckets = mergeVatBucketsForKeys(
       inboundHq.vatBucketsByVendor,
       Object.keys(inboundHq.byVendor)
@@ -394,7 +406,8 @@ export async function computeIncomeStatementReport(input: IncomeScopeInput): Pro
     )
     const bankPayByVendorHq = excludeBankPurchasesWhenDirectInboundPresent(
       inboundByVendorHq,
-      bankPayByVendorHqNorm
+      bankPayByVendorHqNorm,
+      priorInboundVendorKeysHq
     )
     const bankPayVatByVendorHq = pickVendorVatForKeptAmounts(bankPayVatHqNorm, bankPayByVendorHq)
     const purchaseVendorMapHq: Record<string, number> = { ...inboundByVendorHq }
@@ -402,7 +415,7 @@ export async function computeIncomeStatementReport(input: IncomeScopeInput): Pro
     mergeVendorAmountMap(purchaseVendorMapHq, cardBillPurchaseVendorMap)
     mergeVendorAmountMap(purchaseVendorVatMapAccum, bankPayVatByVendorHq)
     mergeVendorAmountMap(purchaseVendorVatMapAccum, cardBillPurchaseVendorVatMap)
-    /** 본사 매입: 직접입고 + 그 달에 입고가 없는 거래처의 통장 매입 대금(인식일) */
+    /** 본사 매입: 직접입고 + 그 달·직전 2개월에 입고가 없는 거래처의 통장 매입 대금(인식일) */
     const inboundHqTotal = Object.values(inboundByVendorHq).reduce((a, b) => a + b, 0)
     const bankHqTotal = sumVendorMap(bankPayByVendorHq)
     for (const k of Object.keys(bankPayByVendorHq)) bankPurchaseVendorKeys.add(k)

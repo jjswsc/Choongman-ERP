@@ -47,19 +47,49 @@ export function normalizeVendorAmountMap(
   return out
 }
 
-/** 같은 기간 직접입고가 있으면 통장 매입지급은 미지급 정산 — 손익 매입에서 제외 (본사 HQ 분기용) */
+/**
+ * 같은 기간 직접입고가 있으면 통장 매입지급은 미지급 정산 — 손익 매입에서 제외 (본사 HQ 분기용).
+ * `priorInboundVendorKeys`: 직전 기간에 입고가 있던 거래처 — 전월 입고분을 이번 달에 지급해도 매입 이중 방지.
+ */
 export function excludeBankPurchasesWhenDirectInboundPresent(
   inboundByVendor: Record<string, number>,
-  bankByVendor: Record<string, number>
+  bankByVendor: Record<string, number>,
+  priorInboundVendorKeys?: ReadonlySet<string>
 ): Record<string, number> {
   const out: Record<string, number> = {}
   for (const [k, v] of Object.entries(bankByVendor)) {
     const bankAmt = Number(v) || 0
     if (bankAmt <= 0) continue
     if ((Number(inboundByVendor[k]) || 0) > 0) continue
+    if (priorInboundVendorKeys?.has(k)) continue
     out[k] = bankAmt
   }
   return out
+}
+
+/** 본사 손익: 통장 지급을 「입고 정산」으로 볼 입고 조회 범위(개월, 기간 시작 직전) */
+export const HQ_PL_PRIOR_INBOUND_LOOKBACK_MONTHS = 2
+
+/** YYYY-MM-DD 기준 N개월 전 1일 (방콕 달력 문자열 연산) */
+export function hqPriorInboundLookbackStart(
+  startStr: string,
+  months: number = HQ_PL_PRIOR_INBOUND_LOOKBACK_MONTHS
+): string | null {
+  const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(String(startStr || '').trim())
+  if (!m || months <= 0) return null
+  const idx = Number(m[1]) * 12 + (Number(m[2]) - 1) - months
+  const y = Math.floor(idx / 12)
+  const mo = (idx % 12) + 1
+  return `${y}-${String(mo).padStart(2, '0')}-01`
+}
+
+/** startStr 하루 전 (YYYY-MM-DD) */
+export function dayBeforeYmd(startStr: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(startStr || '').trim())
+  if (!m) return null
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
+  d.setUTCDate(d.getUTCDate() - 1)
+  return d.toISOString().slice(0, 10)
 }
 
 /**

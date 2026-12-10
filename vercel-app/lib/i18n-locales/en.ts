@@ -5015,7 +5015,7 @@ Only matters the employee must handle personally on a working day:
   bankManualS4_2: 'Purchase payment: Select vendor to classify only → link via Expense Management for payables',
   bankManualS4_3: 'Loan, advance, unclassified: Excluded from P&L (reconcile later)',
   bankManualS4_4: 'Account subject: Rent, electricity, salary etc. by keyword',
-  bankManualS4_5: 'Expense recognition date: blank uses the withdrawal date. A purchase payment uses the recognition date for that month’s purchases, or the withdrawal date if blank. If that vendor already has direct inbound in the same month, the bank amount is left out of purchases.',
+  bankManualS4_5: 'Expense recognition date: blank uses the withdrawal date. A purchase payment uses the recognition date for that month’s purchases, or the withdrawal date if blank. If that vendor already has direct inbound in the same month (HQ: or the previous 2 months), the bank amount is left out of purchases.',
   bankManualS5Title: '5. Receivables & Payables',
   bankManualS5_1: 'Sales receive (deposit) + payee → Store/vendor receivable deducted',
   bankManualS5_2: 'Purchase payment (withdraw) + Expense Management link → Vendor payable deducted',
@@ -5871,7 +5871,7 @@ Only matters the employee must handle personally on a working day:
   acct_bank_orphanSuggestInbound: 'Inbound',
   acct_bank_orphanSuggestReview: 'Check type',
   pL_purchaseCompositionNoteHq:
-    'HQ purchases are external-vendor direct inbound plus bank purchase payments for vendors with no inbound that month. Bank amounts use the recognition date when set, otherwise the withdrawal date. Warehouse outbound to franchise stores is revenue, not purchases.',
+    'HQ purchases are external-vendor direct inbound plus bank purchase payments for vendors with no inbound that month or the previous 2 months (paying last month’s inbound this month is not double-counted). Bank amounts use the recognition date when set, otherwise the withdrawal date. Warehouse outbound to franchise stores is revenue, not purchases.',
   pL_accountUnclassified: 'Account not set',
   pL_clickToExpand: 'Click to expand',
   pL_colAmount: 'Amount',

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   bankPurchasePaymentsForStoreIncomeStatement,
   buildVendorPurchaseKeyIndex,
+  dayBeforeYmd,
   excludeBankPurchasesWhenDirectInboundPresent,
+  hqPriorInboundLookbackStart,
   normalizeVendorAmountMap,
   purchaseVendorKeyMatchesRaw,
   resolvePurchaseVendorKey,
@@ -40,6 +42,25 @@ describe('excludeBankPurchasesWhenDirectInboundPresent', () => {
     const inbound = { KLEVER: 886_692 }
     const bank = { KLEVER: 394_531, NICE: 12_480 }
     expect(excludeBankPurchasesWhenDirectInboundPresent(inbound, bank)).toEqual({ NICE: 12_480 })
+  })
+
+  it('drops bank when vendor had inbound in prior months (MEATAS: Oct inbound, Nov pay)', () => {
+    const bank = { MEATAS: 47_276.12, LX: 43_424.47 }
+    expect(excludeBankPurchasesWhenDirectInboundPresent({}, bank, new Set(['MEATAS']))).toEqual({
+      LX: 43_424.47,
+    })
+  })
+})
+
+describe('hqPriorInboundLookbackStart / dayBeforeYmd', () => {
+  it('computes 2-month lookback window before period start', () => {
+    expect(hqPriorInboundLookbackStart('2026-11-01')).toBe('2026-09-01')
+    expect(hqPriorInboundLookbackStart('2026-01-01')).toBe('2025-11-01')
+    expect(hqPriorInboundLookbackStart('2026-02-15', 1)).toBe('2026-01-01')
+    expect(hqPriorInboundLookbackStart('bad')).toBeNull()
+    expect(dayBeforeYmd('2026-11-01')).toBe('2026-10-31')
+    expect(dayBeforeYmd('2026-03-01')).toBe('2026-02-28')
+    expect(dayBeforeYmd('2026-01-01')).toBe('2025-12-31')
   })
 })
 

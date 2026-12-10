@@ -72,7 +72,11 @@
 > `npm run sql:index`로 갱신합니다. 이 구역은 직접 수정하지 마세요.
 > 유형은 파일명으로 추정: preview·verify·diagnose(읽기) / apply·backfill·bundle·rpc·rls(변경). `log` = 끝에 `sql_applied_log` 기록 블록 있음.
 
+<<<<<<< HEAD
 - `sql/` 최상위: **917**개 · 접두어 그룹 **107**개
+=======
+- `sql/` 최상위: **915**개 · 접두어 그룹 **107**개
+>>>>>>> b4a27f53 (fix(accounting): 본사 손익에서 전월 입고분 지급을 매입으로 이중 반영하지 않는다)
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
 - `sql/archive/` (진단 전용 등 보관): **79**개
 
