@@ -69,6 +69,7 @@ export type PortalDashboard = {
 
 export type PortalProfileForm = {
   name: string
+  phone: string
   birthDate: string
   gender: string
   nationality: string
@@ -88,6 +89,7 @@ export function normalizeProfileGender(raw: string): string {
 export function memberToProfileForm(member: MemberSummary): PortalProfileForm {
   return {
     name: String(member.fullName || member.name || '').trim(),
+    phone: String(member.phone || '').trim(),
     birthDate: normalizeMemberBirthDateInput(member.birthDate || ''),
     gender: normalizeProfileGender(member.gender || ''),
     nationality: String(member.nationality || '').trim(),

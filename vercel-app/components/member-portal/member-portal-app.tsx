@@ -27,6 +27,7 @@ import { useMemberPortalLang } from "@/lib/member-portal-lang-context"
 import {
   memberPortalDateLocale,
   memberPortalLoginError,
+  memberPortalProfileError,
 } from "@/lib/member-portal-i18n"
 import { normalizeMemberPhone } from "@/lib/member-phone-lookup"
 import type { MemberPortalContentItem } from "@/lib/member-portal-content"
@@ -199,6 +200,9 @@ export function MemberPortalApp() {
   const [authPanel, setAuthPanel] = React.useState<"signup" | "login" | null>(null)
   const [error, setError] = React.useState("")
   const [notice, setNotice] = React.useState("")
+  const [profileNotice, setProfileNotice] = React.useState("")
+  const [profileError, setProfileError] = React.useState("")
+  const profileAlertRef = React.useRef<HTMLDivElement>(null)
   const [lineLoginEnabled, setLineLoginEnabled] = React.useState(false)
   const [contactMenuOpen, setContactMenuOpen] = React.useState(false)
   const [complaintFormOpen, setComplaintFormOpen] = React.useState(false)
@@ -270,6 +274,7 @@ export function MemberPortalApp() {
   const [qrDataUrl, setQrDataUrl] = React.useState("")
   const [profile, setProfile] = React.useState<PortalProfileForm>({
     name: "",
+    phone: "",
     birthDate: "",
     gender: "",
     nationality: "",
@@ -588,20 +593,38 @@ export function MemberPortalApp() {
   const saveProfile = async () => {
     setActionLoading(true)
     setError("")
+    setProfileError("")
+    setProfileNotice("")
     try {
-      const res = await postJson<{ success: boolean; message?: string; member?: MemberSummary }>(
+      const res = await postJson<{ success: boolean; message?: string; code?: string; member?: MemberSummary }>(
         "/api/member-portal/register",
         profile
       )
       if (!res.success) {
-        setError(res.message || t("saveFailed"))
+        const message = memberPortalProfileError(lang, res.code || "save_failed")
+        setError(message)
+        setProfileError(message)
         return
       }
-      await loadSession()
+      setProfileNotice(t("profileSaved"))
+      try {
+        await loadSession()
+      } catch {
+        /* 저장은 끝났고 화면 갱신만 실패한 경우 — 성공 문구를 유지 */
+      }
+    } catch {
+      const message = t("saveFailed")
+      setError(message)
+      setProfileError(message)
     } finally {
       setActionLoading(false)
     }
   }
+
+  React.useEffect(() => {
+    if (tab !== "me" || (!profileError && !profileNotice)) return
+    profileAlertRef.current?.scrollIntoView({ block: "center" })
+  }, [profileError, profileNotice, tab])
 
   const filteredStores = React.useMemo(() => {
     const matched = stores.filter((s) => memberPortalStoreMatchesQuery(s, locationSearch))
@@ -1428,7 +1451,14 @@ export function MemberPortalApp() {
                 </div>
                 <div className="space-y-1.5">
                   <Label className={MP_CARD_TEXT_SECONDARY}>{t("phoneLabel")}</Label>
-                  <Input value={member.phone || ""} disabled className={`${mpInputClass} opacity-60`} />
+                  <Input
+                    value={profile.phone}
+                    onChange={(e) => setProfile((p) => ({ ...p, phone: e.target.value }))}
+                    inputMode="tel"
+                    autoComplete="tel"
+                    placeholder="0812345678"
+                    className={mpInputClass}
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <Label className={MP_CARD_TEXT_SECONDARY}>{t("birthDateLabel")}</Label>
@@ -1499,7 +1529,26 @@ export function MemberPortalApp() {
                 </label>
               </div>
 
-              <Button onClick={saveProfile} disabled={actionLoading} className={`mt-5 w-full ${mpPrimaryBtn}`}>
+              {profileError || profileNotice ? (
+                <div ref={profileAlertRef} className="mt-4">
+                  {profileError ? (
+                    <p role="alert" className="text-sm text-red-700">
+                      {profileError}
+                    </p>
+                  ) : (
+                    <p role="status" className="text-sm text-emerald-700">
+                      {profileNotice}
+                    </p>
+                  )}
+                </div>
+              ) : null}
+
+              <Button
+                type="button"
+                onClick={saveProfile}
+                disabled={actionLoading}
+                className={`mt-5 w-full ${mpPrimaryBtn}`}
+              >
                 {actionLoading ? t("saving") : t("saveProfileChanges")}
               </Button>
             </GlassCard>

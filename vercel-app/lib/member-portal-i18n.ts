@@ -362,6 +362,10 @@ export type MemberPortalKey =
   | 'noPoints'
   | 'profileTitle'
   | 'profileSub'
+  | 'profileSaved'
+  | 'profile_duplicate_phone'
+  | 'profile_invalid_phone'
+  | 'profile_missing_name'
   | 'nameLabel'
   | 'emailLabel'
   | 'genderLabel'
@@ -1651,6 +1655,26 @@ const MS: Record<MemberPortalKey, Dict> = {
   pointsHistory: { en: 'Points history', th: 'ประวัติแต้ม', ko: '포인트 내역' },
   noPoints: { en: 'No points history', th: 'ยังไม่มีประวัติแต้ม', ko: '포인트 내역 없음' },
   profileTitle: { en: 'Member profile', th: 'โปรไฟล์สมาชิก', ko: '회원 프로필' },
+  profileSaved: {
+    en: 'Your profile was saved.',
+    th: 'บันทึกข้อมูลแล้ว',
+    ko: '회원 정보를 저장했습니다.',
+  },
+  profile_duplicate_phone: {
+    en: 'This phone number is already used by another member.',
+    th: 'เบอร์โทรนี้มีสมาชิกคนอื่นใช้แล้ว',
+    ko: '이 전화번호는 이미 다른 회원이 사용 중입니다.',
+  },
+  profile_invalid_phone: {
+    en: 'Enter a mobile number like 0812345678.',
+    th: 'กรอกเบอร์มือถือ เช่น 0812345678',
+    ko: '0812345678 형식의 휴대폰 번호를 입력해 주세요.',
+  },
+  profile_missing_name: {
+    en: 'Please enter your name.',
+    th: 'กรุณากรอกชื่อ',
+    ko: '이름을 입력해 주세요.',
+  },
   profileContactTitle: {
     en: 'Contact & social',
     th: 'ติดต่อ & โซเชียล',
@@ -2044,6 +2068,13 @@ export function memberPortalT(lang: LangCode, key: MemberPortalKey, vars?: Recor
     }
   }
   return s
+}
+
+/** 프로필 저장 실패 코드 → 포털 언어. 모르는 코드는 saveFailed(다른 언어는 en). */
+export function memberPortalProfileError(lang: LangCode, code: string): string {
+  const key = `profile_${code}` as MemberPortalKey
+  if (key in MS) return memberPortalT(lang, key)
+  return memberPortalT(lang, 'saveFailed')
 }
 
 export function memberPortalLoginError(lang: LangCode, code: string): string {
