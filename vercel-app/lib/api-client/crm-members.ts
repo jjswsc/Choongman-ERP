@@ -552,6 +552,16 @@ export async function createMember(params: {
   return res.json() as Promise<{ success: boolean; code?: string; message?: string; member?: Member }>
 }
 
+/** POS 카운터에서 회원 전화번호만 저장 */
+export async function savePosMemberPhone(memberId: number, phone: string) {
+  const res = await apiFetchWithOffline(`/api/pos/members/${memberId}/phone`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone }),
+  })
+  return res.json() as Promise<{ success: boolean; code?: string; message?: string; member?: Member }>
+}
+
 export async function updateMember(params: {
   id: number
   name?: string

@@ -615,7 +615,7 @@ export function buildDailyPlanItems(params: {
   dateYmd: string
   homeStore: string
   routeStores: string[]
-  employee: { id: number; name: string; nick?: string }
+  employee: { id: number; name: string; nick?: string; store?: string; job?: string; role?: string }
   actions: OpenActionLite[]
   carry: CarryLite[]
   hqTasks: HqTaskInput[]

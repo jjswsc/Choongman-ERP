@@ -34,16 +34,10 @@ export function MemberPortalLinePhoneLinkDialog({
   const [saving, setSaving] = React.useState(false)
   const [error, setError] = React.useState("")
 
-  const birthDateReady = birthDate.length >= 10
-
   const save = async () => {
     const normalizedPhone = normalizeMemberPhone(phone)
     if (!normalizedPhone) {
       setError(t("login_missing_phone"))
-      return
-    }
-    if (!birthDateReady) {
-      setError(t("login_missing_birth"))
       return
     }
     setSaving(true)
@@ -107,7 +101,7 @@ export function MemberPortalLinePhoneLinkDialog({
 
         <Button
           onClick={() => void save()}
-          disabled={saving || !normalizeMemberPhone(phone) || !birthDateReady}
+          disabled={saving || !normalizeMemberPhone(phone)}
           className={`mt-4 w-full ${mpPrimaryBtn}`}
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : t("linePhoneLinkBtn")}
