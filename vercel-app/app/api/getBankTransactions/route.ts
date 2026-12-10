@@ -4,6 +4,7 @@ import { parseMoneyAmount } from '@/lib/money-amount'
 import { requireAuth } from '@/lib/verify-auth'
 import { INTERNAL_BANK_SOURCE_MARKER } from '@/lib/bank-transaction-note-meta'
 import { sortBankTransactionsByDate } from '@/lib/bank-transaction-sort'
+import { loadInboundLinkLabelsByBankIds } from '@/lib/inbound-batches-for-link-server'
 import {
   appendSaasTenantFilter,
   isMissingSaasTenantColumnError,
@@ -154,6 +155,11 @@ export async function GET(request: NextRequest) {
     }
 
     const visibleRows = (rows || []).filter((r) => !String(r.note || '').toLowerCase().includes(INTERNAL_BANK_SOURCE_MARKER))
+    const purchaseBankIds = visibleRows
+      .filter((r) => String(r.trans_type || '').toLowerCase() === 'withdraw' && String(r.category || '').toLowerCase() === 'purchase_payment')
+      .map((r) => Number(r.id || 0))
+      .filter((id) => id > 0)
+    const inboundLinksByBank = await loadInboundLinkLabelsByBankIds(purchaseBankIds)
     const list = sortBankTransactionsByDate(visibleRows.map((r) => ({
       id: r.id,
       transDate: String(r.trans_date || '').slice(0, 10),
@@ -183,6 +189,7 @@ export async function GET(request: NextRequest) {
       isReceivableLinked: receivableLinkedIds.has(Number(r.id || 0)),
       isChannelSettled: channelSettledIds.has(Number(r.id || 0)),
       isCardLinked: cardLinkedIds.has(Number(r.id || 0)),
+      inboundLinks: inboundLinksByBank.get(Number(r.id || 0)) ?? [],
     })), isDesc ? 'desc' : 'asc')
 
     const periodDeposits = list.filter((t) => t.transType === 'deposit').reduce((s, t) => s + t.amount, 0)

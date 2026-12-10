@@ -59,15 +59,15 @@ export function BankInboundLinkDialog({
   const [, setExistingLinks] = React.useState<{ inboundBatchId?: number; amount: number }[]>([])
   const [loading, setLoading] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
-  const [amounts, setAmounts] = React.useState<Record<number, number>>({})
+  const [amounts, setAmounts] = React.useState<Record<number, string>>({})
 
   const effectiveVendor = (row?.vendorCode?.trim() || vendorCode?.trim() || "").trim()
   const otherName = otherVendorName.trim()
   const selectedVendorName =
     vendorOptions.find((v) => v.code === effectiveVendor)?.name?.trim() || ""
   const canQueryBatches = Boolean(effectiveVendor || otherName)
-  const withdrawAmount = row && row.amount < 0 ? Math.abs(row.amount) : 0
-  const allocatedSum = Object.values(amounts).reduce((s, v) => s + (Number(v) || 0), 0)
+  const withdrawAmount = Math.abs(Number(row?.amount) || 0)
+  const allocatedSum = Object.values(amounts).reduce((s, v) => s + (Number(String(v).replace(/,/g, "")) || 0), 0)
   const isMatch = withdrawAmount > 0 && allocatedSum > 0 && Math.abs(allocatedSum - withdrawAmount) < 1
   const canSave = canQueryBatches && allocatedSum > 0 && !saving
 
@@ -90,9 +90,9 @@ export function BankInboundLinkDialog({
       .then(([batchesRes, links]) => {
         setBatches(batchesRes || [])
         setExistingLinks(links || [])
-        const init: Record<number, number> = {}
+        const init: Record<number, string> = {}
         for (const l of links || []) {
-          if (l.inboundBatchId && l.amount > 0) init[l.inboundBatchId] = l.amount
+          if (l.inboundBatchId && l.amount > 0) init[l.inboundBatchId] = String(l.amount)
         }
         setAmounts(init)
       })
@@ -110,8 +110,10 @@ export function BankInboundLinkDialog({
   }, [row?.id, row?.vendorCode])
 
   const handleAmountChange = (batchId: number, value: string) => {
-    const num = parseInt(String(value).replace(/\D/g, ""), 10) || 0
-    setAmounts((prev) => ({ ...prev, [batchId]: num }))
+    const cleaned = value.replace(/,/g, "").replace(/[^\d.]/g, "")
+    const [whole, ...rest] = cleaned.split(".")
+    const normalized = rest.length === 0 ? whole || "" : `${whole}.${rest.join("").slice(0, 2)}`
+    setAmounts((prev) => ({ ...prev, [batchId]: normalized }))
   }
 
   const handleSave = async () => {
@@ -119,8 +121,11 @@ export function BankInboundLinkDialog({
     setSaving(true)
     try {
       const links = Object.entries(amounts)
-        .filter(([, amt]) => amt > 0)
-        .map(([batchId, amount]) => ({ inboundBatchId: parseInt(batchId, 10), amount }))
+        .map(([batchId, raw]) => ({
+          inboundBatchId: parseInt(batchId, 10),
+          amount: Number(String(raw).replace(/,/g, "")) || 0,
+        }))
+        .filter((link) => link.inboundBatchId > 0 && link.amount > 0)
       const res = await saveBankTransactionInboundLinks({ bankTransactionId: row.id, links })
       if (res?.success) {
         onSaved?.()
@@ -230,9 +235,9 @@ export function BankInboundLinkDialog({
                           </div>
                           <Input
                             type="text"
-                            inputMode="numeric"
+                            inputMode="decimal"
                             placeholder="0"
-                            value={amounts[b.id] ? String(amounts[b.id]) : ""}
+                            value={amounts[b.id] || ""}
                             onChange={(e) => handleAmountChange(b.id, e.target.value)}
                             className="w-24 text-right"
                           />

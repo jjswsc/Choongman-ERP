@@ -24,7 +24,10 @@ import {
   scopePayableLedgerRows,
   type PayableTransactionRow,
 } from '@/lib/payable-attributed-store'
-import { loadPayableSettlementLinksForTransactionIds } from '@/lib/payable-settlement-link-server'
+import {
+  loadInboundBatchSettlementLinks,
+  loadPayableSettlementLinksForTransactionIds,
+} from '@/lib/payable-settlement-link-server'
 import {
   buildReceivableListWithCumulative,
   buildReceivableListForInvoiceFilter,
@@ -201,7 +204,22 @@ export async function GET(request: NextRequest) {
       const scopedIds = scopedRows
         .map((r) => Number(r.id || 0))
         .filter((id) => id > 0)
-      const settlementLinkRows = await loadPayableSettlementLinksForTransactionIds(scopedIds)
+      const [manualLinks, inboundLinks] = await Promise.all([
+        loadPayableSettlementLinksForTransactionIds(scopedIds),
+        loadInboundBatchSettlementLinks(scopedRows),
+      ])
+      const settlementByKey = new Map<string, (typeof manualLinks)[number]>()
+      for (const link of [...manualLinks, ...inboundLinks]) {
+        const paymentId = Number(link.payment_id || 0)
+        const accrualId = Number(link.accrual_id || 0)
+        if (!paymentId || !accrualId) continue
+        settlementByKey.set(`${paymentId}:${accrualId}`, {
+          ...link,
+          payment_id: paymentId,
+          accrual_id: accrualId,
+        })
+      }
+      const settlementLinkRows = [...settlementByKey.values()]
       const listWithLinks = list.map((item) => {
         const itemIds = new Set(
           (item.items || []).map((r) => Number(r.id || 0)).filter((id) => id > 0)

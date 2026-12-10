@@ -151,6 +151,7 @@ import {
   filterExpenseWithdrawAccountSubjects,
 } from "@/lib/account-subject-withdraw-options"
 import { BankTransactionsQueryPanel } from "./bank-transactions-query-panel"
+import { BankInboundLinkDialog } from "./bank-inbound-link-dialog"
 import { BankTransactionsInputPanel } from "./bank-transactions-input-panel"
 import { BankTransactionsExplanationPanel } from "./bank-transactions-explanation-panel"
 
@@ -249,6 +250,7 @@ export function BankTransactionsTab() {
   const [memoPreviewText, setMemoPreviewText] = React.useState<string | null>(null)
   const [updatingInvoiceId, setUpdatingInvoiceId] = React.useState<number | null>(null)
   const [invoiceLinkRow, setInvoiceLinkRow] = React.useState<(typeof list)[0] | null>(null)
+  const [purchaseInboundLinkRow, setPurchaseInboundLinkRow] = React.useState<(typeof list)[0] | null>(null)
   const [invoiceLinkPOList, setInvoiceLinkPOList] = React.useState<{ id?: number; po_no?: string; vendor_name?: string; total?: number; created_at?: string }[]>([])
   const [invoiceLinkSelectedPO, setInvoiceLinkSelectedPO] = React.useState<string>("")
   const [, setInvoicePhotoUploadingId] = React.useState<number | null>(null)
@@ -2723,6 +2725,7 @@ ${rows.slice(1).map((row) => `<tr>${row.map((c) => `<td>${escapeXml(String(c))}<
           tt={tt}
           updatingInvoiceId={updatingInvoiceId}
           vendorOptions={vendorOptions}
+          onOpenPurchaseInboundLink={setPurchaseInboundLinkRow}
         />
 
         <BankTransactionsInputPanel
@@ -2810,6 +2813,26 @@ ${rows.slice(1).map((row) => `<tr>${row.map((c) => `<td>${escapeXml(String(c))}<
           t={t}
         />
       </Tabs>
+
+      <BankInboundLinkDialog
+        row={
+          purchaseInboundLinkRow?.id
+            ? {
+                id: purchaseInboundLinkRow.id,
+                amount: -Math.abs(Number(purchaseInboundLinkRow.amount) || 0),
+                vendorCode: purchaseInboundLinkRow.vendorCode,
+                memo: purchaseInboundLinkRow.memo,
+                transDate: purchaseInboundLinkRow.transDate,
+              }
+            : null
+        }
+        vendorOptions={vendorOptions}
+        storeFilter={selectedAccountStore}
+        onClose={() => setPurchaseInboundLinkRow(null)}
+        onSaved={() => {
+          void reloadBankTransactionsFresh()
+        }}
+      />
 
       <BankAccountManageDialog
         open={accountManageOpen}

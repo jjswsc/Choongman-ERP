@@ -383,10 +383,65 @@ function payableBankId(row: LedgerPairRow): number {
   return Number.isFinite(id) && id > 0 ? id : 0
 }
 
+const PAYABLE_SPLIT_POOL = 12
+
+function paymentNetAndGross(
+  payment: LedgerPairRow,
+  whtByBank: Map<number, LedgerPairRow[]>
+): { net: number; gross: number } {
+  const bankId = payableBankId(payment)
+  const wht = bankId ? whtByBank.get(bankId) ?? [] : []
+  const net = roundMoney(Math.abs(Number(payment.amount ?? 0)))
+  const whtSum = roundMoney(wht.reduce((sum, row) => sum + Math.abs(Number(row.amount ?? 0)), 0))
+  return { net, gross: roundMoney(net + whtSum) }
+}
+
+/** 남은 지급 2~3건의 실이체 합, 또는 실이체+원천세 합이 입고 총액과 같으면 그 묶음을 고른다. */
+function findSplitPayablePayments(
+  target: number,
+  payments: LedgerPairRow[],
+  whtByBank: Map<number, LedgerPairRow[]>
+): LedgerPairRow[] | null {
+  if (target <= 0.01) return null
+  const pool = [...payments]
+    .filter((row) => paymentNetAndGross(row, whtByBank).net <= target + PAYABLE_WHT_MATCH_EPS)
+    .sort((a, b) => String(b.trans_date || '').localeCompare(String(a.trans_date || '')))
+    .slice(0, PAYABLE_SPLIT_POOL)
+  const covers = (group: LedgerPairRow[]) => {
+    let net = 0
+    let gross = 0
+    for (const row of group) {
+      const covered = paymentNetAndGross(row, whtByBank)
+      net += covered.net
+      gross += covered.gross
+    }
+    net = roundMoney(net)
+    gross = roundMoney(gross)
+    return Math.abs(gross - target) <= PAYABLE_WHT_MATCH_EPS || Math.abs(net - target) <= PAYABLE_WHT_MATCH_EPS
+  }
+  const n = pool.length
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const pair = [pool[i]!, pool[j]!]
+      if (covers(pair)) return pair
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      for (let k = j + 1; k < n; k++) {
+        const triple = [pool[i]!, pool[j]!, pool[k]!]
+        if (covers(triple)) return triple
+      }
+    }
+  }
+  return null
+}
+
 /**
  * 통장 실이체와 같은 통장의 원천세를 한 묶음으로 보고, 입고 총액과 같으면 지급 완료로 짝짓는다.
  * 원천세 행 자체는 금액이 같은 입고와 1:1로 붙지 않는다.
  * 같은 날 입고가 여러 줄이고 그 합이 한 지급 묶음과 같으면 함께 지급 완료로 본다.
+ * 한 입고를 여러 번 나눠 이체한 경우, 남은 지급 2~3건의 합(실이체 또는 실이체+원천세)이 총액과 같으면 함께 지급 완료로 본다.
  */
 export function groupPayableLedgerRows(
   items: LedgerPairRow[] | undefined
@@ -476,8 +531,42 @@ export function groupPayableLedgerRows(
     pushCovered([accrual], [bundle.payment, ...bundle.wht])
   }
 
-  const byDate = new Map<string, LedgerPairRow[]>()
+  // 금액이 같은 입고가 있으면 그 지급은 나누기 전에 남겨 둔다.
+  // (예: 6,163.20 지급이 같은 금액의 예전 입고에 붙어야 하는데, 뒤 입고 15,408의 분할 지급으로 빼앗기지 않게)
+  const reservedExact = new Set<LedgerPairRow>()
+  const unusedPayments = () => payments.filter((row) => !usedPayment.has(row) && !reservedExact.has(row))
   for (const accrual of unmatchedAccruals) {
+    if (accrual.id != null && used.has(accrual.id)) continue
+    const target = roundMoney(Math.abs(Number(accrual.amount ?? 0)))
+    const exact = unusedPayments().find(
+      (row) => Math.abs(roundMoney(Math.abs(Number(row.amount ?? 0))) - target) <= 0.01
+    )
+    if (exact) reservedExact.add(exact)
+  }
+
+  const stillUnmatched: LedgerPairRow[] = []
+  for (const accrual of unmatchedAccruals) {
+    if (accrual.id != null && used.has(accrual.id)) continue
+    const target = roundMoney(Math.abs(Number(accrual.amount ?? 0)))
+    const split = findSplitPayablePayments(target, unusedPayments(), whtByBank)
+    if (!split) {
+      stillUnmatched.push(accrual)
+      continue
+    }
+    const whtRows: LedgerPairRow[] = []
+    for (const payment of split) {
+      usedPayment.add(payment)
+      const bankId = payableBankId(payment)
+      for (const row of bankId ? whtByBank.get(bankId) ?? [] : []) {
+        if (row.id != null && used.has(row.id)) continue
+        if (!whtRows.includes(row)) whtRows.push(row)
+      }
+    }
+    pushCovered([accrual], [...split, ...whtRows])
+  }
+
+  const byDate = new Map<string, LedgerPairRow[]>()
+  for (const accrual of stillUnmatched) {
     const date = sliceYmd(accrual.trans_date)
     const list = byDate.get(date) ?? []
     list.push(accrual)
