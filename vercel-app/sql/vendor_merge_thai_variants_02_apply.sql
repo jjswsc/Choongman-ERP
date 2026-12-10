@@ -1,6 +1,8 @@
 -- 태국어 이름 변형·중복 코드 → 정식 거래처 코드 통합 적용
 -- 01_preview 결과 확인 후 실행. pos_orders 는 건드리지 않음(POS Realtime·자동인쇄 영향 없음).
 -- 중복 거래처 마스터(ม-001 등)는 지우지 않고 메모에 통합 표시만 한다.
+-- 2026-12-10 23:11(방콕) 1차 적용됨(C.A.P. 패턴 좁히기 전 버전, Heng Charoen 은 restore SQL 로 복구). 재실행 불필요.
+-- SQL Editor 가 CREATE TABLE 뒤에 ALTER TABLE … ENABLE RLS 를 덧붙이므로 적용 기록은 COMMIT 앞에 둔다.
 BEGIN;
 
 CREATE TEMP TABLE vm ON COMMIT DROP AS
@@ -85,8 +87,6 @@ WHERE (trim(v.code) ILIKE vm.pat OR trim(coalesce(v.name, '')) ILIKE vm.pat)
   AND coalesce(v.name, '') NOT ILIKE '%lotus%'
   AND coalesce(v.memo, '') NOT LIKE '[통합→%';
 
-COMMIT;
-
 DO $$ BEGIN
   IF to_regclass('public.sql_applied_log') IS NOT NULL THEN
     INSERT INTO public.sql_applied_log (file_name) VALUES ('vendor_merge_thai_variants_02_apply.sql')
@@ -94,3 +94,5 @@ DO $$ BEGIN
     SET last_applied_at = now(), run_count = public.sql_applied_log.run_count + 1;
   END IF;
 END $$;
+
+COMMIT;

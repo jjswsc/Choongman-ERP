@@ -61,6 +61,7 @@ DO $$ BEGIN
 END $$;
 ```
 
+- `BEGIN … COMMIT` 파일은 이 블록을 **`COMMIT` 앞**(트랜잭션 안)에 둔다. Supabase SQL Editor는 `CREATE TABLE`(TEMP 포함) 뒤에 `ALTER TABLE … ENABLE ROW LEVEL SECURITY`를 자동으로 덧붙여, `ON COMMIT DROP` 임시표면 COMMIT 뒤 문장이 오류로 취소되어 기록이 사라진다(2026-12-10 거래처 통합 사례).
 - 테이블: [`vercel-app/sql/sql_applied_log_01_table.sql`](vercel-app/sql/sql_applied_log_01_table.sql) · 가이드: [`vercel-app/sql/SUPABASE_EDITOR_RUNBOOK.md`](vercel-app/sql/SUPABASE_EDITOR_RUNBOOK.md) §0
 - 옛 루트 `supabase_*.sql`은 `vercel-app/sql/legacy/`, 진단 전용 `diagnose_*`는 `vercel-app/sql/archive/diagnose/`에 있다.
 - SQL 파일을 추가·이동하면 `npm run sql:index`로 [`vercel-app/docs/SQL-INDEX.md`](vercel-app/docs/SQL-INDEX.md) 자동 목록을 갱신한다.
