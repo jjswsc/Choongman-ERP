@@ -10,8 +10,12 @@ export type VendorRowForPurchaseKey = {
   gps_name?: string | null
 }
 
+/** 입고 거래처명 표기 차이(Co.,Ltd / Co., Ltd. / 공백)는 같은 거래처로 본다 */
 function normAlias(s: string): string {
-  return String(s || '').trim().toLowerCase()
+  return String(s || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s.,()'"\-_/]+/g, '')
 }
 
 export function buildVendorPurchaseKeyIndex(rows: VendorRowForPurchaseKey[]): VendorPurchaseKeyIndex {

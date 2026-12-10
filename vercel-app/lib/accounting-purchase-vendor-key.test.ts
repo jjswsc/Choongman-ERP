@@ -22,6 +22,13 @@ describe('resolvePurchaseVendorKey', () => {
     expect(resolvePurchaseVendorKey('Klever Goods Co., Ltd.', index)).toBe('KLEVER')
     expect(resolvePurchaseVendorKey('klever', index)).toBe('KLEVER')
   })
+
+  it('ignores punctuation and spacing differences in vendor names', () => {
+    const polar = buildVendorPurchaseKeyIndex([{ code: '1008', name: 'Polar Bear Mission Co.,Ltd.' }])
+    expect(resolvePurchaseVendorKey('Polar Bear Mission Co.,Ltd', polar)).toBe('1008')
+    expect(resolvePurchaseVendorKey('Polar Bear Mission Co., Ltd.', polar)).toBe('1008')
+    expect(resolvePurchaseVendorKey('Polar Bear Mission Co.,Ltd.', polar)).toBe('1008')
+  })
 })
 
 describe('normalizeVendorAmountMap', () => {
