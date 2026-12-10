@@ -1,6 +1,6 @@
 import { sqlIlikeContains, storeMatchesIncomeFilter } from '@/lib/accounting-store-match'
 import { storeCodeSearchVariants } from '@/lib/pos-sales-store-filter'
-import { supabaseRpc, supabaseSelectFilterAllPages } from '@/lib/supabase-server'
+import { supabaseRpc, supabaseRpcAllPages, supabaseSelectFilterAllPages } from '@/lib/supabase-server'
 import {
   INBOUND_HQ_LOCATION,
   getStockLocationPatterns,
@@ -130,13 +130,17 @@ export async function fetchStockLogPurchaseAgg(params: {
 }): Promise<{ rows: StockLogPurchaseAggRow[]; source: 'rpc' | 'select' }> {
   const vendorPatterns = params.vendorPatterns ?? null
   try {
-    const raw = (await supabaseRpc<StockLogPurchaseAggRow[]>('get_stock_logs_purchase_agg', {
-      p_log_types: params.logTypes,
-      p_start_utc: params.startUtcIso,
-      p_end_utc_exclusive: params.endUtcExclusive,
-      p_location_patterns: params.locationPatterns,
-      p_vendor_patterns: vendorPatterns,
-    })) as StockLogPurchaseAggRow[] | null
+    const raw = await supabaseRpcAllPages<StockLogPurchaseAggRow>(
+      'get_stock_logs_purchase_agg',
+      {
+        p_log_types: params.logTypes,
+        p_start_utc: params.startUtcIso,
+        p_end_utc_exclusive: params.endUtcExclusive,
+        p_location_patterns: params.locationPatterns,
+        p_vendor_patterns: vendorPatterns,
+      },
+      { order: 'item_code.asc,vendor_target.asc,reference_no.asc,location.asc' }
+    )
     const rows = (raw || []).map((r) => ({
       item_code: String(r.item_code || '').trim(),
       vendor_target: String(r.vendor_target || '').trim(),

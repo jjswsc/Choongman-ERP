@@ -671,6 +671,44 @@ export async function supabaseRpc<T = unknown>(
   return (text ? JSON.parse(text) : []) as T
 }
 
+/**
+ * 집합 반환 RPC 전체 조회. PostgREST max_rows 에서 응답이 잘리므로(요청 limit 보다 적게 올 수 있음)
+ * `order`(결과 행을 유일하게 정렬하는 컬럼)로 받은 행 수만큼 offset 을 넘기며 빈 페이지까지 읽는다.
+ */
+export async function supabaseRpcAllPages<T = unknown>(
+  fnName: string,
+  params: Record<string, unknown>,
+  opts: { order: string; pageSize?: number; maxRows?: number }
+): Promise<T[]> {
+  const { url, key } = getConfig()
+  const pageSize = Math.max(1, opts.pageSize ?? supabaseSelectPageCap())
+  const maxRows = opts.maxRows ?? SUPABASE_SELECT_ALL_PAGES_DEFAULT_MAX_ROWS
+  const out: T[] = []
+  let offset = 0
+  let guard = 0
+  while (out.length < maxRows && guard++ < SUPABASE_SELECT_ALL_PAGES_MAX_PAGES) {
+    const qs = `order=${encodeURIComponent(opts.order)}&limit=${pageSize}&offset=${offset}`
+    const pathStr = `${url}/rest/v1/rpc/${encodeURIComponent(fnName)}?${qs}`
+    const res = await supabaseFetch(pathStr, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation',
+      },
+      body: JSON.stringify(params),
+    })
+    if (!res.ok) throw new Error('Supabase RPC failed: ' + (await res.text()))
+    const text = await res.text()
+    const page = (text ? JSON.parse(text) : []) as T[]
+    if (!Array.isArray(page) || page.length === 0) break
+    out.push(...page)
+    offset += page.length
+  }
+  return out
+}
+
 export async function supabaseInsertMany(table: string, rows: Record<string, unknown>[]) {
   const { url, key } = getConfig()
   const pathStr = `${url}/rest/v1/${encodeURIComponent(table)}`
