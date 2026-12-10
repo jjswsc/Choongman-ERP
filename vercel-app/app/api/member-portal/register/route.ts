@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { approveReferral } from '@/lib/member-crm-server'
 import { findMemberByReferralCode, updateMember } from '@/lib/members-server'
 import { requireMemberSession } from '@/lib/member-portal-session'
+import {
+  buildMemberPortalProfileUpdate,
+  memberPortalProfileSaveErrorCode,
+} from '@/lib/member-portal-profile-update'
 
 export async function POST(req: NextRequest) {
   const { member, error } = await requireMemberSession(req)
@@ -9,6 +13,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
       name?: string
+      phone?: string
       birthDate?: string
       gender?: string
       nationality?: string
@@ -26,16 +31,17 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const name = String(body.name || '').trim() || member!.name
+    const built = buildMemberPortalProfileUpdate(
+      { name: member!.name, fullName: member!.fullName, phone: member!.phone },
+      body
+    )
+    if (!built.ok) {
+      return NextResponse.json({ success: false, code: built.code }, { status: 400 })
+    }
+
     const updated = await updateMember({
       id: memberId,
-      name,
-      fullName: name,
-      birthDate: String(body.birthDate || '').trim(),
-      gender: String(body.gender || '').trim(),
-      nationality: String(body.nationality || '').trim(),
-      email: String(body.email || '').trim(),
-      consentMarketing: Boolean(body.consentMarketing),
+      ...built.patch,
       ...(member!.joinChannel ? {} : { joinChannel: 'homepage' }),
       ...(referredByMemberId ? { referredByMemberId } : {}),
     })
@@ -53,9 +59,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, member: updated })
   } catch (e) {
-    return NextResponse.json(
-      { success: false, message: e instanceof Error ? e.message : '회원정보 저장에 실패했습니다.' },
-      { status: 400 }
-    )
+    const code = memberPortalProfileSaveErrorCode(e)
+    if (code === 'save_failed') console.error('POST /api/member-portal/register', e)
+    return NextResponse.json({ success: false, code }, { status: code === 'duplicate_phone' ? 409 : 400 })
   }
 }
