@@ -7,6 +7,8 @@ import {
   type PayableSettlementLinkRow,
   validatePayableSettlementLinkRequest,
   payableLinkComponentIds,
+  settlementLinksFromInboundBatchLinks,
+  type BankInboundBatchLink,
   type PayableLedgerRowLike,
 } from '@/lib/payable-settlement-link'
 
@@ -43,10 +45,54 @@ async function loadPayableRowsByIds(ids: number[]): Promise<PayableLedgerRowLike
   const unique = [...new Set(ids.filter((id) => id > 0))]
   if (unique.length === 0) return []
   const rows = (await supabaseSelectFilter('payable_transactions', `id=in.(${unique.join(',')})`, {
-    select: 'id,vendor_code,amount,ref_type,trans_date,memo',
+    select: 'id,vendor_code,amount,ref_type,trans_date,memo,bank_transaction_id',
     limit: unique.length,
   })) as PayableLedgerRowLike[] | null
   return rows || []
+}
+
+async function loadWithholdingRowsForBankIds(bankIds: number[]): Promise<PayableLedgerRowLike[]> {
+  const unique = [...new Set(bankIds.filter((id) => id > 0))]
+  if (unique.length === 0) return []
+  try {
+    const rows = (await supabaseSelectFilter(
+      'payable_transactions',
+      `bank_transaction_id=in.(${unique.join(',')})&ref_type=eq.Withholding`,
+      { select: 'id,amount,ref_type,bank_transaction_id', limit: 500 }
+    )) as PayableLedgerRowLike[] | null
+    return rows || []
+  } catch {
+    return []
+  }
+}
+
+/** 통장↔입고 배치 연결을 미지급 짝짓기 간선으로 읽는다. 테이블이 없어도 목록 조회는 계속된다. */
+export async function loadInboundBatchSettlementLinks(
+  rows: PayableLedgerRowLike[]
+): Promise<PayableSettlementLinkRow[]> {
+  const bankIds = [
+    ...new Set(rows.map((row) => Number(row.bank_transaction_id || 0)).filter((id) => id > 0)),
+  ]
+  if (bankIds.length === 0) return []
+  const linkRows: BankInboundBatchLink[] = []
+  try {
+    const chunkSize = 80
+    for (let i = 0; i < bankIds.length; i += chunkSize) {
+      const chunk = bankIds.slice(i, i + chunkSize)
+      const loaded = (await supabaseSelectFilter(
+        'bank_transaction_inbound_links',
+        `bank_transaction_id=in.(${chunk.join(',')})`,
+        { select: 'bank_transaction_id,inbound_batch_id', limit: 5000 }
+      )) as BankInboundBatchLink[] | null
+      for (const row of loaded || []) linkRows.push(row)
+    }
+  } catch {
+    return []
+  }
+  return settlementLinksFromInboundBatchLinks(rows, linkRows).map((link) => ({
+    payment_id: link.payment_id,
+    accrual_id: link.accrual_id,
+  }))
 }
 
 export async function linkPayableSettlementTransactions(params: {
@@ -72,11 +118,16 @@ export async function linkPayableSettlementTransactions(params: {
   }
 
   const existingLinks = await loadPayableSettlementLinksForTransactionIds(allIds)
+  const bankIds = paymentRows
+    .map((row) => Number(row.bank_transaction_id || 0))
+    .filter((id) => id > 0)
+  const withholdingRows = await loadWithholdingRowsForBankIds(bankIds)
   const validation = validatePayableSettlementLinkRequest({
     vendorCode,
     accrualRows,
     paymentRows,
     existingLinks,
+    withholdingRows,
   })
   if (!validation.ok) return { success: false, message: validation.message }
 

@@ -72,7 +72,7 @@
 > `npm run sql:index`로 갱신합니다. 이 구역은 직접 수정하지 마세요.
 > 유형은 파일명으로 추정: preview·verify·diagnose(읽기) / apply·backfill·bundle·rpc·rls(변경). `log` = 끝에 `sql_applied_log` 기록 블록 있음.
 
-- `sql/` 최상위: **906**개 · 접두어 그룹 **107**개
+- `sql/` 최상위: **917**개 · 접두어 그룹 **107**개
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
 - `sql/archive/` (진단 전용 등 보관): **79**개
 
@@ -510,6 +510,38 @@
 
 </details>
 
+<details><summary><code>diagnose_*</code> (27)</summary>
+
+- [`diagnose_banjoo_receipt_logo_biz_01.sql`](../sql/diagnose_banjoo_receipt_logo_biz_01.sql) — diagnose
+- [`diagnose_banjoo_receipt_logo_biz_02.sql`](../sql/diagnose_banjoo_receipt_logo_biz_02.sql) — diagnose
+- [`diagnose_banjoo_receipt_logo_biz_03_after.sql`](../sql/diagnose_banjoo_receipt_logo_biz_03_after.sql) — diagnose
+- [`diagnose_daily_plan_delegated_stuck_01_preview.sql`](../sql/diagnose_daily_plan_delegated_stuck_01_preview.sql) — preview, diagnose
+- [`diagnose_daily_plan_delegated_stuck_02_apply.sql`](../sql/diagnose_daily_plan_delegated_stuck_02_apply.sql) — diagnose, apply, log
+- [`diagnose_daily_plan_delegated_stuck_03_verify.sql`](../sql/diagnose_daily_plan_delegated_stuck_03_verify.sql) — verify, diagnose
+- [`diagnose_daily_plan_delegated_stuck_04_apply_ids.sql`](../sql/diagnose_daily_plan_delegated_stuck_04_apply_ids.sql) — diagnose, apply, log
+- [`diagnose_fk031_futurepark_01_by_location.sql`](../sql/diagnose_fk031_futurepark_01_by_location.sql) — diagnose
+- [`diagnose_fk031_futurepark_02_asof_compare.sql`](../sql/diagnose_fk031_futurepark_02_asof_compare.sql) — diagnose
+- [`diagnose_fk031_futurepark_03_recent_logs.sql`](../sql/diagnose_fk031_futurepark_03_recent_logs.sql) — diagnose
+- [`diagnose_futurepark_paid_at_vs_updated_01_samples.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_01_samples.sql) — diagnose
+- [`diagnose_futurepark_paid_at_vs_updated_02_oct25_agg.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_02_oct25_agg.sql) — diagnose
+- [`diagnose_futurepark_paid_at_vs_updated_03_audit.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_03_audit.sql) — diagnose
+- [`diagnose_futurepark_paid_at_vs_updated_04_order_meta.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_04_order_meta.sql) — diagnose
+- [`diagnose_hq_payable_01_store_attribution.sql`](../sql/diagnose_hq_payable_01_store_attribution.sql) — diagnose
+- [`diagnose_hq_payable_02_payment_dedupe_drop.sql`](../sql/diagnose_hq_payable_02_payment_dedupe_drop.sql) — diagnose
+- [`diagnose_hq_payable_03_inbound_vs_expense.sql`](../sql/diagnose_hq_payable_03_inbound_vs_expense.sql) — diagnose
+- [`diagnose_hq_payable_04_office_inbound_vs_expense.sql`](../sql/diagnose_hq_payable_04_office_inbound_vs_expense.sql) — diagnose
+- [`diagnose_hq_payable_05_office_negatives.sql`](../sql/diagnose_hq_payable_05_office_negatives.sql) — diagnose
+- [`diagnose_omni_maru_banjoo_menu_image_cross_01_mismatched.sql`](../sql/diagnose_omni_maru_banjoo_menu_image_cross_01_mismatched.sql) — diagnose
+- [`diagnose_omni_maru_banjoo_menu_image_cross_02_same_code.sql`](../sql/diagnose_omni_maru_banjoo_menu_image_cross_02_same_code.sql) — diagnose
+- [`diagnose_omni_maru_banjoo_menu_image_cross_03_audit_candidates.sql`](../sql/diagnose_omni_maru_banjoo_menu_image_cross_03_audit_candidates.sql) — diagnose
+- [`diagnose_omni_maru_menu_image_empty_01.sql`](../sql/diagnose_omni_maru_menu_image_empty_01.sql) — diagnose
+- [`diagnose_payment_voucher_03_bank_cols_01.sql`](../sql/diagnose_payment_voucher_03_bank_cols_01.sql) — diagnose
+- [`diagnose_receivable_opening_01_summary.sql`](../sql/diagnose_receivable_opening_01_summary.sql) — diagnose
+- [`diagnose_receivable_opening_02_detail.sql`](../sql/diagnose_receivable_opening_02_detail.sql) — diagnose
+- [`diagnose_receivable_opening_03_pre_erp_dates.sql`](../sql/diagnose_receivable_opening_03_pre_erp_dates.sql) — diagnose
+
+</details>
+
 <details><summary><code>get_*</code> (25)</summary>
 
 - [`get_collab_discount_usage_by_store_daily_rpc.sql`](../sql/get_collab_discount_usage_by_store_daily_rpc.sql) — rpc
@@ -592,27 +624,26 @@
 
 </details>
 
-<details><summary><code>diagnose_*</code> (19)</summary>
+<details><summary><code>store_*</code> (18)</summary>
 
-- [`diagnose_banjoo_receipt_logo_biz_01.sql`](../sql/diagnose_banjoo_receipt_logo_biz_01.sql) — diagnose
-- [`diagnose_banjoo_receipt_logo_biz_02.sql`](../sql/diagnose_banjoo_receipt_logo_biz_02.sql) — diagnose
-- [`diagnose_banjoo_receipt_logo_biz_03_after.sql`](../sql/diagnose_banjoo_receipt_logo_biz_03_after.sql) — diagnose
-- [`diagnose_daily_plan_delegated_stuck_01_preview.sql`](../sql/diagnose_daily_plan_delegated_stuck_01_preview.sql) — preview, diagnose
-- [`diagnose_daily_plan_delegated_stuck_02_apply.sql`](../sql/diagnose_daily_plan_delegated_stuck_02_apply.sql) — diagnose, apply, log
-- [`diagnose_daily_plan_delegated_stuck_03_verify.sql`](../sql/diagnose_daily_plan_delegated_stuck_03_verify.sql) — verify, diagnose
-- [`diagnose_daily_plan_delegated_stuck_04_apply_ids.sql`](../sql/diagnose_daily_plan_delegated_stuck_04_apply_ids.sql) — diagnose, apply, log
-- [`diagnose_fk031_futurepark_01_by_location.sql`](../sql/diagnose_fk031_futurepark_01_by_location.sql) — diagnose
-- [`diagnose_fk031_futurepark_02_asof_compare.sql`](../sql/diagnose_fk031_futurepark_02_asof_compare.sql) — diagnose
-- [`diagnose_fk031_futurepark_03_recent_logs.sql`](../sql/diagnose_fk031_futurepark_03_recent_logs.sql) — diagnose
-- [`diagnose_futurepark_paid_at_vs_updated_01_samples.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_01_samples.sql) — diagnose
-- [`diagnose_futurepark_paid_at_vs_updated_02_oct25_agg.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_02_oct25_agg.sql) — diagnose
-- [`diagnose_futurepark_paid_at_vs_updated_03_audit.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_03_audit.sql) — diagnose
-- [`diagnose_futurepark_paid_at_vs_updated_04_order_meta.sql`](../sql/diagnose_futurepark_paid_at_vs_updated_04_order_meta.sql) — diagnose
-- [`diagnose_omni_maru_banjoo_menu_image_cross_01_mismatched.sql`](../sql/diagnose_omni_maru_banjoo_menu_image_cross_01_mismatched.sql) — diagnose
-- [`diagnose_omni_maru_banjoo_menu_image_cross_02_same_code.sql`](../sql/diagnose_omni_maru_banjoo_menu_image_cross_02_same_code.sql) — diagnose
-- [`diagnose_omni_maru_banjoo_menu_image_cross_03_audit_candidates.sql`](../sql/diagnose_omni_maru_banjoo_menu_image_cross_03_audit_candidates.sql) — diagnose
-- [`diagnose_omni_maru_menu_image_empty_01.sql`](../sql/diagnose_omni_maru_menu_image_empty_01.sql) — diagnose
-- [`diagnose_payment_voucher_03_bank_cols_01.sql`](../sql/diagnose_payment_voucher_03_bank_cols_01.sql) — diagnose
+- [`store_action_items_audience.sql`](../sql/store_action_items_audience.sql) — log
+- [`store_action_items_horizon.sql`](../sql/store_action_items_horizon.sql) — log
+- [`store_action_items_schema.sql`](../sql/store_action_items_schema.sql)
+- [`store_action_items_v2.sql`](../sql/store_action_items_v2.sql)
+- [`store_action_photos_storage_bucket.sql`](../sql/store_action_photos_storage_bucket.sql)
+- [`store_repair_photos_storage_bucket.sql`](../sql/store_repair_photos_storage_bucket.sql) — apply
+- [`store_repair_progress_logs.sql`](../sql/store_repair_progress_logs.sql) — apply
+- [`store_repair_schema_all.sql`](../sql/store_repair_schema_all.sql) — apply
+- [`store_repair_tickets.sql`](../sql/store_repair_tickets.sql) — apply
+- [`store_repair_tickets_vendor_code.sql`](../sql/store_repair_tickets_vendor_code.sql) — apply
+- [`store_sales_bonus_settings_01_table.sql`](../sql/store_sales_bonus_settings_01_table.sql) — log
+- [`store_sales_bonus_settings_02_seed_choongman_poster.sql`](../sql/store_sales_bonus_settings_02_seed_choongman_poster.sql) — log
+- [`store_sales_bonus_settings_03_designee_payout.sql`](../sql/store_sales_bonus_settings_03_designee_payout.sql) — log
+- [`store_sales_bonus_settings_04_payout_follow_payroll_penalty10.sql`](../sql/store_sales_bonus_settings_04_payout_follow_payroll_penalty10.sql) — log
+- [`store_sales_bonus_settings_05_the_street_store_code.sql`](../sql/store_sales_bonus_settings_05_the_street_store_code.sql) — log
+- [`store_tax_filing_profiles.sql`](../sql/store_tax_filing_profiles.sql)
+- [`store_tax_filing_profiles_sso_columns.sql`](../sql/store_tax_filing_profiles_sso_columns.sql)
+- [`store_tax_filing_profiles_vendor_code.sql`](../sql/store_tax_filing_profiles_vendor_code.sql)
 
 </details>
 
@@ -636,28 +667,6 @@
 - [`tax_mirror_03_preview_summary_ids.sql`](../sql/tax_mirror_03_preview_summary_ids.sql) — preview
 - [`tax_mirror_04_delete_summaries.sql`](../sql/tax_mirror_04_delete_summaries.sql) — apply
 - [`tax_mirror_05_verify_summaries_gone.sql`](../sql/tax_mirror_05_verify_summaries_gone.sql) — verify
-
-</details>
-
-<details><summary><code>store_*</code> (17)</summary>
-
-- [`store_action_items_audience.sql`](../sql/store_action_items_audience.sql) — log
-- [`store_action_items_horizon.sql`](../sql/store_action_items_horizon.sql) — log
-- [`store_action_items_schema.sql`](../sql/store_action_items_schema.sql)
-- [`store_action_items_v2.sql`](../sql/store_action_items_v2.sql)
-- [`store_action_photos_storage_bucket.sql`](../sql/store_action_photos_storage_bucket.sql)
-- [`store_repair_photos_storage_bucket.sql`](../sql/store_repair_photos_storage_bucket.sql) — apply
-- [`store_repair_progress_logs.sql`](../sql/store_repair_progress_logs.sql) — apply
-- [`store_repair_schema_all.sql`](../sql/store_repair_schema_all.sql) — apply
-- [`store_repair_tickets.sql`](../sql/store_repair_tickets.sql) — apply
-- [`store_repair_tickets_vendor_code.sql`](../sql/store_repair_tickets_vendor_code.sql) — apply
-- [`store_sales_bonus_settings_01_table.sql`](../sql/store_sales_bonus_settings_01_table.sql) — log
-- [`store_sales_bonus_settings_02_seed_choongman_poster.sql`](../sql/store_sales_bonus_settings_02_seed_choongman_poster.sql) — log
-- [`store_sales_bonus_settings_03_designee_payout.sql`](../sql/store_sales_bonus_settings_03_designee_payout.sql) — log
-- [`store_sales_bonus_settings_04_payout_follow_payroll_penalty10.sql`](../sql/store_sales_bonus_settings_04_payout_follow_payroll_penalty10.sql) — log
-- [`store_tax_filing_profiles.sql`](../sql/store_tax_filing_profiles.sql)
-- [`store_tax_filing_profiles_sso_columns.sql`](../sql/store_tax_filing_profiles_sso_columns.sql)
-- [`store_tax_filing_profiles_vendor_code.sql`](../sql/store_tax_filing_profiles_vendor_code.sql)
 
 </details>
 
@@ -803,6 +812,22 @@
 
 </details>
 
+<details><summary><code>payable_*</code> (11)</summary>
+
+- [`payable_backfill_from_bank_purchase_payment.sql`](../sql/payable_backfill_from_bank_purchase_payment.sql) — backfill
+- [`payable_bank_link_policy_cleanup_preview.sql`](../sql/payable_bank_link_policy_cleanup_preview.sql) — preview, apply
+- [`payable_bank_purchase_link_gaps.sql`](../sql/payable_bank_purchase_link_gaps.sql)
+- [`payable_bank_vendor_mismatch_cleanup.sql`](../sql/payable_bank_vendor_mismatch_cleanup.sql) — apply
+- [`payable_bank_vendor_mismatch_fix_20260317.sql`](../sql/payable_bank_vendor_mismatch_fix_20260317.sql) — apply
+- [`payable_inbound_gross_vat_backfill.sql`](../sql/payable_inbound_gross_vat_backfill.sql) — backfill
+- [`payable_polonext_1026_20261127_link_01_preview.sql`](../sql/payable_polonext_1026_20261127_link_01_preview.sql) — preview
+- [`payable_polonext_1026_20261127_link_02_apply.sql`](../sql/payable_polonext_1026_20261127_link_02_apply.sql) — apply, log
+- [`payable_polonext_mismatch_fix_20260623.sql`](../sql/payable_polonext_mismatch_fix_20260623.sql) — apply
+- [`payable_purchase_payment_no_vendor_cleanup.sql`](../sql/payable_purchase_payment_no_vendor_cleanup.sql) — apply
+- [`payable_settlement_links.sql`](../sql/payable_settlement_links.sql)
+
+</details>
+
 <details><summary><code>daily_*</code> (10)</summary>
 
 - [`daily_plans_01_schema.sql`](../sql/daily_plans_01_schema.sql)
@@ -859,20 +884,6 @@
 - [`cw_collab_the_street_07_verify_scope.sql`](../sql/cw_collab_the_street_07_verify_scope.sql) — verify
 - [`cw_collab_the_street_08_remove_promotion_scope.sql`](../sql/cw_collab_the_street_08_remove_promotion_scope.sql) — log
 - [`cw_collab_the_street_09_verify_no_promotion.sql`](../sql/cw_collab_the_street_09_verify_no_promotion.sql) — verify
-
-</details>
-
-<details><summary><code>payable_*</code> (9)</summary>
-
-- [`payable_backfill_from_bank_purchase_payment.sql`](../sql/payable_backfill_from_bank_purchase_payment.sql) — backfill
-- [`payable_bank_link_policy_cleanup_preview.sql`](../sql/payable_bank_link_policy_cleanup_preview.sql) — preview, apply
-- [`payable_bank_purchase_link_gaps.sql`](../sql/payable_bank_purchase_link_gaps.sql)
-- [`payable_bank_vendor_mismatch_cleanup.sql`](../sql/payable_bank_vendor_mismatch_cleanup.sql) — apply
-- [`payable_bank_vendor_mismatch_fix_20260317.sql`](../sql/payable_bank_vendor_mismatch_fix_20260317.sql) — apply
-- [`payable_inbound_gross_vat_backfill.sql`](../sql/payable_inbound_gross_vat_backfill.sql) — backfill
-- [`payable_polonext_mismatch_fix_20260623.sql`](../sql/payable_polonext_mismatch_fix_20260623.sql) — apply
-- [`payable_purchase_payment_no_vendor_cleanup.sql`](../sql/payable_purchase_payment_no_vendor_cleanup.sql) — apply
-- [`payable_settlement_links.sql`](../sql/payable_settlement_links.sql)
 
 </details>
 

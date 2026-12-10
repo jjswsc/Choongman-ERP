@@ -18,7 +18,8 @@ import {
   linkedPayableTransactionIds,
   payableLinkComponentIds,
   sumPayableLinkSelectionAmount,
-  payableLinkTotalsMatch,
+  payableLinkCoverageMatches,
+  withholdingTotalForPaymentRows,
   type PayableSettlementLinkRow,
 } from "@/lib/payable-settlement-link"
 import { linkPayableSettlement, unlinkPayableSettlement } from "@/lib/api-client"
@@ -119,7 +120,9 @@ export function PayableSettlementLinkDialog({
   const selectedPaymentRows = items.filter((r) => r.id != null && selectedPaymentIds.has(r.id))
   const accrualTotal = sumPayableLinkSelectionAmount(selectedAccrualRows)
   const paymentTotal = sumPayableLinkSelectionAmount(selectedPaymentRows)
-  const totalsOk = payableLinkTotalsMatch(accrualTotal, paymentTotal)
+  const withholdingTotal = withholdingTotalForPaymentRows(selectedPaymentRows, items)
+  const coveredTotal = Math.round((paymentTotal + withholdingTotal) * 100) / 100
+  const totalsOk = payableLinkCoverageMatches(accrualTotal, paymentTotal, withholdingTotal)
   const canSave =
     !anchorLinked &&
     selectedAccrualIds.size > 0 &&
@@ -285,7 +288,9 @@ export function PayableSettlementLinkDialog({
               )}
             >
               {tt("paySettlementTotalCompare", "매입 합계")}: ฿{accrualTotal.toLocaleString()} ·{" "}
-              {tt("paySettlementPaymentTotal", "지급 합계")}: ฿{paymentTotal.toLocaleString()}
+              {withholdingTotal > 0
+                ? `${tt("paySettlementPaymentPlusWht", "지급+원천세")}: ฿${coveredTotal.toLocaleString()} (${tt("paySettlementPaymentTotal", "지급")} ฿${paymentTotal.toLocaleString()} + WHT ฿${withholdingTotal.toLocaleString()})`
+                : `${tt("paySettlementPaymentTotal", "지급 합계")}: ฿${paymentTotal.toLocaleString()}`}
               {selectedAccrualIds.size > 1 && selectedPaymentIds.size > 1 ? (
                 <p className="text-xs mt-1 text-amber-800 dark:text-amber-200">
                   {tt(

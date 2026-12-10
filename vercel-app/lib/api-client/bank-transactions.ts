@@ -36,6 +36,13 @@ export interface BankTransactionItem {
   isReceivableLinked?: boolean
   isChannelSettled?: boolean
   isCardLinked?: boolean
+  /** 매입 대금 출금이 어느 입고 배치를 갚는지 */
+  inboundLinks?: {
+    inboundBatchId: number
+    amount: number
+    batchDate?: string
+    vendorName?: string
+  }[]
 }
 
 export interface BankTransactionsSummary {

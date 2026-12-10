@@ -147,6 +147,23 @@ export type BankTransactionsQueryPanelProps = {
   tt: (key: string, fallback: string) => string
   updatingInvoiceId: number | null
   vendorOptions: { code: string; name: string; }[]
+  onOpenPurchaseInboundLink: (row: BankTransactionRow) => void
+}
+
+function formatPurchaseInboundLinkLabel(
+  t: (key: string) => string,
+  link: { batchDate?: string; amount: number; vendorName?: string }
+): string {
+  const ymd = String(link.batchDate || "")
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(ymd)
+    ? `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}`
+    : ymd
+  const amount = Number(link.amount || 0).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+  const vendor = String(link.vendorName || "").trim()
+  return [t("bankPurchaseLinkedInboundPrefix"), date, vendor, `฿${amount}`].filter(Boolean).join(" ")
 }
 
 export function BankTransactionsQueryPanel({
@@ -239,6 +256,7 @@ export function BankTransactionsQueryPanel({
   tt,
   updatingInvoiceId,
   vendorOptions,
+  onOpenPurchaseInboundLink,
 }: BankTransactionsQueryPanelProps) {
   return (
     <TabsContent value="query" className="mt-0">
@@ -1085,6 +1103,16 @@ export function BankTransactionsQueryPanel({
                                   >
                                     {t("bankRegisterEdit") || "수정"}
                                   </Button>
+                                  {cat === "purchase_payment" ? (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className={ADMIN_BTN_XS_CN}
+                                      onClick={() => onOpenPurchaseInboundLink(r)}
+                                    >
+                                      {t("bankPurchaseLinkInbound")}
+                                    </Button>
+                                  ) : null}
                                 </>
                               ) : (
                                 <>
@@ -1103,6 +1131,16 @@ export function BankTransactionsQueryPanel({
                                   >
                                     {t("bankRegisterLinkExpenseMgmt") || tt("bankRegisterLinkExpenseMgmt", "연결")}
                                   </Button>
+                                  {cat === "purchase_payment" ? (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className={ADMIN_BTN_XS_CN}
+                                      onClick={() => onOpenPurchaseInboundLink(r)}
+                                    >
+                                      {t("bankPurchaseLinkInbound")}
+                                    </Button>
+                                  ) : null}
                                 </>
                               )
                             ) : r.transType === "withdraw" && r.id && bankWithdrawOpensCardBillRegister(cat, r.memo || "") ? (
@@ -1238,6 +1276,21 @@ export function BankTransactionsQueryPanel({
                             ) : (
                               <span className="text-muted-foreground">—</span>
                             )}
+                            {r.transType === "withdraw" && cat === "purchase_payment" ? (
+                              <span className="basis-full text-left text-[10px] leading-snug">
+                                {(r.inboundLinks?.length ?? 0) > 0 ? (
+                                  <span className="text-green-800 dark:text-green-300">
+                                    {r.inboundLinks!
+                                      .map((link) => formatPurchaseInboundLinkLabel(t, link))
+                                      .join(" · ")}
+                                  </span>
+                                ) : r.isLinked ? (
+                                  <span className="text-amber-800 dark:text-amber-200">
+                                    {t("bankPurchaseNotTiedToInbound")}
+                                  </span>
+                                ) : null}
+                              </span>
+                            ) : null}
                             </div>
                           </td>
                           <td className="p-2 align-middle text-center">

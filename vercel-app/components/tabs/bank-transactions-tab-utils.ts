@@ -97,6 +97,12 @@ export type BankTransactionRow = {
   isReceivableLinked?: boolean
   isChannelSettled?: boolean
   isCardLinked?: boolean
+  inboundLinks?: {
+    inboundBatchId: number
+    amount: number
+    batchDate?: string
+    vendorName?: string
+  }[]
 }
 
 export type BankImportRowEdit = {

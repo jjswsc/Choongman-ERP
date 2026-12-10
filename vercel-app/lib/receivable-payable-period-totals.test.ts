@@ -152,6 +152,31 @@ describe('groupPayableLedgerRows', () => {
     expect(inbound?.settlements.map((row) => row.id).sort()).toEqual([2, 3])
   })
 
+  it('settles one receipt paid by two earlier transfers whose nets add up to the gross', () => {
+    const groups = groupPayableLedgerRows([
+      { id: 1, ref_type: 'Inbound', amount: 15408, trans_date: '2026-11-27' },
+      { id: 2, ref_type: 'Payment', amount: -6163.2, trans_date: '2026-11-04', bank_transaction_id: 11 },
+      { id: 3, ref_type: 'Payment', amount: -9244.8, trans_date: '2026-11-26', bank_transaction_id: 12 },
+      { id: 4, ref_type: 'Withholding', amount: -177.78, trans_date: '2026-11-04', bank_transaction_id: 11 },
+      { id: 5, ref_type: 'Withholding', amount: -266.68, trans_date: '2026-11-26', bank_transaction_id: 12 },
+    ])
+    const inbound = groups.find((g) => g.accrual?.id === 1)
+    expect(inbound?.status).toBe('settled')
+    expect(inbound?.openAmount).toBe(0)
+    expect(inbound?.settlements.map((row) => row.id).sort()).toEqual([2, 3, 4, 5])
+  })
+
+  it('does not spend an exact older invoice match on a later split receipt', () => {
+    const groups = groupPayableLedgerRows([
+      { id: 9, ref_type: 'Inbound', amount: 6163.2, trans_date: '2026-10-01' },
+      { id: 1, ref_type: 'Inbound', amount: 15408, trans_date: '2026-11-27' },
+      { id: 2, ref_type: 'Payment', amount: -6163.2, trans_date: '2026-11-04', bank_transaction_id: 11 },
+      { id: 3, ref_type: 'Payment', amount: -9244.8, trans_date: '2026-11-26', bank_transaction_id: 12 },
+    ])
+    expect(groups.find((g) => g.accrual?.id === 9)?.status).toBe('settled')
+    expect(groups.find((g) => g.accrual?.id === 1)?.status).toBe('open')
+  })
+
   it('marks same-day inbounds paid when one payment plus withholding covers their sum', () => {
     const groups = groupPayableLedgerRows([
       { id: 1, ref_type: 'Inbound', amount: 111718.7, trans_date: '2026-03-20' },

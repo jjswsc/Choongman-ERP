@@ -164,3 +164,65 @@ export function sortInboundBatchesForLink(
 }
 
 export { INBOUND_BATCH_VENDOR_LIMIT, INBOUND_LINK_REMAIN_EPS }
+
+export type BankInboundLinkLabel = {
+  inboundBatchId: number
+  amount: number
+  batchDate?: string
+  vendorName?: string
+}
+
+/** 통장 행에 보여줄 입고 연결. 테이블이 없으면 빈 맵. */
+export async function loadInboundLinkLabelsByBankIds(
+  bankIds: number[]
+): Promise<Map<number, BankInboundLinkLabel[]>> {
+  const out = new Map<number, BankInboundLinkLabel[]>()
+  const unique = [...new Set(bankIds.filter((id) => id > 0))]
+  if (!unique.length) return out
+  try {
+    const linkRows: { bank_transaction_id?: number; inbound_batch_id?: number; amount?: number }[] = []
+    const chunkSize = 80
+    for (let i = 0; i < unique.length; i += chunkSize) {
+      const chunk = unique.slice(i, i + chunkSize)
+      const rows = (await supabaseSelectFilter(
+        'bank_transaction_inbound_links',
+        `bank_transaction_id=in.(${chunk.join(',')})`,
+        { select: 'bank_transaction_id,inbound_batch_id,amount', limit: 5000 }
+      )) as { bank_transaction_id?: number; inbound_batch_id?: number; amount?: number }[] | null
+      for (const row of rows || []) linkRows.push(row)
+    }
+    const batchIds = [
+      ...new Set(linkRows.map((row) => Number(row.inbound_batch_id || 0)).filter((id) => id > 0)),
+    ]
+    const batchById = new Map<number, { batch_date?: string; vendor_name?: string }>()
+    for (let i = 0; i < batchIds.length; i += chunkSize) {
+      const chunk = batchIds.slice(i, i + chunkSize)
+      const batches = (await supabaseSelectFilter('inbound_batches', `id=in.(${chunk.join(',')})`, {
+        select: 'id,batch_date,vendor_name',
+        limit: chunk.length,
+      })) as { id?: number; batch_date?: string; vendor_name?: string }[] | null
+      for (const batch of batches || []) {
+        const id = Number(batch.id || 0)
+        if (id) batchById.set(id, batch)
+      }
+    }
+    for (const row of linkRows) {
+      const bankId = Number(row.bank_transaction_id || 0)
+      const batchId = Number(row.inbound_batch_id || 0)
+      if (!bankId || !batchId) continue
+      const batch = batchById.get(batchId)
+      const label: BankInboundLinkLabel = {
+        inboundBatchId: batchId,
+        amount: Math.abs(Number(row.amount) || 0),
+        batchDate: batch?.batch_date ? String(batch.batch_date).slice(0, 10) : undefined,
+        vendorName: batch?.vendor_name ? String(batch.vendor_name).trim() : undefined,
+      }
+      const list = out.get(bankId) ?? []
+      list.push(label)
+      out.set(bankId, list)
+    }
+  } catch {
+    return new Map()
+  }
+  return out
+}
