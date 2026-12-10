@@ -591,12 +591,19 @@ export async function loadDirectSettlementPurchaseLookups(): Promise<DirectSettl
   }
 }
 
+/**
+ * 직접정산 품목을 본사 발주로 받은 입고(From HQ)만 직접정산 거래처 매입으로 본다.
+ * 매장이 다른 거래처(예: Polar Bear)에서 같은 품목을 직접 산 입고는 그 거래처 매입으로 남긴다.
+ */
 export function directSettlementVendorKey(
   itemCode: string,
-  lookups: DirectSettlementPurchaseLookups
+  lookups: DirectSettlementPurchaseLookups,
+  vendorTarget: string
 ): string | null {
   const ref = String(lookups.vendorByItem.get(itemCode) || '').trim()
   if (!ref || !lookups.identifiers.has(ref)) return null
+  const vt = String(vendorTarget || '').trim()
+  if (vt && !isFromHqInboundVendor(vt) && !lookups.identifiers.has(vt)) return null
   return ref
 }
 
@@ -640,7 +647,7 @@ export async function getDirectInboundPurchasesByVendor(
     const referenceNo = r.reference_no
     const code = r.item_code
     const directVendorKey =
-      code && directSettlement ? directSettlementVendorKey(code, directSettlement) : null
+      code && directSettlement ? directSettlementVendorKey(code, directSettlement, vendorTarget) : null
     if (
       shouldSkipStoreInboundForHqPurchase(vendorTarget, referenceNo, excludeFromHqInbound, hqIndex) &&
       !directVendorKey

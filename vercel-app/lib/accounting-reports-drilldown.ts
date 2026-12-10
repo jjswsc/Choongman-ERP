@@ -384,7 +384,7 @@ export async function computeIncomeStatementPurchaseDrillDown(
     const codeEarly = String(r.item_code || '').trim()
     const directVendorKey =
       directSettlementDrill && codeEarly
-        ? directSettlementVendorKey(codeEarly, directSettlementDrill)
+        ? directSettlementVendorKey(codeEarly, directSettlementDrill, vendorTarget)
         : null
     if (
       shouldSkipStoreInboundForHqPurchase(vendorTarget, referenceNo, excludeFromHqInboundDrill, hqVendorIndexDrill) &&
@@ -1084,7 +1084,7 @@ export async function computeIncomeStatementExpenseDrillDown(
       const code = String(r.item_code || '').trim()
       if (!code) continue
       const directVendorKey =
-        directSettlement && code ? directSettlementVendorKey(code, directSettlement) : null
+        directSettlement && code ? directSettlementVendorKey(code, directSettlement, vendorTarget) : null
       if (
         shouldSkipStoreInboundForHqPurchase(
           vendorTarget,
