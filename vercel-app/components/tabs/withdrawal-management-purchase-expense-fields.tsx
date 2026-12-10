@@ -52,6 +52,8 @@ export type WithdrawalPurchaseExpenseFieldsProps = {
   loadInboundBatchesForLink: () => Promise<void>
   /** null 이면 거래처 추가 불가(매장 직원) */
   openQuickAddVendor: ((seed?: Partial<QuickAddVendorSeed>) => void) | null
+  /** 입고 없는 매입 → 지출 + 원가 계정(5111). 계정이 없으면 null */
+  onSwitchToCostExpense?: (() => void) | null
   payeeAccountHolder: string
   payeeBankAccountNo: string
   payeeBankName: string
@@ -86,6 +88,7 @@ export function WithdrawalPurchaseExpenseFields({
   isLaterPayment,
   loadInboundBatchesForLink,
   openQuickAddVendor,
+  onSwitchToCostExpense,
   payeeAccountHolder,
   payeeBankAccountNo,
   payeeBankName,
@@ -236,7 +239,20 @@ export function WithdrawalPurchaseExpenseFields({
           {inboundLinkLoading ? (
             <p className="text-sm text-muted-foreground py-2">{tt("loading", "Loading...")}</p>
           ) : inboundBatchesForLink.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{tt("inboundNoBatches", "No inbound batches for this vendor.")}</p>
+            <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+              <p className="text-sm">{tt("inboundNoBatches", "No inbound batches for this vendor.")}</p>
+              <p className="text-xs leading-snug">
+                {tt(
+                  "withdrawPurchaseNoInboundWarn",
+                  "Store P&L counts purchases from inbound only. Register the inbound first. For ice and other items you do not receive as inbound, use Expense with a cost account (5111). Equipment goes under Fixed asset."
+                )}
+              </p>
+              {onSwitchToCostExpense ? (
+                <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-[11px]" onClick={onSwitchToCostExpense}>
+                  {tt("withdrawSwitchToCostExpense", "Switch to Expense · 5111 Food Raw Materials")}
+                </Button>
+              ) : null}
+            </div>
           ) : (
             <>
               <div className="border rounded-md divide-y max-h-[200px] overflow-y-auto">
@@ -418,6 +434,14 @@ export function WithdrawalPurchaseExpenseFields({
             </Select>
           </ExpenseRegisterField>
           </ExpenseRegisterFieldRow>
+          {expenseSubjectOptions.find((s) => String(s.id) === accountSubjectId)?.pAndLSection === "cost" ? (
+            <p className="text-[11px] leading-snug text-amber-800 dark:text-amber-200">
+              {tt(
+                "withdrawExpenseCostSubjectHint",
+                "Cost account: counted as purchases in P&L. Use this only for items you do not register as inbound (ice, etc.). Vendors you register as inbound (Polar Bear, Jidubang, etc.) must be paid as Purchase payment, or the cost is counted twice."
+              )}
+            </p>
+          ) : null}
         </ExpenseRegisterSection>
       )}
     </>

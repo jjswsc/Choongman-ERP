@@ -41,7 +41,8 @@ import { translateApiMessage } from "@/lib/translate-api-message"
 import { useAuth } from "@/lib/auth-context"
 import { useAppBrandConfig } from "@/components/app-brand-provider"
 import { canCorrectOwnStoreInbound } from "@/lib/inbound-store-access"
-import { canPickInboundStore } from "@/lib/permissions"
+import { canManageVendorMaster, canPickInboundStore } from "@/lib/permissions"
+import { isSaasBrand } from "@/lib/app-brand"
 import {
   getAdminItems,
   getAdminVendors,
@@ -244,6 +245,10 @@ export default function InboundPage() {
   /** 지점 매니저·가맹점주: 자기 매장 입고 오입력 수정·삭제. 목록은 이미 자기 매장만 온다. */
   const canCorrectInbound = React.useMemo(() => {
     return canCorrectOwnStoreInbound(auth?.role || "", auth?.store)
+  }, [auth?.role, auth?.store])
+  /** 매장 직원은 거래처 직접 입력 불가 — 이름 변형이 쌓여 통장 출금과 대조가 깨짐 */
+  const canTypeOtherVendor = React.useMemo(() => {
+    return isSaasBrand() || canManageVendorMaster(auth?.role || "", auth?.store || "")
   }, [auth?.role, auth?.store])
 
   const purchaseVendors = React.useMemo(() => {
@@ -1989,9 +1994,14 @@ export default function InboundPage() {
                                   {v.name}
                                 </SelectItem>
                               ))}
-                            <SelectItem value={INBOUND_VENDOR_OTHER}>{t("inVendorOther")}</SelectItem>
+                            {canTypeOtherVendor || inVendor === INBOUND_VENDOR_OTHER ? (
+                              <SelectItem value={INBOUND_VENDOR_OTHER}>{t("inVendorOther")}</SelectItem>
+                            ) : null}
                           </SelectContent>
                         </Select>
+                        {!canTypeOtherVendor ? (
+                          <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{t("inVendorRequestHq")}</p>
+                        ) : null}
                         {inVendor === INBOUND_VENDOR_OTHER ? (
                           <Input
                             value={inVendorOtherName}

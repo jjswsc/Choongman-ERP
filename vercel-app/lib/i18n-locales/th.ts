@@ -1379,6 +1379,12 @@ orderItemQty: 'จำนวน',
   inDiscountAlreadyApplied:
     'รายการนี้เคยบันทึกส่วนลด ฿{amt} และสะท้อนในต้นทุนแล้ว ช่องส่วนลดถูกล็อก — ถ้าต้องแก้ให้แก้ราคาทุนต่อหน่วยครับ',
   inVendorOther: 'ชื่อผู้ขายอื่นๆ (พิมพ์เอง)',
+  inVendorRequestHq: 'ถ้าไม่มีผู้ขายในรายการ แจ้ง HQ ให้เพิ่มให้ครับ (Freshket = Polar Bear Mission, ตลาดไท = Thai Agro Fresh, Makro = CP Extra)',
+  withdrawPurchaseNoInboundWarn:
+    'ต้นทุนในงบกำไรขาดทุนสาขาคิดจากการลงรับของ ให้ลงรับของก่อนครับ ถ้าเป็นต้นทุนที่ไม่ได้ลงรับของ (เช่น ค่าน้ำแข็ง) ให้เลือก "ค่าใช้จ่าย" บัญชี 5111 ส่วนอุปกรณ์/เครื่องใช้ให้เลือก "ทรัพย์สิน" ครับ',
+  withdrawSwitchToCostExpense: 'เปลี่ยนเป็น ค่าใช้จ่าย · 5111 Food Raw Materials',
+  withdrawExpenseCostSubjectHint:
+    'บัญชีต้นทุนจะถูกนับเป็นต้นทุนในงบกำไรขาดทุน ใช้เฉพาะของที่ไม่ได้ลงรับของ (เช่น น้ำแข็ง) เท่านั้นครับ ผู้ขายที่ลงรับของ (Polar Bear, Jidubang ฯลฯ) ต้องจ่ายเป็น "ชำระค่าสินค้า" ไม่อย่างนั้นต้นทุนจะถูกนับซ้ำครับ',
   inVendorOtherPlaceholder: 'ระบุชื่อร้านค้าหรือผู้ขาย',
   inAlertEnterOtherVendor: 'กรุณาระบุชื่อผู้ขายอื่นๆ',
   inboundOtherVendorLinkHint:

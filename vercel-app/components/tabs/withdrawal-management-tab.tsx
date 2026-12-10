@@ -2088,6 +2088,24 @@ export function WithdrawalManagementTab({ onAccrualSaved, onBatchWithdrawalSaved
     setActiveFeeVatMode(deliveryFeeVatMode)
     setDeliveryFeeDialogOpen(false)
   }, [deliveryFeeAccountSubjectId, deliveryFeeVatMode])
+  const costRawMaterialSubjectId = React.useMemo(() => {
+    const byCode = expenseSubjectOptions.find((s) => String(s.code || "").trim() === "5111")
+    return byCode?.id != null ? String(byCode.id) : ""
+  }, [expenseSubjectOptions])
+
+  const switchPurchaseToCostExpense = React.useCallback(() => {
+    const vc = vendorCode.trim()
+    const v = vendors.find((x) => x.code === vc)
+    setCategoryMain("expense")
+    setCategorySub("normal")
+    if (v) {
+      setPayeeManual(false)
+      setPayeeCode(v.code)
+      setPayeeName(v.name)
+    }
+    setAccountSubjectId(costRawMaterialSubjectId)
+  }, [vendorCode, vendors, costRawMaterialSubjectId])
+
   const cardFeeAccountSubjectId = React.useMemo(() => {
     const byCode = subjects.find((s) => String(s.code || "").trim() === "5529")
     if (byCode?.id != null) return String(byCode.id)
@@ -2935,6 +2953,7 @@ export function WithdrawalManagementTab({ onAccrualSaved, onBatchWithdrawalSaved
               isLaterPayment={isLaterPayment}
               loadInboundBatchesForLink={loadInboundBatchesForLink}
               openQuickAddVendor={canAddVendor ? openQuickAddVendor : null}
+              onSwitchToCostExpense={costRawMaterialSubjectId ? switchPurchaseToCostExpense : null}
               payeeAccountHolder={payeeAccountHolder}
               payeeBankAccountNo={payeeBankAccountNo}
               payeeBankName={payeeBankName}

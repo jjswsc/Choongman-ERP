@@ -23,13 +23,15 @@ describe('account-subject-withdraw-options', () => {
     { id: 12, code: '4110', name: '매출', type: 'revenue', sortOrder: 12 },
   ]
 
-  it('allows COA classes 1-5 for withdraw expense picker (excludes cost and transfer)', () => {
+  it('allows COA classes 1-5 for withdraw expense picker (cost leaves in, header/5210/transfer out)', () => {
     expect(filterExpenseWithdrawAccountSubjects(rows).map((r) => r.code)).toEqual([
       '1460',
       '1490',
       '2100',
       '3100',
       '4110',
+      '5111',
+      '5112',
       '5410',
       '5520',
     ])
@@ -56,7 +58,7 @@ describe('account-subject-withdraw-options', () => {
       ['liability', ['2100']],
       ['equity', ['3100']],
       ['revenue', ['4110']],
-      ['expense', ['5410', '5520']],
+      ['expense', ['5111', '5112', '5410', '5520']],
     ])
   })
 

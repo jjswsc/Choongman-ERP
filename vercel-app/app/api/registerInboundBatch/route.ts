@@ -11,7 +11,7 @@ import {
   validateInboundFxHeader,
 } from '@/lib/inbound-fx'
 import { resolveInboundPersistLocation } from '@/lib/office-store-canonical'
-import { canPickInboundStore } from '@/lib/permissions'
+import { canManageVendorMaster, canPickInboundStore } from '@/lib/permissions'
 import { getServerAppBrandConfig } from '@/lib/app-brand-server'
 import { getVerifiedAuth } from '@/lib/verify-auth'
 import { assertAccountingDateOpen } from '@/lib/accounting-posting'
@@ -183,6 +183,7 @@ export async function POST(request: NextRequest) {
 
     // vendor_name → vendor_code 정규화 (vendors 테이블 기준, 통장 연동 매칭용)
     let effectiveVendorCode = vendorCode
+    let vendorLookupDone = false
     if (!vendorCode && vendorName) {
       try {
         const vRows = (await supabaseSelectFilter(
@@ -200,9 +201,23 @@ export async function POST(request: NextRequest) {
           )) as { code?: string }[]
           if (gRows?.[0]?.code) effectiveVendorCode = String(gRows[0].code).trim()
         }
+        vendorLookupDone = true
       } catch (_) {
         /* vendors 조회 실패 시 그대로 vendorName 사용 */
       }
+    }
+    if (
+      vendorLookupDone &&
+      !effectiveVendorCode &&
+      vendorName !== 'From HQ' &&
+      !tenantScope.enforce &&
+      auth &&
+      !canManageVendorMaster(auth.role || '', auth.store || '')
+    ) {
+      return NextResponse.json(
+        { success: false, message: '거래처 목록에 없는 매입처는 입력할 수 없습니다. 본사에 거래처 등록을 요청해 주세요.' },
+        { status: 403, headers }
+      )
     }
 
     // 1. inbound_batches 생성

@@ -2,8 +2,9 @@ import type { AccountSubjectItem } from '@/lib/api-client'
 
 /**
  * 통장 출금(경비)·지출등록(경비)에서 고르는 계정과목 — 단일 규칙.
- * 범주 1~5(자산·부채·자본·수익·비용) 말단. 매출원가(cost)·이체(transfer)·헤더는 제외.
- * (매출원가는 매입 대금 전용, 이체는 이체 유형 전용)
+ * 범주 1~5(자산·부채·자본·수익·비용) 말단. 이체(transfer)·헤더·중복 5210은 제외.
+ * 매출원가(cost) 말단은 포함: 얼음·츄로스처럼 입고 없이 지급하는 원가는 매장 손익(2026-10~)에서
+ * 「매입 대금」이 빠지므로 경비 + 원가 계정으로만 매입에 잡힌다.
  */
 export const EXPENSE_WITHDRAW_SUBJECT_FETCH = {
   excludeHeaders: true,
@@ -62,8 +63,7 @@ export function filterExpenseWithdrawAccountSubjects(
       const t = String(x.type || '').trim().toLowerCase()
       if (t === 'transfer') return false
       if (!isExpenseWithdrawAccountSubjectType(t)) return false
-      // 매출원가(cost)는 매입 대금 전용
-      if (t === 'expense' && x.pAndLSection === 'cost') return false
+      if (t === 'expense' && x.pAndLSection === 'cost' && PURCHASE_SUBJECT_CODES_HIDDEN.has(code)) return false
       return true
     })
     .slice()
