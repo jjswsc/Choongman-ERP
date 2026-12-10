@@ -12,6 +12,7 @@ import {
   getMembers,
   getPosBusinessDaySettings,
   getPosOrders,
+  savePosMemberPhone,
   type Member,
   type PosOrder,
 } from '@/lib/api-client'
@@ -122,6 +123,10 @@ export function PosMemberPointsContent() {
   const [bizToday, setBizToday] = React.useState('')
   const [savingId, setSavingId] = React.useState<number | null>(null)
   const [billQuery, setBillQuery] = React.useState('')
+  const [phoneDraft, setPhoneDraft] = React.useState('')
+  const [phoneSaving, setPhoneSaving] = React.useState(false)
+  const [phoneNotice, setPhoneNotice] = React.useState('')
+  const [phoneOk, setPhoneOk] = React.useState(false)
 
   const visibleOrders = React.useMemo(() => {
     const q = billQuery.trim().toLowerCase()
@@ -133,6 +138,43 @@ export function PosMemberPointsContent() {
       return hay.includes(q)
     })
   }, [billQuery, orders])
+
+  React.useEffect(() => {
+    setPhoneDraft(String(member?.phone || ''))
+    setPhoneNotice('')
+    setPhoneOk(false)
+  }, [member?.id])
+
+  const saveMemberPhone = async () => {
+    if (!member?.id || phoneSaving) return
+    if (!online) {
+      await appAlert(t('posReceiptPayCorrectOffline'))
+      return
+    }
+    setPhoneSaving(true)
+    setPhoneNotice('')
+    setPhoneOk(false)
+    try {
+      const res = await savePosMemberPhone(Number(member.id), phoneDraft)
+      if (!res.success) {
+        const code = String(res.code || '')
+        setPhoneNotice(
+          code === 'duplicate_phone' ? t('posMemberPhoneDuplicate') : t('posMemberPhoneInvalid')
+        )
+        return
+      }
+      const saved = String(res.member?.phone || phoneDraft).trim()
+      setMember({ ...member, phone: saved })
+      setPhoneDraft(saved)
+      setResults((rows) => rows.map((row) => (row.id === member.id ? { ...row, phone: saved } : row)))
+      setPhoneOk(true)
+      setPhoneNotice(t('posMemberPhoneSaved'))
+    } catch (err) {
+      await appAlert(i18nTr(t, 'posUnexpectedErrorDetail', { detail: String(err) }))
+    } finally {
+      setPhoneSaving(false)
+    }
+  }
 
   const loadBills = React.useCallback(async () => {
     if (!storeCode) {
@@ -339,8 +381,30 @@ export function PosMemberPointsContent() {
               <p className="text-[11px] font-medium text-muted-foreground">{t('posMemberPointsSelected')}</p>
               <p className="truncate text-base font-semibold">{memberDisplayName(member)}</p>
               <p className="truncate text-xs text-muted-foreground">
-                {[member.memberNo, member.phone].filter(Boolean).join(' · ')}
+                {[member.memberNo, member.phone || t('posMemberPhoneNone')].filter(Boolean).join(' · ')}
               </p>
+              <div className="mt-2 flex gap-2">
+                <Input
+                  value={phoneDraft}
+                  onChange={(e) => setPhoneDraft(e.target.value)}
+                  placeholder="0812345678"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  className="h-9"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-9 shrink-0"
+                  disabled={phoneSaving}
+                  onClick={() => void saveMemberPhone()}
+                >
+                  {phoneSaving ? t('posMemberPointsSearching') : t('posMemberPhoneSave')}
+                </Button>
+              </div>
+              {phoneNotice ? (
+                <p className={`mt-1 text-xs ${phoneOk ? 'text-emerald-700' : 'text-amber-700'}`}>{phoneNotice}</p>
+              ) : null}
             </div>
             <div className="shrink-0 text-right">
               <p className="text-[11px] font-medium text-muted-foreground">{t('posMemberPointsBalance')}</p>
@@ -366,7 +430,7 @@ export function PosMemberPointsContent() {
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{memberDisplayName(row)}</span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {[row.memberNo, row.phone].filter(Boolean).join(' · ')}
+                      {[row.memberNo, row.phone || t('posMemberPhoneNone')].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                   <span className="shrink-0 text-sm font-semibold tabular-nums text-emerald-600">
@@ -379,7 +443,12 @@ export function PosMemberPointsContent() {
         ) : null}
 
         {searchEmpty && !searching ? (
-          <p className="text-sm text-muted-foreground">{t('posMemberPointsEmpty')}</p>
+          <div className="space-y-1">
+            <p className="text-sm text-muted-foreground">{t('posMemberPointsEmpty')}</p>
+            {/\d/.test(keyword) ? (
+              <p className="text-sm text-amber-700">{t('posMemberPhoneSearchHint')}</p>
+            ) : null}
+          </div>
         ) : null}
 
         <div className="space-y-2">
