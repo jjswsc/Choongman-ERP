@@ -1,9 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import {
   defaultQrOrderStoreSettings,
+  isEmptyQrTableShellOrder,
   mergeQrHiddenMenuIds,
   normalizeQrHiddenMenuIds,
 } from '@/lib/qr-table-types'
+
+describe('isEmptyQrTableShellOrder', () => {
+  const base = { memo: '[QR Table] à la carte / 2pax', status: 'pending', items: [], paymentsSum: 0 }
+
+  it('treats a QR-opened order with no lines and no payment as an empty table', () => {
+    expect(isEmptyQrTableShellOrder(base)).toBe(true)
+    expect(isEmptyQrTableShellOrder({ ...base, memo: '', createdBy: 'qr_table:12' })).toBe(true)
+    expect(isEmptyQrTableShellOrder({ ...base, items: [{ cancelledAt: '2026-12-11 20:00:00' }] })).toBe(true)
+  })
+
+  it('keeps tables with live lines, payment, buffet entry or non-QR orders occupied', () => {
+    expect(isEmptyQrTableShellOrder({ ...base, items: [{}] })).toBe(false)
+    expect(isEmptyQrTableShellOrder({ ...base, paymentsSum: 100 })).toBe(false)
+    expect(isEmptyQrTableShellOrder({ ...base, status: 'paid' })).toBe(false)
+    expect(isEmptyQrTableShellOrder({ ...base, memo: 'walk-in' })).toBe(false)
+  })
+})
 
 describe('normalizeQrHiddenMenuIds', () => {
   it('accepts arrays from PostgREST bigint[] and dedupes/sorts', () => {

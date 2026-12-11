@@ -47,7 +47,7 @@ import {
 } from '@/components/pos/pos-tax-invoice-form-ui'
 import { buildPosSetChildKey, listPosSetChildKeys, readPosSetChildrenState } from '@/lib/pos-set-children-state'
 import { buildPosOrderLineKeys, getPosOrderLineByKey } from '@/lib/pos-order-line-keys'
-import { canStartPosLinePartialCancel, orderPaymentsSum } from '@/lib/pos-order-line-update'
+import { canStartPosLinePartialCancel, isPosTableFreeForMove, orderPaymentsSum } from '@/lib/pos-order-line-update'
 import { orderItemLineQty } from '@/lib/pos-order-line-cancel'
 import {
   alertPosLineCancelBlocked,
@@ -293,7 +293,7 @@ export function TakeoutOrderPanel({
     () =>
       allTables.filter((tab) => {
         const n = String(tab.name ?? '').trim()
-        return Boolean(n) && !tab.isOccupied
+        return Boolean(n) && isPosTableFreeForMove(tab)
       }),
     [allTables]
   )

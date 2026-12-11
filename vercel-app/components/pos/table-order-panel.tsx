@@ -58,7 +58,7 @@ import {
 } from '@/components/pos/pos-tax-invoice-form-ui'
 import { resolvePosOrderItemMenuDisplayName } from '@/lib/pos-order-item-display-name'
 import { buildPosSetChildKey, listPosSetChildKeys, readPosSetChildrenState } from '@/lib/pos-set-children-state'
-import { canStartPosLinePartialCancel, orderPaymentsSum } from '@/lib/pos-order-line-update'
+import { canStartPosLinePartialCancel, isPosTableFreeForMove, orderPaymentsSum } from '@/lib/pos-order-line-update'
 import {
   isPosOrderFullyPaidButOpen,
   resolveCounterKbankQrCloseStatus,
@@ -454,7 +454,7 @@ export function TableOrderPanel({
     () =>
       allTables.filter((t) => {
         const n = String(t.name ?? '').trim()
-        return n && n !== currentNameNorm && !t.isOccupied
+        return n && n !== currentNameNorm && isPosTableFreeForMove(t)
       }),
     [allTables, currentNameNorm]
   )
@@ -467,6 +467,7 @@ export function TableOrderPanel({
         if (!t.isOccupied || !o || o.type !== 'dine-in') return false
         if (String(o.id) === String(order?.id ?? '')) return false
         if (o.status === 'paid') return false
+        if (isPosTableFreeForMove(t)) return false
         return true
       }),
     [allTables, currentNameNorm, order?.id]

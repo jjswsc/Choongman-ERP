@@ -1,5 +1,6 @@
-import type { Order, OrderItem } from '@/lib/pos-types'
+import type { Order, OrderItem, Table } from '@/lib/pos-types'
 import type { PosOrderItem } from '@/lib/api-client'
+import { isEmptyQrTableShellOrder } from '@/lib/qr-table-types'
 import { resolveCartLineQuantityForSave } from '@/lib/pos-order-item-map'
 import { roundMemberPointsEarn } from '@/lib/member-points-math'
 import { posOrderHasServerId } from '@/lib/pos-order-server-id'
@@ -13,6 +14,19 @@ export function orderPaymentsSum(order: Order): number {
     Math.max(0, Number(order.paymentOther ?? 0) || 0) +
     Math.max(0, Number(order.paymentDeliveryApp ?? 0) || 0)
   )
+}
+
+/** 테이블 이동·포장→테이블 대상: 주문이 없거나, QR만 열린 빈 주문뿐인 테이블 */
+export function isPosTableFreeForMove(table: Pick<Table, 'isOccupied' | 'order'>): boolean {
+  if (!table.isOccupied) return true
+  const o = table.order
+  if (!o || o.type !== 'dine-in') return false
+  return isEmptyQrTableShellOrder({
+    memo: o.memo,
+    status: o.status,
+    items: o.items,
+    paymentsSum: orderPaymentsSum(o),
+  })
 }
 
 function posOrderLineEditBlocked(order: Order, opts?: { allowGrabLinked?: boolean }): boolean {

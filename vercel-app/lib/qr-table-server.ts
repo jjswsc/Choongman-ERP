@@ -1007,6 +1007,23 @@ export async function syncQrSessionTableNameForOrder(params: {
   }
 }
 
+/**
+ * 테이블 이동 대상에 QR만 열린 빈 주문이 있으면 그 QR 세션을 닫고 빈 주문을 취소한다.
+ * 호출 전에 `isEmptyQrTableShellOrder`로 결제·품목이 없음을 확인해야 한다.
+ */
+export async function releaseEmptyQrShellOrdersForTableMove(shellOrderIds: number[]): Promise<void> {
+  const nowIso = new Date().toISOString()
+  for (const raw of shellOrderIds) {
+    const id = Math.trunc(Number(raw || 0))
+    if (!id) continue
+    await closeQrTableSessionsForPosOrder({ orderId: id, reason: 'table_move' })
+    await supabaseUpdateByFilter('pos_orders', `id=eq.${id}`, {
+      status: 'cancelled',
+      updated_at: nowIso,
+    })
+  }
+}
+
 /** Absorb 주문에 묶인 QR 세션은 종료. keep 주문 세션은 유지. */
 export async function closeQrSessionsForAbsorbedOrder(absorbOrderId: number): Promise<void> {
   const orderId = Math.trunc(Number(absorbOrderId || 0))

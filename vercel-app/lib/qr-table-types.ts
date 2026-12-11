@@ -379,6 +379,28 @@ export function shouldSkipQrTableSessionOpenAutoprint(params: {
 }
 
 /**
+ * QR만 열고 아무것도 담지 않은 홀 주문(줄 0개·결제 0). 테이블 이동 대상에서는 빈 테이블로 본다.
+ * 뷔페 입장료 줄이 있으면 손님이 앉은 것이므로 해당 없음.
+ */
+export function isEmptyQrTableShellOrder(params: {
+  createdBy?: string | null
+  memo?: string | null
+  status?: string | null
+  items?: Array<{ cancelledAt?: unknown; cancelled_at?: unknown }> | null
+  paymentsSum: number
+}): boolean {
+  const st = String(params.status || '').trim().toLowerCase()
+  if (st === 'paid' || st === 'completed' || st === 'cancelled' || st === 'refunded') return false
+  if (Number(params.paymentsSum) > 0.005) return false
+  const items = Array.isArray(params.items) ? params.items : []
+  const liveLines = items.filter((it) => !String(it?.cancelledAt ?? it?.cancelled_at ?? '').trim())
+  if (liveLines.length > 0) return false
+  return (
+    isQrTableCreatedBy(params.createdBy) || /\[QR테이블\]|\[QR Table\]/i.test(String(params.memo || ''))
+  )
+}
+
+/**
  * QR 손님 추가는 pos_print_jobs 가 주방을 찍는다.
  * Realtime이 메뉴 내용 키로 찍으면, 같은 메뉴를 2대가 동시에 낼 때 한 장만 나간다.
  */

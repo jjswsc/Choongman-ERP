@@ -15,6 +15,7 @@ import {
 import { posApiCorsHeaders } from '@/lib/pos-api-write-auth'
 import { authCanAccessPosStoreWrite } from '@/lib/pos-store-access-server'
 import { requireAuth } from '@/lib/verify-auth'
+import { isEmptyQrTableShellOrder } from '@/lib/qr-table-types'
 
 type PosOrderRow = {
   id?: number
@@ -24,6 +25,7 @@ type PosOrderRow = {
   table_name?: string
   status?: string
   created_at?: string
+  created_by?: string | null
   items_json?: string
   memo?: string
   discount_amt?: number
@@ -117,22 +119,22 @@ async function fetchOrder(id: number): Promise<PosOrderRow | null> {
   return rows?.[0] ?? null
 }
 
-async function hasOtherActiveOrderOnTable(
+async function listOtherActiveOrdersOnTable(
   storeCode: string,
   tableName: string,
   excludeOrderId: number
-): Promise<boolean> {
+): Promise<PosOrderRow[]> {
   const name = String(tableName ?? '').trim()
-  if (!name) return false
+  if (!name) return []
   const rows = (await supabaseSelectFilter(
     'pos_orders',
     `store_code=ilike.${encodeURIComponent(storeCode)}&table_name=eq.${encodeURIComponent(name)}`,
     { limit: 50 }
   )) as PosOrderRow[] | null
-  if (!rows?.length) return false
+  if (!rows?.length) return []
   const bizStart = await loadPosBusinessDayStartForServer(storeCode)
   const currentBusinessDate = getPosBusinessDateStrFromConfig(new Date(), bizStart)
-  return rows.some((r) => {
+  return rows.filter((r) => {
     const rid = Number(r.id)
     if (!rid || rid === excludeOrderId) return false
     // 테이블 이동/합석은 홀 주문 기준으로 동작하므로, 비표준/배달/포장 주문은 점유 판정에서 제외한다.
@@ -148,6 +150,32 @@ async function hasOtherActiveOrderOnTable(
     }
     return !isClosedStatus(String(r.status ?? ''))
   })
+}
+
+/**
+ * 대상 테이블이 비어 있으면 true. QR만 열린 빈 주문뿐이면 그 QR 세션·빈 주문을 정리하고 true.
+ * 실제 주문(품목·결제)이 있으면 false.
+ */
+async function ensureTableFreeForMove(
+  storeCode: string,
+  tableName: string,
+  excludeOrderId: number
+): Promise<boolean> {
+  const others = await listOtherActiveOrdersOnTable(storeCode, tableName, excludeOrderId)
+  if (!others.length) return true
+  const allShells = others.every((r) =>
+    isEmptyQrTableShellOrder({
+      createdBy: r.created_by,
+      memo: r.memo,
+      status: r.status,
+      items: parseItems(r.items_json),
+      paymentsSum: paymentSum(r),
+    })
+  )
+  if (!allShells) return false
+  const { releaseEmptyQrShellOrdersForTableMove } = await import('@/lib/qr-table-server')
+  await releaseEmptyQrShellOrdersForTableMove(others.map((r) => Number(r.id)))
+  return true
 }
 
 /**
@@ -207,8 +235,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true }, { headers })
       }
 
-      const busy = await hasOtherActiveOrderOnTable(store, targetTableName, orderId)
-      if (busy) {
+      if (!(await ensureTableFreeForMove(store, targetTableName, orderId))) {
         return NextResponse.json(
           {
             success: false,
@@ -270,8 +297,7 @@ export async function POST(req: NextRequest) {
       }
 
       const store = String(row.store_code ?? '').trim()
-      const busy = await hasOtherActiveOrderOnTable(store, targetTableName, orderId)
-      if (busy) {
+      if (!(await ensureTableFreeForMove(store, targetTableName, orderId))) {
         return NextResponse.json(
           {
             success: false,
