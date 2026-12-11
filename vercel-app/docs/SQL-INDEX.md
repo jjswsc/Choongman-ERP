@@ -72,7 +72,7 @@
 > `npm run sql:index`로 갱신합니다. 이 구역은 직접 수정하지 마세요.
 > 유형은 파일명으로 추정: preview·verify·diagnose(읽기) / apply·backfill·bundle·rpc·rls(변경). `log` = 끝에 `sql_applied_log` 기록 블록 있음.
 
-- `sql/` 최상위: **959**개 · 접두어 그룹 **109**개
+- `sql/` 최상위: **963**개 · 접두어 그룹 **109**개
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
 - `sql/archive/` (진단 전용 등 보관): **79**개
 
@@ -726,6 +726,25 @@
 
 </details>
 
+<details><summary><code>vendor_*</code> (14)</summary>
+
+- [`vendor_cleanup_merged_01_preview.sql`](../sql/vendor_cleanup_merged_01_preview.sql) — preview, apply
+- [`vendor_cleanup_merged_02_delete.sql`](../sql/vendor_cleanup_merged_02_delete.sql) — apply, log
+- [`vendor_merge_heng_charoen_restore_01_preview.sql`](../sql/vendor_merge_heng_charoen_restore_01_preview.sql) — preview
+- [`vendor_merge_heng_charoen_restore_02_apply.sql`](../sql/vendor_merge_heng_charoen_restore_02_apply.sql) — apply, log
+- [`vendor_merge_ichitan_01_preview.sql`](../sql/vendor_merge_ichitan_01_preview.sql) — preview
+- [`vendor_merge_ichitan_02_apply.sql`](../sql/vendor_merge_ichitan_02_apply.sql) — apply, log
+- [`vendor_merge_marasri_01_preview.sql`](../sql/vendor_merge_marasri_01_preview.sql) — preview
+- [`vendor_merge_marasri_02_apply.sql`](../sql/vendor_merge_marasri_02_apply.sql) — apply, log
+- [`vendor_merge_thai_variants_01_preview.sql`](../sql/vendor_merge_thai_variants_01_preview.sql) — preview
+- [`vendor_merge_thai_variants_02_apply.sql`](../sql/vendor_merge_thai_variants_02_apply.sql) — apply, log
+- [`vendor_merge_thai_variants_03_check_heng.sql`](../sql/vendor_merge_thai_variants_03_check_heng.sql) — verify
+- [`vendor_name_variants_polar_bear_01.sql`](../sql/vendor_name_variants_polar_bear_01.sql)
+- [`vendor_name_variants_polar_bear_02_apply.sql`](../sql/vendor_name_variants_polar_bear_02_apply.sql) — apply, log
+- [`vendor_origin_01_free_text_and_new.sql`](../sql/vendor_origin_01_free_text_and_new.sql)
+
+</details>
+
 <details><summary><code>accounting_*</code> (13)</summary>
 
 - [`accounting_compliance_audit_logs.sql`](../sql/accounting_compliance_audit_logs.sql) — diagnose
@@ -907,21 +926,6 @@
 - [`supabase_one_paste_phase2.sql`](../sql/supabase_one_paste_phase2.sql) — bundle
 - [`supabase_one_paste_pos_orders_list.sql`](../sql/supabase_one_paste_pos_orders_list.sql) — bundle
 - [`supabase_rpc_egress_helpers_deploy.sql`](../sql/supabase_rpc_egress_helpers_deploy.sql) — rpc
-
-</details>
-
-<details><summary><code>vendor_*</code> (10)</summary>
-
-- [`vendor_merge_heng_charoen_restore_01_preview.sql`](../sql/vendor_merge_heng_charoen_restore_01_preview.sql) — preview
-- [`vendor_merge_heng_charoen_restore_02_apply.sql`](../sql/vendor_merge_heng_charoen_restore_02_apply.sql) — apply, log
-- [`vendor_merge_marasri_01_preview.sql`](../sql/vendor_merge_marasri_01_preview.sql) — preview
-- [`vendor_merge_marasri_02_apply.sql`](../sql/vendor_merge_marasri_02_apply.sql) — apply, log
-- [`vendor_merge_thai_variants_01_preview.sql`](../sql/vendor_merge_thai_variants_01_preview.sql) — preview
-- [`vendor_merge_thai_variants_02_apply.sql`](../sql/vendor_merge_thai_variants_02_apply.sql) — apply, log
-- [`vendor_merge_thai_variants_03_check_heng.sql`](../sql/vendor_merge_thai_variants_03_check_heng.sql) — verify
-- [`vendor_name_variants_polar_bear_01.sql`](../sql/vendor_name_variants_polar_bear_01.sql)
-- [`vendor_name_variants_polar_bear_02_apply.sql`](../sql/vendor_name_variants_polar_bear_02_apply.sql) — apply, log
-- [`vendor_origin_01_free_text_and_new.sql`](../sql/vendor_origin_01_free_text_and_new.sql)
 
 </details>
 
