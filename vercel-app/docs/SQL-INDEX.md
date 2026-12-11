@@ -72,11 +72,7 @@
 > `npm run sql:index`로 갱신합니다. 이 구역은 직접 수정하지 마세요.
 > 유형은 파일명으로 추정: preview·verify·diagnose(읽기) / apply·backfill·bundle·rpc·rls(변경). `log` = 끝에 `sql_applied_log` 기록 블록 있음.
 
-<<<<<<< HEAD
-- `sql/` 최상위: **917**개 · 접두어 그룹 **107**개
-=======
-- `sql/` 최상위: **915**개 · 접두어 그룹 **107**개
->>>>>>> b4a27f53 (fix(accounting): 본사 손익에서 전월 입고분 지급을 매입으로 이중 반영하지 않는다)
+- `sql/` 최상위: **959**개 · 접두어 그룹 **109**개
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
 - `sql/archive/` (진단 전용 등 보관): **79**개
 
@@ -514,6 +510,43 @@
 
 </details>
 
+<details><summary><code>pl_*</code> (32)</summary>
+
+- [`pl_purchase_recon_01_store_monthly.sql`](../sql/pl_purchase_recon_01_store_monthly.sql)
+- [`pl_purchase_recon_02_store_orphan_payments.sql`](../sql/pl_purchase_recon_02_store_orphan_payments.sql)
+- [`pl_purchase_recon_03_petty_no_account.sql`](../sql/pl_purchase_recon_03_petty_no_account.sql)
+- [`pl_purchase_recon_04_petty_inbound_double.sql`](../sql/pl_purchase_recon_04_petty_inbound_double.sql)
+- [`pl_purchase_recon_05_hq_vendor_bank_vs_inbound.sql`](../sql/pl_purchase_recon_05_hq_vendor_bank_vs_inbound.sql)
+- [`pl_purchase_recon_06_store_orphan_by_vendor.sql`](../sql/pl_purchase_recon_06_store_orphan_by_vendor.sql)
+- [`pl_purchase_recon_07_direct_settlement_store.sql`](../sql/pl_purchase_recon_07_direct_settlement_store.sql)
+- [`pl_purchase_recon_08_direct_vendor_candidates.sql`](../sql/pl_purchase_recon_08_direct_vendor_candidates.sql)
+- [`pl_purchase_recon_09_marasri_vendor_codes.sql`](../sql/pl_purchase_recon_09_marasri_vendor_codes.sql)
+- [`pl_purchase_recon_10_store_vendor_paths.sql`](../sql/pl_purchase_recon_10_store_vendor_paths.sql)
+- [`pl_purchase_recon_11_polar_bear_gap_stores.sql`](../sql/pl_purchase_recon_11_polar_bear_gap_stores.sql)
+- [`pl_purchase_recon_12_union_polar_item_routing.sql`](../sql/pl_purchase_recon_12_union_polar_item_routing.sql)
+- [`pl_purchase_recon_13_union_polar_entry_time.sql`](../sql/pl_purchase_recon_13_union_polar_entry_time.sql)
+- [`pl_purchase_recon_14_rpc_row_count.sql`](../sql/pl_purchase_recon_14_rpc_row_count.sql) — rpc
+- [`pl_purchase_recon_15_union_polar_rpc_output.sql`](../sql/pl_purchase_recon_15_union_polar_rpc_output.sql) — rpc
+- [`pl_purchase_recon_16_rpc_definition.sql`](../sql/pl_purchase_recon_16_rpc_definition.sql) — rpc
+- [`pl_purchase_recon_17_union_polar_item_vendor.sql`](../sql/pl_purchase_recon_17_union_polar_item_vendor.sql)
+- [`pl_purchase_recon_18_polar_items_book_stock.sql`](../sql/pl_purchase_recon_18_polar_items_book_stock.sql)
+- [`pl_purchase_recon_19_polar_items_adjust_by_month.sql`](../sql/pl_purchase_recon_19_polar_items_adjust_by_month.sql)
+- [`pl_purchase_recon_20_store_vendor_bank_vs_inbound_vs_pl.sql`](../sql/pl_purchase_recon_20_store_vendor_bank_vs_inbound_vs_pl.sql)
+- [`pl_purchase_recon_21_union_td_bank_vendor_tag.sql`](../sql/pl_purchase_recon_21_union_td_bank_vendor_tag.sql)
+- [`pl_purchase_recon_22_future_park_polar_oct.sql`](../sql/pl_purchase_recon_22_future_park_polar_oct.sql)
+- [`pl_purchase_recon_23_future_park_polar_batches.sql`](../sql/pl_purchase_recon_23_future_park_polar_batches.sql)
+- [`pl_purchase_recon_24_after_merge_summary.sql`](../sql/pl_purchase_recon_24_after_merge_summary.sql)
+- [`pl_purchase_recon_25_with_payment_lag.sql`](../sql/pl_purchase_recon_25_with_payment_lag.sql)
+- [`pl_purchase_recon_26_no_inbound_vendor_memos.sql`](../sql/pl_purchase_recon_26_no_inbound_vendor_memos.sql)
+- [`pl_reclass_ice_churros_shopee_01_rows.sql`](../sql/pl_reclass_ice_churros_shopee_01_rows.sql)
+- [`pl_reclass_ice_churros_shopee_02_subjects.sql`](../sql/pl_reclass_ice_churros_shopee_02_subjects.sql)
+- [`pl_reclass_ice_churros_shopee_03_apply.sql`](../sql/pl_reclass_ice_churros_shopee_03_apply.sql) — apply, log
+- [`pl_reclass_no_inbound_02_apply.sql`](../sql/pl_reclass_no_inbound_02_apply.sql) — apply, log
+- [`pl_reclass_no_inbound_03_fee_subjects.sql`](../sql/pl_reclass_no_inbound_03_fee_subjects.sql)
+- [`pl_reclass_no_inbound_04_fee_apply.sql`](../sql/pl_reclass_no_inbound_04_fee_apply.sql) — apply, log
+
+</details>
+
 <details><summary><code>diagnose_*</code> (27)</summary>
 
 - [`diagnose_banjoo_receipt_logo_biz_01.sql`](../sql/diagnose_banjoo_receipt_logo_biz_01.sql) — diagnose
@@ -874,6 +907,21 @@
 - [`supabase_one_paste_phase2.sql`](../sql/supabase_one_paste_phase2.sql) — bundle
 - [`supabase_one_paste_pos_orders_list.sql`](../sql/supabase_one_paste_pos_orders_list.sql) — bundle
 - [`supabase_rpc_egress_helpers_deploy.sql`](../sql/supabase_rpc_egress_helpers_deploy.sql) — rpc
+
+</details>
+
+<details><summary><code>vendor_*</code> (10)</summary>
+
+- [`vendor_merge_heng_charoen_restore_01_preview.sql`](../sql/vendor_merge_heng_charoen_restore_01_preview.sql) — preview
+- [`vendor_merge_heng_charoen_restore_02_apply.sql`](../sql/vendor_merge_heng_charoen_restore_02_apply.sql) — apply, log
+- [`vendor_merge_marasri_01_preview.sql`](../sql/vendor_merge_marasri_01_preview.sql) — preview
+- [`vendor_merge_marasri_02_apply.sql`](../sql/vendor_merge_marasri_02_apply.sql) — apply, log
+- [`vendor_merge_thai_variants_01_preview.sql`](../sql/vendor_merge_thai_variants_01_preview.sql) — preview
+- [`vendor_merge_thai_variants_02_apply.sql`](../sql/vendor_merge_thai_variants_02_apply.sql) — apply, log
+- [`vendor_merge_thai_variants_03_check_heng.sql`](../sql/vendor_merge_thai_variants_03_check_heng.sql) — verify
+- [`vendor_name_variants_polar_bear_01.sql`](../sql/vendor_name_variants_polar_bear_01.sql)
+- [`vendor_name_variants_polar_bear_02_apply.sql`](../sql/vendor_name_variants_polar_bear_02_apply.sql) — apply, log
+- [`vendor_origin_01_free_text_and_new.sql`](../sql/vendor_origin_01_free_text_and_new.sql)
 
 </details>
 
