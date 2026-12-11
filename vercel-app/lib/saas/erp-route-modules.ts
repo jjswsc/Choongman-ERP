@@ -591,6 +591,20 @@ export const API_PATH_RULES: ReadonlyArray<{ prefix: string; module: SaasModuleK
   { prefix: "/api/uploadStoreRepair", module: "store_ops" },
   { prefix: "/api/validatePnd", module: "accounting" },
   { prefix: "/api/member", module: "member_mgmt" },
+  { prefix: "/api/posAdvanceCheckIn", module: "pos_base" },
+  { prefix: "/api/posDeposit", module: "pos_base" },
+  { prefix: "/api/posCrypto", module: "pos_base" },
+  { prefix: "/api/pos/banban-flavor-sold-out", module: "pos_base" },
+  { prefix: "/api/pos/option-step-sold-out", module: "pos_base" },
+  { prefix: "/api/pos/cash-order-drill-down", module: "pos_base" },
+  { prefix: "/api/pos/sales-by-store-delivery-platform", module: "pos_base" },
+  { prefix: "/api/getTaxBookEntries", module: "accounting" },
+  { prefix: "/api/postTaxBookEntry", module: "accounting" },
+  { prefix: "/api/getTaxManagementBridge", module: "accounting" },
+  { prefix: "/api/getScheduleEditLog", module: "attendance" },
+  { prefix: "/api/saveLeaveApprovers", module: "attendance" },
+  { prefix: "/api/store/dismiss-daily-plans", module: "store_ops" },
+  { prefix: "/api/store/move-daily-plan", module: "store_ops" },
 ] as const
 
 /** SaaS 게이트 검사 제외 API (로그인·공통·SaaS 관리·웹훅 등) */
@@ -627,6 +641,7 @@ export const SAAS_API_GATE_EXEMPT_PREFIXES = [
   "/api/cleanup",
   "/api/health",
   "/api/logout",
+  "/api/refreshSession",
   "/api/online-probe",
   "/api/notificationSettings",
   "/api/getSaasTenantSettings",
