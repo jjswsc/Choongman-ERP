@@ -1,6 +1,7 @@
 -- Future Park × The Street 거래처별 합산 대조 — 조회 전용
 -- The Street(인수 직후)는 자체 세금계산서 발행이 안 돼 Future Park 명의로 청구·지급, 물건만 두 매장에 나눠 납품(회계 Fang 2026-12-11).
--- fp_gap / st_gap = 매장별 (10~12월 지급 − 9~11월 입고), combined_gap = 두 매장 합. 합이 0 근처면 정상.
+-- fp_gap / st_gap = 매장별 (10월~오늘 지급 − 9월~오늘 입고), combined_gap = 두 매장 합. 합이 0 근처면 정상.
+-- 12월 지급이 12월 입고분일 수 있어 입고도 오늘까지 포함. Jidubang 등 본사 경유(From HQ) 직접정산 거래처 입고 포함.
 WITH vkey AS (
   SELECT
     trim(v.code) AS vcode,
@@ -16,16 +17,30 @@ vmap AS (
 inb AS (
   SELECT
     CASE WHEN s.location ~* 'future' THEN 'fp' ELSE 'st' END AS st,
-    coalesce(vm.vcode, trim(s.vendor_target)) AS vcode,
-    sum(abs(s.qty::numeric) * coalesce(s.invoice_unit_price, s.unit_cost, i.cost, 0)::numeric
+    CASE WHEN fh.is_from_hq THEN ds.dcode ELSE coalesce(vm.vcode, trim(s.vendor_target)) END AS vcode,
+    sum(abs(s.qty::numeric) * CASE
+      WHEN fh.is_from_hq THEN coalesce(nullif(s.invoice_unit_price, 0), nullif(i.price, 0), s.unit_cost, i.cost, 0)::numeric
+      ELSE coalesce(s.invoice_unit_price, s.unit_cost, i.cost, 0)::numeric
+    END
       * CASE WHEN lower(coalesce(i.tax, '')) IN ('exempt', '면세', 'zero', '영세율') THEN 1 ELSE 1.07 END) AS amt
   FROM public.stock_logs s
+  CROSS JOIN LATERAL (
+    SELECT lower(trim(coalesce(s.vendor_target, ''))) = 'from hq' AS is_from_hq
+  ) fh
   LEFT JOIN public.items i ON i.code = s.item_code
   LEFT JOIN vmap vm
     ON vm.k = lower(regexp_replace(coalesce(s.vendor_target, ''), '[\s.,()''"\-_/]+', '', 'g'))
+  LEFT JOIN LATERAL (
+    SELECT trim(dv.code) AS dcode
+    FROM public.vendors dv
+    WHERE dv.direct_settlement = true
+      AND trim(coalesce(i.vendor, '')) <> ''
+      AND trim(i.vendor) IN (trim(dv.code), trim(coalesce(dv.name, '')), trim(coalesce(dv.gps_name, '')))
+    LIMIT 1
+  ) ds ON true
   WHERE s.log_type = 'Inbound'
-    AND (s.log_date AT TIME ZONE 'Asia/Bangkok')::date BETWEEN DATE '2026-09-01' AND DATE '2026-11-30'
-    AND lower(trim(coalesce(s.vendor_target, ''))) <> 'from hq'
+    AND (s.log_date AT TIME ZONE 'Asia/Bangkok')::date >= DATE '2026-09-01'
+    AND (NOT fh.is_from_hq OR ds.dcode IS NOT NULL)
     AND s.location ~* 'future|street'
   GROUP BY 1, 2
 ),
