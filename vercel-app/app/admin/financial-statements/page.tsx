@@ -24,6 +24,7 @@ import { isAccountingRole, isManagerOrFranchiseeRole, isOfficeRole } from "@/lib
 import { canFranchiseeAggregateAllowedStores } from "@/lib/franchisee-multi-store"
 import { useStoreView } from "@/lib/store-view-context"
 import { getBangkokRecentYearMonths } from "@/lib/bangkok-time"
+import { formatTaxFilingYearMonthLabel } from "@/lib/tax-book-display"
 import { useAdminUrlTab } from "@/lib/use-admin-url-tab"
 import {
   adminTabsContentCn,
@@ -217,10 +218,10 @@ export default function FinancialStatementsPage() {
     ? t("all")
     : t("store_all_my_franchise_stores") || t("salesSelectMyFranchiseStoresAll") || "내 매장 전체"
 
-  const yearMonthOptions = getBangkokRecentYearMonths(60).map((value) => {
-    const [y, m] = value.split("-").map(Number)
-    return { value, label: `${y}년 ${m}월` }
-  })
+  const yearMonthOptions = getBangkokRecentYearMonths(60).map((value) => ({
+    value,
+    label: formatTaxFilingYearMonthLabel(value, lang),
+  }))
 
   return (
     <AccountingPageShell

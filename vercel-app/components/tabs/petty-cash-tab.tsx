@@ -43,6 +43,7 @@ import { translateApiMessage } from "@/lib/translate-api-message"
 import { cn } from "@/lib/utils"
 import { AdminTableScroll } from "@/components/erp/admin-responsive-list"
 import { getBangkokRecentYearMonths, getBangkokMonthRange, getBangkokTodayDateString } from "@/lib/bangkok-time"
+import { formatTaxFilingYearMonthLabel } from "@/lib/tax-book-display"
 import { useAuth } from "@/lib/auth-context"
 import { canSearchAllPettyCashStores, scopedPettyCashStoreOptions } from "@/lib/petty-cash-store-scope"
 import {
@@ -759,10 +760,10 @@ export function PettyCashTab({
     setFilterPp30VatOnly(true)
   }
 
-  const monthlyYmOptions = getBangkokRecentYearMonths(24).map((value) => {
-    const [y, m] = value.split("-").map(Number)
-    return { value, label: `${y}년 ${m}월` }
-  })
+  const monthlyYmOptions = getBangkokRecentYearMonths(24).map((value) => ({
+    value,
+    label: formatTaxFilingYearMonthLabel(value, lang),
+  }))
 
   const handleReceiptChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]

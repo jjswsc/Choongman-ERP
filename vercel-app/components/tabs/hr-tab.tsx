@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { useAuth } from "@/lib/auth-context"
 import { useLang } from "@/lib/lang-context"
 import { useT, type I18nKeys } from "@/lib/i18n"
+import { formatTaxFilingYearMonthLabel } from "@/lib/tax-book-display"
 import { useErpPageActive, useErpTabActive } from "@/lib/erp-page-visibility"
 import { ERP_DOWNLOAD_FONT_SIZE_PT } from "@/lib/erp-excel-export"
 import { exportPayslipHtmlToPdf } from "@/lib/payslip-pdf"
@@ -401,9 +402,7 @@ export function HrTab() {
   const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })
   const formatMonthLabel = (m: string) => {
     if (!m || m.length < 7) return m
-    const [, mm] = m.split("-")
-    const months = ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
-    return `${m.slice(0, 4)}년 ${months[parseInt(mm, 10) || 0] || mm}월`
+    return formatTaxFilingYearMonthLabel(m.slice(0, 7), lang)
   }
   const formatMonthForPrint = (m: string, l: string) => {
     if (!m || m.length < 7) return m

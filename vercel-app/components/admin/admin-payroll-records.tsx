@@ -26,6 +26,7 @@ import {
 import { AdminTableScroll } from "@/components/erp/admin-responsive-list"
 import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
+import { formatTaxFilingYearMonthLabel } from "@/lib/tax-book-display"
 import { useAuth } from "@/lib/auth-context"
 import { isManagerRole } from "@/lib/permissions"
 import { buildPayrollStoreSelectOptions } from "@/lib/office-payroll-access"
@@ -337,9 +338,7 @@ export function AdminPayrollRecords() {
 
   const formatMonthLabel = (m: string) => {
     if (!m || m.length < 7) return m
-    const [, mm] = m.split("-")
-    const months = ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
-    return `${m.slice(0, 4)}년 ${months[parseInt(mm, 10) || 0] || mm}월`
+    return formatTaxFilingYearMonthLabel(m.slice(0, 7), lang)
   }
 
   const handleExcelDownload = async () => {

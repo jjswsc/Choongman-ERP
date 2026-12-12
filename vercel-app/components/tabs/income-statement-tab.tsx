@@ -34,6 +34,7 @@ import {
 } from "@/lib/accounting-po-franchise-billing-pl-shared"
 import { isPp30PlExpenseSubjectCode } from "@/lib/pp30-pl-remittance"
 import { expandBangkokYearMonthsInclusive, getBangkokRecentYearMonths } from "@/lib/bangkok-time"
+import { formatTaxFilingYearMonthLabel } from "@/lib/tax-book-display"
 import {
   aggregateIncomeStatementByYear,
   FINANCIAL_COMPARE_MAX_MONTHS,
@@ -993,10 +994,10 @@ export function IncomeStatementTab(props: IncomeStatementTabProps = {}) {
     [storeFilter, auth?.store, auth?.role, t]
   )
 
-  const yearMonthOptions = getBangkokRecentYearMonths(60).map((value) => {
-    const [y, m] = value.split("-").map(Number)
-    return { value, label: `${y}년 ${m}월` }
-  })
+  const yearMonthOptions = getBangkokRecentYearMonths(60).map((value) => ({
+    value,
+    label: formatTaxFilingYearMonthLabel(value, lang),
+  }))
 
   const franchiseStoreOptions = React.useMemo(
     () => buildFinancialStatementFranchiseStoreOptions(storeList, storeLabels),

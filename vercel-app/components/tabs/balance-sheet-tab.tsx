@@ -31,6 +31,7 @@ import {
   type BalanceSheetData,
 } from "@/lib/api-client"
 import { expandBangkokYearMonthsInclusive, getBangkokRecentYearMonths } from "@/lib/bangkok-time"
+import { formatTaxFilingYearMonthLabel } from "@/lib/tax-book-display"
 import {
   FINANCIAL_COMPARE_MAX_MONTHS,
   pickBalanceSheetLastMonthPerYear,
@@ -541,10 +542,10 @@ export function BalanceSheetTab(props: BalanceSheetTabProps = {}) {
     [t]
   )
 
-  const yearMonthOptions = getBangkokRecentYearMonths(60).map((value) => {
-    const [y, m] = value.split("-").map(Number)
-    return { value, label: `${y}년 ${m}월` }
-  })
+  const yearMonthOptions = getBangkokRecentYearMonths(60).map((value) => ({
+    value,
+    label: formatTaxFilingYearMonthLabel(value, lang),
+  }))
 
   const franchiseStoreOptions = React.useMemo(
     () => buildFinancialStatementFranchiseStoreOptions(storeList, storeLabels),
