@@ -12,6 +12,7 @@ import { useT, type I18nKeys } from "@/lib/i18n"
 import { useErpPageActive, useErpTabActive } from "@/lib/erp-page-visibility"
 import { ERP_DOWNLOAD_FONT_SIZE_PT } from "@/lib/erp-excel-export"
 import { exportPayslipHtmlToPdf } from "@/lib/payslip-pdf"
+import { formatPayrollMonthLabel } from "@/lib/payroll-month-label"
 import { translateApiMessage } from "@/lib/translate-api-message"
 import {
   getTodayAttendanceTypes,
@@ -399,18 +400,7 @@ export function HrTab() {
   const canBreakEnd = todayAttendanceState.canBreakEnd
 
   const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })
-  const formatMonthLabel = (m: string) => {
-    if (!m || m.length < 7) return m
-    const [, mm] = m.split("-")
-    const months = ["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
-    return `${m.slice(0, 4)}년 ${months[parseInt(mm, 10) || 0] || mm}월`
-  }
-  const formatMonthForPrint = (m: string, l: string) => {
-    if (!m || m.length < 7) return m
-    const d = new Date(m + "-01")
-    const localeMap: Record<string, string> = { ko: "ko-KR", en: "en-US", th: "th-TH", mm: "my-MM", la: "lo-LA" }
-    return d.toLocaleDateString(localeMap[l] || "en-US", { year: "numeric", month: "long" })
-  }
+  const formatMonthForPrint = (m: string, l: string) => formatPayrollMonthLabel(m, l)
   const getPayrollHtml = () => {
     if (!payrollData) return ""
     const issueDate = new Date().toISOString().slice(0, 10)
@@ -782,7 +772,7 @@ ${payrollData.pay_date ? `<dt>${t("pay_pay_date_label")}</dt><dd>${payrollData.p
                     </div>
                     {(h.status === "반려" || h.status === "Rejected") && h.rejectReason && (
                       <p className="text-xs text-destructive/90 mt-1.5 border-l-2 border-destructive/50 pl-2">
-                        {t("leaveRejectReasonLabel") || "Reject Reason"}: {h.rejectReason}
+                        {t("leaveRejectReasonLabel")}: {h.rejectReason}
                       </p>
                     )}
                   </div>
@@ -823,7 +813,7 @@ ${payrollData.pay_date ? `<dt>${t("pay_pay_date_label")}</dt><dd>${payrollData.p
             <>
               <div className="rounded-lg border border-border/60 overflow-hidden text-xs">
                 <div className="bg-muted/30 px-3 py-2 font-medium">
-                  {formatMonthLabel(payrollData.month)} · {payrollData.store} · {payrollData.role || "-"}
+                  {formatPayrollMonthLabel(payrollData.month, lang)} · {payrollData.store} · {payrollData.role || "-"}
                 </div>
                 {payrollData.period_start && payrollData.period_end ? (
                   <div className="px-3 py-2 flex justify-between border-t border-border/40">
@@ -947,8 +937,8 @@ ${payrollData.pay_date ? `<dt>${t("pay_pay_date_label")}</dt><dd>${payrollData.p
                 src={certPreviewUrl}
                 alt={t("leaveCertView")}
                 imgClassName="w-full h-auto max-h-[70vh] object-contain"
-                rotateLeftLabel={t("imageRotateLeft") || "Rotate Left"}
-                rotateRightLabel={t("imageRotateRight") || "Rotate Right"}
+                rotateLeftLabel={t("imageRotateLeft")}
+                rotateRightLabel={t("imageRotateRight")}
               />
             </div>
           )}

@@ -10,6 +10,9 @@ export function i18nVar(template: string, vars: Record<string, string | number>)
   for (const [k, v] of Object.entries(vars)) {
     s = s.split(`{{${k}}}`).join(String(v))
   }
+  for (const [k, v] of Object.entries(vars)) {
+    s = s.split(`{${k}}`).join(String(v))
+  }
   return s
 }
 
@@ -39,8 +42,20 @@ const REASON_KEY: Record<string, string> = {
   "원천징수세(3%)": "pay_explain_reason_wht3",
   "원천징수세(PND1)": "pay_explain_reason_wht_pnd1",
   "일정 성과수당": "pay_duty_performance_allow",
-  "일정 성과수당 제외": "pay_duty_performance_allow",
+  "일정 성과수당 제외": "pay_explain_reason_duty_excluded",
   "일정 성과 연동 꺼짐": "pay_explain_duty_off",
+  "매출 보너스 제외": "pay_explain_reason_sales_excluded",
+  "직책수당 제외": "pay_explain_reason_pos_excluded",
+  "위험수당 제외": "pay_explain_reason_haz_excluded",
+  "근면수당 제외": "pay_explain_reason_diligence_excluded",
+  "생일 보너스 제외": "pay_explain_reason_birth_excluded",
+  "매출 보너스 비활성": "pay_explain_reason_sales_off",
+  "적용 구간 없음": "pay_explain_reason_sales_no_tier",
+  "매출 구간 누적": "pay_explain_reason_sales_tier",
+  "지정자 배수": "pay_explain_reason_sales_designee_mult",
+  배수: "pay_explain_reason_sales_mult",
+  "결근 패널티": "pay_explain_reason_sales_absence",
+  "최종 매출 보너스": "pay_explain_reason_sales_final",
 }
 
 export function isPayrollExplainSumRow(reason: string): boolean {
@@ -68,6 +83,10 @@ const DETAIL_FIXED: Record<string, string> = {
   "조건 미충족": "pay_explain_d_diligence_miss_other",
   "인사 설정: SSO 공제 제외 (미가입 등)": "pay_explain_d_sso_exempt_hr",
   "SSO 적용(PND1): 과세표준 미달 — 월 원천세 0": "pay_explain_d_wht_pnd1_zero",
+  "공지 미확인 패널티(수당·보너스 제외)": "pay_explain_d_notice_penalty_allow",
+  "공지 미확인 패널티(일정 성과수당 제외)": "pay_explain_duty_notice_block",
+  "해당 기간 일정표 없음 — 성과수당·근면 게이트 제외": "pay_explain_duty_no_plan",
+  "매장 설정에서 사용 안 함": "pay_explain_d_sales_disabled",
 }
 
 export function translatePayrollExplainDetail(detail: string, t: (k: string) => string): string {
@@ -149,6 +168,62 @@ export function translatePayrollExplainDetail(detail: string, t: (k: string) => 
       tax: m[4],
     })
   }
+
+  m = d.match(/^(\d+)분 \(([\d.]+)시간\) 반영$/)
+  if (m) return i18nVar(t("pay_explain_d_ot_min_hours_applied"), { min: m[1], h: m[2] })
+
+  m = d.match(/^(\d+)분 \(([\d.]+)시간\)$/)
+  if (m) return i18nVar(t("pay_explain_d_min_and_hours"), { min: m[1], h: m[2] })
+
+  m = d.match(/^총지급 (.+) → 산정기준 (.+) × 5% \(1,650·상한·50สต\. 반올림\)$/)
+  if (m) return i18nVar(t("pay_explain_d_sso_gross_basis"), { gross: m[1], basis: m[2] })
+
+  m = d.match(
+    /^급여 규칙에서 연동을 켠 뒤에만 지급됩니다\. 참고 금액 (.+) · 등급 (.+) · 점수 (\d+)$/
+  )
+  if (m) {
+    return i18nVar(t("pay_explain_duty_off_detail"), {
+      amount: m[1].trim(),
+      grade: m[2].trim(),
+      score: m[3],
+    })
+  }
+
+  m = d.match(/^일정 등급 미달로 근면수당 제외 \(일정 등급 (.+) < 최소 (.+)\)$/)
+  if (m) {
+    return `${t("pay_explain_duty_diligence_blocked")} (${i18nVar(t("pay_explain_duty_diligence_blocked_detail"), {
+      grade: m[1].trim(),
+      min: m[2].trim(),
+    })})`
+  }
+
+  m = d.match(/^점수 (\d+) · 등급 ([^·]+) · 기준 ([\d.]+)×([\d.]+)%$/)
+  if (m) {
+    return i18nVar(t("pay_explain_duty_paid_detail"), {
+      score: m[1],
+      grade: m[2].trim(),
+      base: m[3],
+      pct: m[4],
+    })
+  }
+
+  m = d.match(/^점수 (\d+) · 등급 ([^·]+) · 배율 0%$/)
+  if (m) return i18nVar(t("pay_explain_duty_zero_detail"), { score: m[1], grade: m[2].trim() })
+
+  m = d.match(/^기간 매출 (\d+) — 임계 미달$/)
+  if (m) return i18nVar(t("pay_explain_d_sales_below_tier"), { sales: m[1] })
+
+  m = d.match(/^매출 ≥ (\d+) → \+(\d+)$/)
+  if (m) return i18nVar(t("pay_explain_d_sales_tier_line"), { threshold: m[1], amount: m[2] })
+
+  m = d.match(/^× ([\d.]+)$/)
+  if (m) return i18nVar(t("pay_explain_d_sales_mult"), { mult: m[1] })
+
+  m = d.match(/^(\d+)일 × ([\d.]+)% = −([\d.]+)%$/)
+  if (m) return i18nVar(t("pay_explain_d_sales_absence"), { days: m[1], pct: m[2], penalty: m[3] })
+
+  m = d.match(/^기본 (\d+) × ([\d.]+) − 패널티$/)
+  if (m) return i18nVar(t("pay_explain_d_sales_final"), { base: m[1], mult: m[2] })
 
   const leaveLine = tryTranslatePayrollLeaveDetail(d, t)
   if (leaveLine != null) return leaveLine

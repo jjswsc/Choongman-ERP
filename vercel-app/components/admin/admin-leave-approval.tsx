@@ -208,7 +208,7 @@ export function AdminLeaveApproval() {
     if (!rejectDialog) return
     const reason = rejectReason.trim()
     if (!reason) {
-      await appAlert(t("leaveRejectReasonRequired") || "반려 사유를 입력해 주세요.")
+      await appAlert(t("leaveRejectReasonRequired"))
       return
     }
     handleLeaveApprove(rejectDialog.id, "반려", reason)
@@ -345,12 +345,12 @@ export function AdminLeaveApproval() {
                             <div className="flex items-center justify-center gap-1.5">
                               <Button size="sm" className={`${ADMIN_BTN_XS_CN} text-xs font-medium`} onClick={() => handleLeaveApprove(item.id, "승인")}>{t("adminApproved")}</Button>
                               <Button variant="outline" size="sm" className={`${ADMIN_BTN_XS_CN} text-xs font-medium`} onClick={() => handleRejectClick(item.id)}>{t("adminRejected")}</Button>
-                              <Button variant="outline" size="sm" className={`${ADMIN_BTN_XS_CN} text-xs font-medium text-destructive hover:text-destructive`} onClick={async () => { if (await appConfirm(t("leaveDeleteConfirm") || "이 휴가 신청을 삭제하시겠습니까?")) handleLeaveApprove(item.id, "삭제") }}>{t("delete")}</Button>
+                              <Button variant="outline" size="sm" className={`${ADMIN_BTN_XS_CN} text-xs font-medium text-destructive hover:text-destructive`} onClick={async () => { if (await appConfirm(t("leaveDeleteConfirm"))) handleLeaveApprove(item.id, "삭제") }}>{t("delete")}</Button>
                             </div>
                           ) : (
                             <div className="flex items-center justify-center gap-1.5">
                               <Badge variant={item.status === "승인" || item.status === "Approved" ? "default" : "outline"} className="text-xs">{t(statusLabelMap[item.status] || item.status)}</Badge>
-                              <Button variant="ghost" size="sm" className={`${ADMIN_BTN_XS_CN} text-xs text-destructive hover:text-destructive`} onClick={async () => { if (await appConfirm(t("leaveDeleteConfirm") || "이 휴가 신청을 삭제하시겠습니까?")) handleLeaveApprove(item.id, "삭제") }}>{t("delete")}</Button>
+                              <Button variant="ghost" size="sm" className={`${ADMIN_BTN_XS_CN} text-xs text-destructive hover:text-destructive`} onClick={async () => { if (await appConfirm(t("leaveDeleteConfirm"))) handleLeaveApprove(item.id, "삭제") }}>{t("delete")}</Button>
                             </div>
                           )}
                         </td>
@@ -430,7 +430,7 @@ export function AdminLeaveApproval() {
                           size="sm"
                           className={cn("h-9 text-xs font-medium text-destructive hover:text-destructive")}
                           onClick={async () => {
-                            if (await appConfirm(t("leaveDeleteConfirm") || "이 휴가 신청을 삭제하시겠습니까?")) {
+                            if (await appConfirm(t("leaveDeleteConfirm"))) {
                               handleLeaveApprove(item.id, "삭제")
                             }
                           }}
@@ -444,7 +444,7 @@ export function AdminLeaveApproval() {
                         size="sm"
                         className="h-9 text-xs text-destructive hover:text-destructive"
                         onClick={async () => {
-                          if (await appConfirm(t("leaveDeleteConfirm") || "이 휴가 신청을 삭제하시겠습니까?")) {
+                          if (await appConfirm(t("leaveDeleteConfirm"))) {
                             handleLeaveApprove(item.id, "삭제")
                           }
                         }}
@@ -464,18 +464,18 @@ export function AdminLeaveApproval() {
     <Dialog open={!!rejectDialog} onOpenChange={(open) => !open && setRejectDialog(null)}>
       <DialogContent className={`max-w-md ${ADMIN_DIALOG_SCROLL_CN}`}>
         <DialogHeader>
-          <DialogTitle>{t("leaveRejectTitle") || "반려 사유"}</DialogTitle>
+          <DialogTitle>{t("leaveRejectTitle")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">{t("leaveRejectPrompt") || "반려 사유를 입력하세요. 신청자에게 표시됩니다."}</p>
+          <p className="text-sm text-muted-foreground">{t("leaveRejectPrompt")}</p>
           <Input
-            placeholder={t("leaveRejectReasonPh") || "반려 사유 입력"}
+            placeholder={t("leaveRejectReasonPh")}
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
             className="h-10"
           />
           <div className="flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => setRejectDialog(null)}>{t("cancel") || "취소"}</Button>
+            <Button variant="outline" size="sm" onClick={() => setRejectDialog(null)}>{t("cancel")}</Button>
             <Button variant="destructive" size="sm" onClick={handleRejectConfirm}>{t("adminRejected")}</Button>
           </div>
         </div>
@@ -493,8 +493,8 @@ export function AdminLeaveApproval() {
               src={certPreviewUrl}
               alt={t("leaveCertView")}
               imgClassName="w-full h-auto max-h-[70vh] object-contain"
-              rotateLeftLabel={t("imageRotateLeft") || "반시계"}
-              rotateRightLabel={t("imageRotateRight") || "시계"}
+rotateLeftLabel={t("imageRotateLeft")}
+                rotateRightLabel={t("imageRotateRight")}
             />
           </div>
         )}
