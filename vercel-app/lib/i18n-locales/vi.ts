@@ -1919,8 +1919,10 @@ export const I18N_BASE_VI = {
   helpHow_admin_leave: 'Tab duyệt và thống kê. Mặc định nhân viên đang làm; chọn thôi việc hoặc tất cả.',
   helpSum_admin_hr_calendar: 'Lịch HR theo tháng',
   helpHow_admin_hr_calendar: 'Lọc và bấm mở hồ sơ NV',
-  helpSum_admin_payroll: 'Lương',
-  helpHow_admin_payroll: 'Tính, lưu, xem phiếu',
+  helpSum_admin_payroll:
+    'Calculate, save, announce payslips. Staff see My Payroll Statement after Announce.',
+  helpHow_admin_payroll:
+    '① Calc → Calculate → Save to DB.\n② Records → Announce.\n③ Help: manager steps and staff app check.\n④ Checklist: attendance → calculate → save → Announce → staff confirm.',
   adminHrCalendar: 'Lịch HR',
   hrCalHint:
     'Hiển thị sinh nhật, cột mốc làm việc (Năm 1, 2, 3…), ngày bắt đầu trong năm nhận việc, và từ chức theo tháng. Nhãn dùng biệt danh; trỏ vào ô để xem đủ nội dung.',

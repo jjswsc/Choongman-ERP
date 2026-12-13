@@ -1934,8 +1934,10 @@ export const I18N_BASE_KH = {
   helpHow_admin_leave: 'Approval និង Stats — លំនាំដើមបុគ្គលិកបច្ចុប្បន្ន; ជ្រើស Resigned ឬ All',
   helpSum_admin_hr_calendar: 'ប្រតិទិន HR',
   helpHow_admin_hr_calendar: 'Filter និងចុចបើកបុគ្គលិក',
-  helpSum_admin_payroll: 'ប្រាក់ខែ',
-  helpHow_admin_payroll: 'Calc, Records, Help',
+  helpSum_admin_payroll:
+    'Calculate, save, announce payslips. Staff see My Payroll Statement after Announce.',
+  helpHow_admin_payroll:
+    '① Calc → Calculate → Save to DB.\n② Records → Announce.\n③ Help: manager steps and staff app check.\n④ Checklist: attendance → calculate → save → Announce → staff confirm.',
   homeSectionHrPolicies: 'គោលការណ៍ធនធានមនុស្ស',
   adminHrCalendar: 'ប្រតិទិនធនធានមនុស្ស',
   hrPolicyBodyOrFileRequired: 'សូម​បញ្ចូល​អត្ថបទ ឬភ្ជាប់ឯកសារ។',

@@ -27,6 +27,8 @@ import { useLang } from "@/lib/lang-context"
 import { canAccessAdminPayroll } from "@/lib/permissions"
 import { useAppBrandConfig } from "@/components/app-brand-provider"
 import { PayrollHelpContent } from "@/components/admin/payroll-help-content"
+import { HelpSumHowBlocks } from "@/components/erp/help-sum-how-blocks"
+import { hrefToHelpSummaryKey } from "@/lib/admin-help-registry"
 import { HrPageShell } from "@/components/hr/hr-page-shell"
 import { HrSalesBonusBatchPanel } from "@/components/hr/hr-sales-bonus-batch-panel"
 import { HrSalesBonusContent } from "@/components/hr/hr-sales-bonus-content"
@@ -125,6 +127,10 @@ function PayrollPageInner() {
             <AdminPayrollRules />
           </TabsContent>
           <TabsContent value="help" className={cn(adminTabsContentCn, "space-y-4")}>
+            <HelpSumHowBlocks
+              helpSumKey={hrefToHelpSummaryKey("/admin/payroll")}
+              detail
+            />
             <PayrollHelpContent />
           </TabsContent>
         </Tabs>

@@ -116,6 +116,7 @@ export function ErpPageHelpButton({ className, showLabel = true }: ErpPageHelpBu
           {embedded === "payroll" && (
             <ScrollArea className="h-[calc(100dvh-10rem)] pr-2">
               <div className="p-4 pt-0 space-y-4">
+                <HelpSumHowBlocks helpSumKey={summaryKey} />
                 <PayrollHelpContent className="border-0 shadow-none" />
                 <p className="text-xs text-muted-foreground">
                   <Link

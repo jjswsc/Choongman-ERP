@@ -1526,9 +1526,9 @@ orderItemQty: 'အရေအတွက်',
   helpHow_admin_hr_calendar:
     'Filter and click events to open employee profile.',
   helpSum_admin_payroll:
-    'Calculate, save, view payroll records and rules.',
+    'Calculate, save, announce payslips, and set the payroll cycle. Staff see My Payroll Statement in the app only after Announce.',
   helpHow_admin_payroll:
-    'Calc tab, Records tab, Help tab for rules.',
+    '① Calc: pick month → Calculate → review → Save to DB.\n② Records: Announce once so staff can open the slip.\n③ Help tab: manager steps and how staff check in the app.\n④ Before payout: attendance → calculate → save → Announce → staff confirm.',
   adminHrCalendar: 'ဝန်ထမ်းပြက္ခဒိန်',
   hrCalHint:
     'လုပ်ကိုင်နေသူဝန်ထမ်းများ မွေးနေ့၊ အလုပ်ဝင်သည့်နှစ်ပတ်လည် (နှစ် N)၊ ဝင်သည့်နှစ်တွင်ဝင်သည့်နေ့၊ ထွက်သည့်နေ့များကို လချုပ်ပြပါ။ ဆိုင်ရွေးချယ်ပါ သို့မဟုတ် ဆိုင်အားလုံးကြည့်ပါ။',
@@ -2074,6 +2074,27 @@ orderItemQty: 'အရေအတွက်',
   pay_sal_hist_changed_by: 'ပြောင်းလဲသူ',
   pay_help_title: 'လစာတွက်ချက်မှု လမ်းညွှန်',
   pay_help_intro: 'အချိန်မှတ်တမ်း(ဝင်ချိန်/ထွက်ချိန်) ဒေတာများသည် လစာတွင်အောက်ပါအတိုင်း ပါဝင်ပါသည်။',
+  pay_help_access_title: 'Who can open Payroll',
+  pay_help_access_body:
+    '1. HQ, accounting, supervisors.\n2. Omni franchisees.\n3. Omni managers with Allow payroll view.\n4. Choongman managers/franchisees cannot open this menu.',
+  pay_help_ops_title: 'Owner / manager steps',
+  pay_help_ops_body:
+    'Prep attendance and leave → Calc month → Calculate → review → Save draft or Save to DB.',
+  pay_help_publish_title: 'Publish slips to staff',
+  pay_help_publish_body:
+    'Records → check staff → Announce. Staff see slips only after first Announce.',
+  pay_help_employee_title: 'How staff check in the app',
+  pay_help_employee_body:
+    'App → HR tab → My Payroll Statement → pick month → Search → View/PDF.',
+  pay_help_slip_items_title: 'What appears on the slip',
+  pay_help_slip_items_body:
+    'Pay (+): base, allowances, OT. Deduct (−): late/early, SSO, tax, other. Key amount: Net pay.',
+  pay_help_troubleshoot_title: 'If staff cannot see the slip',
+  pay_help_troubleshoot_body:
+    'Check work month, Announce, own login, reopen app. Still missing → name, store, month to manager/HQ.',
+  pay_help_checklist_title: 'Before payout checklist',
+  pay_help_checklist_body:
+    '1. Attendance/leave\n2. Calculate\n3. Net pay review\n4. Save to DB\n5. Announce\n6. Staff can open slip',
   pay_help_table_caption: 'အခြေအနေအလိုက် လစာတွက်ချက်မှု',
   pay_help_late: 'နောက်ကျ: late_min → နောက်ကျဖြတ်ချေ (lateDed)',
   pay_help_early: 'စောထွက်: early_min → စောထွက်ဖြတ်ချေ (earlyDed) ဝန်ထမ်းစီမံချက်မှ ပြင်ထားသောတန်ဖိုးသုံး',

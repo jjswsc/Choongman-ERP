@@ -1964,9 +1964,9 @@ Only matters the employee must handle personally on a working day:
   helpHow_admin_hr_calendar:
     '① Filter by month, store, and event type.\n② Turn on [Birthdays: office, managers & franchisees] at the top to show only birthdays of office staff, franchisees, and manager-level employees (role or job such as Manager, Supervisor, Officer, Director). Hire, anniversary, and resignation events are unaffected; the setting is remembered in this browser.\n③ Click a calendar chip or list row to open the employee profile.\n④ Use birthdays and anniversaries alongside store operations.',
   helpSum_admin_payroll:
-    'Calculate and save payroll, view statements, salary change history, holidays, rules, and help in one place. HQ, accounting, and supervisors. On Omni, franchisees and managers with Allow payroll view can open store payroll (Choongman managers/franchisees cannot).',
+    'Calculate and save payroll, view statements, salary change history, holidays, rules, and help in one place. HQ, accounting, and supervisors. On Omni, franchisees and managers with Allow payroll view can open store payroll (Choongman managers/franchisees cannot). After Announce, staff check My Payroll Statement in the app HR tab.',
   helpHow_admin_payroll:
-    '① Payroll calc: pick the month (work period and pay date show below) → Calculate → review → Save to DB. Change the cycle in Payroll rules (default: 1st–last day, 5th of next month). P&L salary follows this month.\n② Records: view saved payroll (name and nickname), notify staff, export Excel. First publish needs [Announce] once; already announced rows keep the slip after edit and re-confirm (draft / Unpublish hides).\n③ Sales bonus: separate batch from payroll. After Calculate & draft, absence is auto-deducted; for incomplete months or extra cuts, edit Final then Save draft.\n④ Help tab: late, early, OT, and holiday rules.\n⑤ Confirming office (HQ) payroll posts one store/month total to Expense Management—not per-employee lines (individual detail stays in Payroll for office payroll managers).\n⑥ Access: HQ (Director/Officer etc.), accounting, and supervisors. Omni franchisees can use payroll; managers need Allow payroll view on their employee card. Choongman store managers and franchisees cannot open this menu.',
+    '① Payroll calc: pick the month (work period and pay date show below) → Calculate → review → Save to DB. Change the cycle in Payroll rules (default: 1st–last day, 5th of next month). P&L salary follows this month.\n② Records: view saved payroll (name and nickname), notify staff, export Excel. First publish needs [Announce] once; already announced rows keep the slip after edit and re-confirm (draft / Unpublish hides).\n③ Sales bonus: separate batch from payroll. After Calculate & draft, absence is auto-deducted; for incomplete months or extra cuts, edit Final then Save draft.\n④ Help tab: late, early, OT, holiday rules, and how staff view their slip.\n⑤ Confirming office (HQ) payroll posts one store/month total to Expense Management—not per-employee lines (individual detail stays in Payroll for office payroll managers).\n⑥ Access: HQ (Director/Officer etc.), accounting, and supervisors. Omni franchisees can use payroll; managers need Allow payroll view on their employee card. Choongman store managers and franchisees cannot open this menu.\n⑦ Staff view: app → HR tab → My Payroll Statement → pick month → Search → View/PDF. Before Announce it shows no data for that month.\n⑧ If missing: check work month → Announce done? → own login → reopen app. Still missing → send name, store, month to manager/HQ.\n⑨ Before payout: fix attendance/leave → calculate → check net pay → save to DB → Announce → staff confirm in app.',
   adminHrCalendar: 'HR calendar',
   hrCalHint:
     'Shows birthdays, hire milestones (Year 1, 2, 3…), hire dates in the join year, and resignations by month. Labels use nickname; hover a cell for the full text.',
@@ -2715,8 +2715,30 @@ Only matters the employee must handle personally on a working day:
   pay_sal_hist_to: 'To',
   pay_sal_hist_changed_at: 'Changed At',
   pay_sal_hist_changed_by: 'Changed By',
-  pay_help_title: 'Payroll calculation guide',
-  pay_help_intro: 'Attendance (clock in/out) data is reflected in payroll as follows.',
+  pay_help_title: 'Payroll & payslip guide',
+  pay_help_intro:
+    'How owners/managers calculate and announce payroll, and how staff check their slip in the app. Attendance is applied with the rules below.',
+  pay_help_access_title: 'Who can open Payroll',
+  pay_help_access_body:
+    '1. HQ, accounting, and supervisors can use Payroll.\n2. Omni franchisees can view their store payroll.\n3. Omni managers only if Allow payroll view is checked on their employee card.\n4. Choongman store managers and franchisees cannot open this menu.\n5. If the menu is missing, ask the franchisee or HQ for access.',
+  pay_help_ops_title: 'Owner / manager steps',
+  pay_help_ops_body:
+    'Prep: clean attendance (late/early/OT), approved leave, and the Holidays tab first.\n1. Open the Calc tab and pick the month.\n2. Check work period and pay date below (default: 1st–last day, 5th of next month).\n3. Press Calculate (not saved yet).\n4. Review each person; edit OT / special bonus / other deductions with the pencil if needed.\n5. Use Save draft if unfinished, or Save to DB when final.\n6. Saving the same month again overwrites prior data.',
+  pay_help_publish_title: 'Publish slips to staff',
+  pay_help_publish_body:
+    '1. Open Records, pick month/store, then search.\n2. Check the staff to notify.\n3. Press Announce payroll.\n4. Slips open in the staff app and a notice is sent.\n5. Staff see slips only after the first Announce.\n6. Already announced months keep the slip after edit and re-confirm.\n7. Draft save or Unpublish hides the slip from the staff app.\n8. Announce only after amounts are checked.',
+  pay_help_employee_title: 'How staff check in the app',
+  pay_help_employee_body:
+    '1. Sign in with their own account.\n2. Open the HR tab.\n3. Scroll to My Payroll Statement.\n4. Pick the work month.\n5. Press Search.\n6. Review base pay, allowances, deductions, and net pay.\n7. Use View/Download to save a PDF.\n8. Before Announce, the app shows no payroll for that month.',
+  pay_help_slip_items_title: 'What appears on the slip',
+  pay_help_slip_items_body:
+    'Pay (+): base salary, position allowance, hazard, diligence, birthday bonus, holiday work, special bonus, duty performance, OT.\nDeduct (−): late/early, SSO, tax, other deductions.\nThe key amount is Net pay. Sales bonus may be a separate tab and pay date from regular payroll.',
+  pay_help_troubleshoot_title: 'If staff cannot see the slip',
+  pay_help_troubleshoot_body:
+    '1. Confirm the month is the work month (may differ from bank deposit month).\n2. Confirm Announce was done and the row is published.\n3. Confirm they logged in with their own account.\n4. Close and reopen the app, then search again.\n5. If still missing, send name, store, month, and Announce status to manager/HQ.',
+  pay_help_checklist_title: 'Before payout checklist',
+  pay_help_checklist_body:
+    '1. Attendance and leave cleaned up\n2. Calculate done\n3. Net pay reviewed per person\n4. Saved to DB\n5. Announce done\n6. Staff can open the slip in the app',
   pay_help_table_caption: 'How attendance affects payroll',
   pay_help_late: 'Late: late_min → late deduction (lateDed). Per-minute deduction by hourly/monthly rate.',
   pay_help_early: 'Early leave: early_min → early deduction (earlyDed). Uses value from attendance admin adjustment.',
@@ -2727,8 +2749,9 @@ Only matters the employee must handle personally on a working day:
   pay_help_holiday: 'Holiday work: normal pay already includes the day → add one daily rate (salary÷30×days; hourly: 8h×rate×days).',
   pay_help_haz_grade:
     'Kitchen hazard pay: only when the evaluation grade rule on the Payroll rules tab is met (default B or better). Uses the employee record grade.',
-  pay_help_flow_title: 'Flow',
-  pay_help_flow: 'Apply early/late adjustment in Attendance admin → pick the month in Payroll (check work period and pay date) → [Calculate] → Review and [Save to DB]. The cycle is set in Payroll rules. P&L salary uses that month.',
+  pay_help_flow_title: 'One-line flow',
+  pay_help_flow:
+    'Clean attendance/leave → pick month in Calc (check period & pay date) → Calculate → review → Save to DB → Announce in Records → staff open My Payroll Statement. Cycle is set in Payroll rules. P&L salary uses that month.',
   pay_save: 'Save',
   pay_save_success: 'Saved.',
   pay_save_fail: 'Save failed',

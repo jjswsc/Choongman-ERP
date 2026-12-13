@@ -1901,8 +1901,10 @@ export const I18N_BASE_MS = {
   helpHow_admin_leave: 'Tab kelulusan dan statistik. Lalai staf semasa; pilih berhenti atau semua.',
   helpSum_admin_hr_calendar: 'Kalendar HR bulanan',
   helpHow_admin_hr_calendar: 'Tapis dan klik profil pekerja',
-  helpSum_admin_payroll: 'Gaji',
-  helpHow_admin_payroll: 'Kira, simpan, rekod',
+  helpSum_admin_payroll:
+    'Calculate, save, announce payslips. Staff see My Payroll Statement after Announce.',
+  helpHow_admin_payroll:
+    '① Calc → Calculate → Save to DB.\n② Records → Announce.\n③ Help: manager steps and staff app check.\n④ Checklist: attendance → calculate → save → Announce → staff confirm.',
   adminHrCalendar: 'Kalendar HR',
   hrCalHint:
     'Hari jadi, pencapaian tempoh (Tahun 1,2,3…), tarikh mula dalam tahun dilantik, & peletakan jawatan mengikut bulan. Panggilan: nama panggilan; tuding sel untuk penuh.',
