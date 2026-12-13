@@ -110,14 +110,15 @@ export function ErpHeader() {
       </div>
 
       <div className="pointer-events-auto flex shrink-0 items-center gap-0.5 sm:gap-1.5">
-        {/* 커버: 현장 모바일·자동번역은 계정 메뉴로 옮겨 탭 공간 확보 */}
+        {/* 현장 모바일(/) — 좁은 화면·PC 모두 헤더에 항상 표시 (계정 메뉴만 있으면 찾기 어려움) */}
         <Link
           href="/"
           className={cn(
-            "hidden shrink-0 items-center gap-1 rounded-md px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground sm:flex lg:hidden",
-            pointerCoarse ? "h-10" : "h-8"
+            "inline-flex shrink-0 items-center justify-center rounded-md px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground",
+            pointerCoarse ? "h-10 w-10" : "h-8 w-8"
           )}
           title={`${brand.appName} · ${staffMobileLabel}`}
+          aria-label={staffMobileLabel}
         >
           <Smartphone className="h-4 w-4 shrink-0" />
         </Link>
@@ -242,7 +243,7 @@ export function ErpHeader() {
           <DropdownMenuContent align="end" className="w-52">
             <DropdownMenuLabel className="text-xs">{t("adminMyAccount")}</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild className="text-xs cursor-pointer sm:hidden">
+            <DropdownMenuItem asChild className="text-xs cursor-pointer">
               <Link href="/">
                 <Smartphone className="mr-2 h-3.5 w-3.5" />
                 {staffMobileLabel}
