@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { appAlert, appConfirm } from '@/lib/app-message'
+import { runGuardedKbankQrPanelVoid } from '@/lib/pos-kbank-qr-void-ux'
 import type { KbankOutcomeState } from '@/components/pos/terminal/pos-terminal-dialogs'
 import {
   executeKbankCancelQr,
@@ -34,6 +35,7 @@ import {
   KBANK_THAI_QR_INQUIRY_POLL_FIRST_MS,
   KBANK_THAI_QR_INQUIRY_POLL_INTERVAL_MS,
   resolveKbankInquiryTxnNoForRequest,
+  resolveKbankQrPanelVoidAmount,
   resolveKbankVoidTxnNoForRequest,
   resolveKbankCreditCardBrandLabels,
   resolveKbankDisplayQrTypeDetails,
@@ -1193,8 +1195,13 @@ export function usePosKbankPayment(params: UsePosKbankPaymentParams): UsePosKban
           ? snap.qrType
           : liveKbankQrType
       const followupAmount =
-        action === 'void' && !String(kbankOpsTxnUid || '').trim() && snap
-          ? Math.max(0, Number(snap.amount || 0))
+        action === 'void'
+          ? resolveKbankQrPanelVoidAmount({
+              snapshotAmount: snap?.amount,
+              snapshotPartnerTxnUid: snap?.partnerTxnUid,
+              activePartnerTxnUid: String(kbankOpsTxnUid || '').trim(),
+              liveQrAmount: liveKbankQrAmount,
+            })
           : Math.max(0, Number(liveKbankQrAmount || 0))
       const txnAlreadyPaid =
         kbankCallbackState === 'received' ||
@@ -1350,21 +1357,35 @@ export function usePosKbankPayment(params: UsePosKbankPaymentParams): UsePosKban
             }
           }
           const voidPartnerTxnUid = `VOD${Date.now()}${Math.random().toString(36).slice(2, 8)}`.slice(0, 32)
-          const out = await executeKbankVoidPayment({
-            storeCode: currentStoreId,
-            origPartnerTxnUid,
-            originalTransactionId: origPartnerTxnUid,
-            partnerTxnUid: voidPartnerTxnUid,
-            terminalId: terminalId || undefined,
-            txnNo: voidTxnNo || undefined,
-            payload: {
-              partnerTxnUid: voidPartnerTxnUid,
-              origPartnerTxnUid,
-              ...(followupQrType ? { qrType: followupQrType } : {}),
-              ...(terminalId ? { terminalId } : {}),
-              ...(voidTxnNo ? { txnNo: voidTxnNo } : {}),
-            },
+          const guarded = await runGuardedKbankQrPanelVoid({
+            t,
+            amount: followupAmount,
+            confirm: appConfirm,
+            request: () =>
+              executeKbankVoidPayment({
+                storeCode: currentStoreId,
+                origPartnerTxnUid,
+                originalTransactionId: origPartnerTxnUid,
+                partnerTxnUid: voidPartnerTxnUid,
+                terminalId: terminalId || undefined,
+                txnNo: voidTxnNo || undefined,
+                amount: followupAmount > 0 ? followupAmount : undefined,
+                payload: {
+                  partnerTxnUid: voidPartnerTxnUid,
+                  origPartnerTxnUid,
+                  ...(followupQrType ? { qrType: followupQrType } : {}),
+                  ...(terminalId ? { terminalId } : {}),
+                  ...(voidTxnNo ? { txnNo: voidTxnNo } : {}),
+                },
+              }),
           })
+          if (guarded.outcome === 'cancelled') return
+          if (guarded.outcome === 'uncertain') {
+            setKbankOpsLastResult(`[VOID-ERROR] ${guarded.detail}`)
+            await appAlert(guarded.message)
+            return
+          }
+          const out = guarded.result
           if (out.success) {
             const d = (out.data || {}) as Record<string, unknown>
             const nextTxnNo = extractKbankPaymentTxnNo(d).slice(0, 20) || voidTxnNo

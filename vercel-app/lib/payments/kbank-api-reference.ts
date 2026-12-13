@@ -285,11 +285,66 @@ export function resolveKbankQrTypeCode(input: string | undefined): string {
  * Drop client/UI fields that must not reach Void/Cancel bank bodies.
  * Example: qrType "THAI_QR" (bank expects "3" or omit) causes Invalid Request Format.
  */
+/** Amount fields are for our VOID log only. KBank Void/Cancel identifies the txn by id, and extra amount keys can make the bank reject the body. */
+const KBANK_VOID_LOG_AMOUNT_KEYS = [
+  'amount',
+  'requestAmount',
+  'approvedAmount',
+  'request_amount',
+  'approved_amount',
+  'txnAmount',
+  'transactionAmount',
+] as const
+
+export function omitKbankVoidLogAmountFields(
+  payload: Record<string, unknown>
+): Record<string, unknown> {
+  const out = { ...payload }
+  for (const key of KBANK_VOID_LOG_AMOUNT_KEYS) delete out[key]
+  return out
+}
+
+/** Positive baht amount for display and pos_payment_attempts. Unknown or invalid → 0. */
+export function positiveBahtAmount(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(String(value ?? '').replace(/,/g, ''))
+  if (!Number.isFinite(n) || n <= 0) return 0
+  return Math.round(n * 100) / 100
+}
+
+/** QR-screen VOID row: request_amount is the known paid amount; approved_amount matches only when the bank accepted. */
+export function kbankVoidAttemptAmounts(
+  amount: unknown,
+  bankOk: boolean
+): { request_amount: number; approved_amount: number } {
+  const request_amount = positiveBahtAmount(amount)
+  return { request_amount, approved_amount: bankOk ? request_amount : 0 }
+}
+
+/**
+ * Amount shown on Void สำเร็จ.
+ * After payment approval the QR image is cleared and liveKbankQrAmount becomes 0,
+ * while kbankPaidVoidSnapshot.amount still holds the paid amount.
+ */
+export function resolveKbankQrPanelVoidAmount(input: {
+  snapshotAmount?: unknown
+  snapshotPartnerTxnUid?: string | null
+  activePartnerTxnUid?: string | null
+  liveQrAmount?: unknown
+}): number {
+  const active = String(input.activePartnerTxnUid || '').trim()
+  const snapTxn = String(input.snapshotPartnerTxnUid || '').trim()
+  const snapAmt = positiveBahtAmount(input.snapshotAmount)
+  const liveAmt = positiveBahtAmount(input.liveQrAmount)
+  const snapApplies = snapAmt > 0 && (!active || !snapTxn || active === snapTxn)
+  if (snapApplies) return snapAmt
+  return liveAmt
+}
+
 export function stripDisallowedKbankActionPayloadFields(
   payload: Record<string, unknown>,
   options?: { includeQrType?: boolean; includeTxnNo?: boolean }
 ): Record<string, unknown> {
-  const out = { ...payload }
+  const out = omitKbankVoidLogAmountFields(payload)
   if (!options?.includeQrType) delete out.qrType
   if (!options?.includeTxnNo) delete out.txnNo
   delete out.partnerId

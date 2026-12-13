@@ -1,0 +1,79 @@
+import { describe, expect, it, vi } from 'vitest'
+import { i18n } from '@/lib/i18n'
+import {
+  kbankPaymentOutcomeDismissLocked,
+  kbankQrPanelVoidConfirmMessage,
+  kbankQrPanelVoidNetworkUncertainMessage,
+  runGuardedKbankQrPanelVoid,
+} from '@/lib/pos-kbank-qr-void-ux'
+
+describe('kbank qr panel void ux', () => {
+  it('locks dismiss for payment success and Void success, and leaves cancel dismissible', () => {
+    expect(kbankPaymentOutcomeDismissLocked('success')).toBe(true)
+    expect(kbankPaymentOutcomeDismissLocked('voided')).toBe(true)
+    expect(kbankPaymentOutcomeDismissLocked('cancelled')).toBe(false)
+  })
+
+  it('does not call the bank when staff declines the confirm', async () => {
+    const request = vi.fn(async () => ({ success: true }))
+    const confirm = vi.fn(async () => false)
+    const outcome = await runGuardedKbankQrPanelVoid({
+      t: (key) => key,
+      amount: 477,
+      confirm,
+      request,
+    })
+    expect(outcome.outcome).toBe('cancelled')
+    expect(request).not.toHaveBeenCalled()
+    expect(confirm.mock.calls[0][0]).toContain('477.00')
+    expect(confirm.mock.calls[0][0]).toContain('ยกเลิกบิล')
+  })
+
+  it('warns staff to verify KBank when the void request throws', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const outcome = await runGuardedKbankQrPanelVoid({
+      t: (key) => key,
+      amount: 477,
+      confirm: async () => true,
+      request: async () => {
+        throw new Error('Failed to fetch')
+      },
+    })
+    expect(outcome.outcome).toBe('uncertain')
+    if (outcome.outcome === 'uncertain') {
+      expect(outcome.detail).toBe('Failed to fetch')
+      expect(outcome.message.toLowerCase()).toContain('kbank')
+      expect(outcome.message.toLowerCase()).toContain('inquiry')
+    }
+    errorSpy.mockRestore()
+  })
+
+  it('returns the bank result only after confirm', async () => {
+    const outcome = await runGuardedKbankQrPanelVoid({
+      t: (key) => key,
+      amount: 477,
+      confirm: async () => true,
+      request: async () => ({ success: true, statusCode: '00' }),
+    })
+    expect(outcome).toEqual({ outcome: 'result', result: { success: true, statusCode: '00' } })
+  })
+
+  it('has Thai, Korean, and English copy that says the POS bill is separate', () => {
+    const dict = i18n as Record<string, Record<string, string>>
+    for (const locale of Object.keys(dict)) {
+      expect(String(dict[locale].posKbankQrVoidConfirm || '').trim(), locale).not.toBe('')
+      expect(String(dict[locale].posKbankVoidNetworkUncertainAlert || '').trim(), locale).not.toBe('')
+    }
+    expect(dict.th.posKbankQrVoidConfirm).toContain('ยกเลิกบิล')
+    expect(dict.th.posKbankQrVoidConfirm).toContain('ครับ')
+    expect(dict.th.posKbankQrVoidConfirm).not.toMatch(/ค่ะ|คะ/)
+    expect(dict.th.posKbankVoidNetworkUncertainAlert).toContain('ครับ')
+    expect(dict.th.posKbankVoidNetworkUncertainAlert).not.toMatch(/ค่ะ|คะ/)
+    expect(dict.ko.posKbankQrVoidConfirm).toContain('ยกเลิกบิล')
+    expect(dict.en.posKbankQrVoidConfirm).toContain('ยกเลิกบิล')
+    const th = kbankQrPanelVoidConfirmMessage((key) => dict.th[key] || key, 477)
+    expect(th).toContain('477.00')
+    expect(th).not.toContain('{amount}')
+    expect(kbankQrPanelVoidNetworkUncertainMessage((key) => dict.ko[key] || key)).toContain('Inquiry')
+  })
+})

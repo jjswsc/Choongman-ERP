@@ -656,6 +656,8 @@ export const I18N_POS_EN: Record<string, string> = {
     posReceiptPayCorrectKbankVoidAlready: 'This KBank payment was already voided.',
     posKbankVoidForOrderConfirm:
       'Bill: {orderNo}\nAmount: {amount} ฿\nQR type: {qrType}\nTransaction reference: {txnRef}\n\nBank Void is not the same as cancelling the POS bill. Continue?',
+    posKbankQrVoidConfirm:
+      'Void cancels the KBank QR payment and refunds the customer. The POS bill stays paid. To remove it from sales, cancel the bill (ยกเลิกบิล) separately.\n\nAmount: {amount} THB\nContinue with Void?',
     posKbankVoidNoPaymentTxnNo:
       'Payment transaction number was not found. APIC session ids cannot be sent to Void.',
     posKbankVoidNotAllowed: 'KBank does not allow Void for this payment.',
@@ -2177,6 +2179,8 @@ export const I18N_POS_EN: Record<string, string> = {
       'QR was cancelled but clearing payment amounts on the order failed. Refresh and try payment again.',
     posKbankVoidFailedAlert:
       'Void payment failed. Check the KBank panel response below or run Inquiry and try again.',
+    posKbankVoidNetworkUncertainAlert:
+      'Void was sent, but this screen did not receive a response. KBank may already have voided the payment and refunded the customer. Check KBank or tap Inquiry before tapping Void again.',
     posKbankSettlement: 'Settlement',
     posStaffQrMonitor: 'Staff monitor',
     posStoreRequired: 'Store information is required.',

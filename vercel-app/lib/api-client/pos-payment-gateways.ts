@@ -1,6 +1,7 @@
 /**
  * POS 결제 게이트웨이 (Linkpos·KBank) — pos-operations.ts에서 분리 — move only
  */
+import { omitKbankVoidLogAmountFields, positiveBahtAmount } from '../payments/kbank-api-reference'
 import { apiFetch } from '../api/fetch'
 import { apiFetchWithOffline } from '../api/fetch-offline'
 import { getFromErpCache, setErpCache } from '../offline/cache'
@@ -719,14 +720,17 @@ export async function executeKbankVoidPayment(params: {
   refId?: string
   terminalId?: string
   txnNo?: string
+  /** Logged on pos_payment_attempts only. Stripped from the bank payload. */
+  amount?: number
   payload?: Record<string, unknown>
 }): Promise<KbankQrActionResult> {
   const terminalId = String(params.terminalId || '').trim()
   const txnNo = String(params.txnNo || '').trim()
+  const logAmount = positiveBahtAmount(params.amount)
   const origPartnerTxnUid = String(
     params.origPartnerTxnUid || params.originalTransactionId || params.partnerTransactionId || ''
   ).trim()
-  const payload = {
+  const payload = omitKbankVoidLogAmountFields({
     ...(params.payload || {}),
     ...(origPartnerTxnUid ? { origPartnerTxnUid } : {}),
     ...(terminalId ? { terminalId } : {}),
@@ -734,12 +738,13 @@ export async function executeKbankVoidPayment(params: {
     ...(String(params.partnerTxnUid || '').trim()
       ? { partnerTxnUid: String(params.partnerTxnUid).trim() }
       : {}),
-  }
+  })
   const res = await apiFetch('/api/pos/kbank/void-payment', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       ...params,
+      amount: logAmount > 0 ? logAmount : undefined,
       origPartnerTxnUid: origPartnerTxnUid || undefined,
       originalTransactionId: origPartnerTxnUid || params.originalTransactionId || undefined,
       txnNo: txnNo || undefined,

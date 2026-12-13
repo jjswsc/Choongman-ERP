@@ -4,6 +4,7 @@ import { Check, X } from 'lucide-react'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { kbankPaymentOutcomeDismissLocked } from '@/lib/pos-kbank-qr-void-ux'
 import { useEffect, useMemo, useState } from 'react'
 
 type KbankOutcomeKind = 'success' | 'cancelled' | 'voided'
@@ -80,7 +81,8 @@ export function PosKbankPaymentOutcomeDialog({
     paymentMethod || (isSuccess ? tr('posKbankPaidMethodQr', 'ชำระด้วย QR') : '-')
   const toneClass = isSuccess ? 'emerald' : isVoided ? 'violet' : 'amber'
 
-  const successDismissGuard = isSuccess
+  const dismissLocked = kbankPaymentOutcomeDismissLocked(kind)
+  const dismissGuard = dismissLocked
     ? {
         hideCloseButton: true as const,
         onPointerDownOutside: (e: Event) => e.preventDefault(),
@@ -93,13 +95,13 @@ export function PosKbankPaymentOutcomeDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (isSuccess && !next) return
+        if (dismissLocked && !next) return
         onOpenChange(next)
       }}
     >
       <DialogContent
         className="max-w-[380px] border-0 bg-transparent p-0 shadow-none"
-        {...successDismissGuard}
+        {...dismissGuard}
       >
         {detailMode ? (
           <div className="rounded-2xl border border-[#e8e4d7] bg-[#fffef9] p-4 shadow-2xl">

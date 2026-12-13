@@ -3,7 +3,11 @@ import { requireAuth } from '@/lib/verify-auth'
 import { voidKbankPayment } from '@/lib/payments/kbank-client'
 import { supabaseInsert } from '@/lib/supabase-server'
 import type { KbankVoidPaymentRequest } from '@/lib/payments/kbank-types'
-import { resolveKbankVoidTxnNoForRequest } from '@/lib/payments/kbank-api-reference'
+import {
+  kbankVoidAttemptAmounts,
+  omitKbankVoidLogAmountFields,
+  resolveKbankVoidTxnNoForRequest,
+} from '@/lib/payments/kbank-api-reference'
 import { integrationScopeFromAuth } from '@/lib/integration-scope-from-auth'
 import { resolveKbankRuntime } from '@/lib/tenant-integration-resolve'
 import { loadKbankVoidOrderContext } from '@/lib/payments/kbank-void-for-order-server'
@@ -53,7 +57,7 @@ export async function POST(req: NextRequest) {
     }
     const rawPayload =
       body.payload && typeof body.payload === 'object'
-        ? (body.payload as Record<string, unknown>)
+        ? omitKbankVoidLogAmountFields(body.payload as Record<string, unknown>)
         : undefined
     let origPartnerTxnUid = String(
       body.origPartnerTxnUid ||
@@ -164,6 +168,7 @@ export async function POST(req: NextRequest) {
         ? (result.response as Record<string, unknown>)
         : {}
     const responseTxnNo = String(responseData.txnNo || resolvedTxnNo || '').trim()
+    const voidLogAmounts = kbankVoidAttemptAmounts(body.amount, result.ok)
 
     try {
       await supabaseInsert('pos_payment_attempts', {
@@ -173,8 +178,8 @@ export async function POST(req: NextRequest) {
         mode: 'openapi',
         tx_code: 'VOID',
         bank_id: 'KBANK',
-        request_amount: 0,
-        approved_amount: 0,
+        request_amount: voidLogAmounts.request_amount,
+        approved_amount: voidLogAmounts.approved_amount,
         response_code: result.statusCode || null,
         response_text: result.statusMessage || null,
         status: result.ok ? 'approved' : 'failed',
