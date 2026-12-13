@@ -2057,6 +2057,8 @@ export const I18N_POS_TH: Record<string, string> = {
     posReceiptPayCorrectKbankVoidAlready: 'รายการ KBank นี้ Void ไปแล้วครับ',
     posKbankVoidForOrderConfirm:
       'เลขบิล: {orderNo}\nยอดเงิน: {amount} ฿\nประเภท QR: {qrType}\nTransaction reference: {txnRef}\n\nVoid ที่ธนาคารไม่เท่ากับยกเลิกบิล POS ครับ ดำเนินการต่อไหมครับ?',
+    posKbankQrVoidConfirm:
+      'Void จะยกเลิกการชำระ QR ที่ธนาคาร (KBank) และคืนเงินให้ลูกค้าครับ บิลใน POS ยังเป็นชำระแล้ว หากต้องการเอายอดออกจากยอดขาย ให้กด「ยกเลิกบิล」แยกต่างหากครับ\n\nยอด: {amount} บาท\nดำเนินการ Void ต่อไหมครับ?',
     posKbankVoidNoPaymentTxnNo:
       'ไม่พบ payment transaction number ครับ รหัส APIC... เป็น QR session ID ใช้ทำ Void ไม่ได้',
     posKbankVoidNotAllowed: 'KBank ไม่อนุญาตให้ Void รายการนี้ครับ',
@@ -3545,6 +3547,8 @@ export const I18N_POS_TH: Record<string, string> = {
     posDeliveryOpsBulkSellNoMenus: 'No menus to apply.',
     posDeliveryOpsBulkSellTimes: 'Bulk sell hours',
     posKbankVoidFailedAlert: 'Void ไม่สำเร็จ กรุณาตรวจสอบผลตอบกลับจาก KBank ในแผงด้านล่าง หรือกด Inquiry แล้วลองใหม่อีกครั้งครับ',
+    posKbankVoidNetworkUncertainAlert:
+      'ส่ง Void แล้ว แต่หน้าจอนี้ไม่ได้รับคำตอบกลับครับ ธนาคารอาจยกเลิกรายการและคืนเงินให้ลูกค้าแล้ว กรุณาตรวจที่ KBank หรือกด Inquiry ก่อนกด Void อีกครั้งครับ',
     posKbankVoidInquiryFailed:
       'Inquiry ไม่พบเลข txnNo ตัวเลขจากธนาคาร ดูรายละเอียดด้านล่าง (APIC… คือรหัส QR session ใช้ Void ไม่ได้)',
     posKbankVoidNeedsTxnNo: 'No txnNo — Void runs Inquiry automatically first.',

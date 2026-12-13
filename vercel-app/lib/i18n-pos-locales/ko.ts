@@ -620,6 +620,8 @@ export const I18N_POS_KO: Record<string, string> = {
     posReceiptPayCorrectKbankVoidAlready: '이미 Void된 KBank 결제입니다.',
     posKbankVoidForOrderConfirm:
       '빌 번호: {orderNo}\n금액: {amount} ฿\nQR 유형: {qrType}\n거래 참조: {txnRef}\n\n은행 Void는 POS 주문 취소와 다릅니다. 계속할까요?',
+    posKbankQrVoidConfirm:
+      'Void는 은행(KBank) QR 결제만 취소하고 고객에게 환불합니다. POS 빌은 결제완료로 남습니다. 매출에서 빼려면 나중에 「ยกเลิกบิล」(빌 취소)을 따로 눌러야 합니다.\n\n금액: {amount} THB\nVoid를 진행할까요?',
     posKbankVoidNoPaymentTxnNo:
       '결제 거래번호(payment txnNo)를 찾지 못했습니다. APIC로 시작하는 QR 세션 ID는 Void에 사용할 수 없습니다.',
     posKbankVoidNotAllowed: 'KBank가 이 결제의 Void를 허용하지 않습니다.',
@@ -2169,6 +2171,8 @@ export const I18N_POS_KO: Record<string, string> = {
       'QR 취소는 됐지만 주문 결제금액 초기화에 실패했습니다. 새로고침 후 다시 결제를 시도해 주세요.',
     posKbankVoidFailedAlert:
       'Void 결제에 실패했습니다. 아래 KBank 패널의 응답을 확인하거나 Inquiry 후 다시 시도해 주세요.',
+    posKbankVoidNetworkUncertainAlert:
+      'Void 요청을 보냈지만 이 화면은 응답을 받지 못했습니다. KBank가 이미 결제를 취소하고 고객에게 환불했을 수 있습니다. Void를 다시 누르기 전에 KBank 또는 Inquiry로 처리 여부를 확인하세요.',
     posKbankSettlement: '정산 (Settlement)',
     posStaffQrMonitor: '직원 모니터',
     posStoreRequired: '매장 정보가 필요합니다.',

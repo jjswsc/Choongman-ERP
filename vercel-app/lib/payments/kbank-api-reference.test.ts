@@ -28,6 +28,10 @@ import {
   isKbankPaymentAttemptApproved,
   normalizeKbankWebhookPaymentStatus,
   stripDisallowedKbankActionPayloadFields,
+  kbankVoidAttemptAmounts,
+  omitKbankVoidLogAmountFields,
+  positiveBahtAmount,
+  resolveKbankQrPanelVoidAmount,
 } from './kbank-api-reference'
 
 describe('kbank-api-reference', () => {
@@ -45,12 +49,48 @@ describe('kbank-api-reference', () => {
         txnNo: '26440008',
         qrType: 'THAI_QR',
         terminalId: '09000107',
+        amount: 477,
+        txnAmount: 477,
+        request_amount: 477,
       },
       { includeQrType: false, includeTxnNo: true }
     )
     expect(cleaned.qrType).toBeUndefined()
+    expect(cleaned.amount).toBeUndefined()
+    expect(cleaned.txnAmount).toBeUndefined()
+    expect(cleaned.request_amount).toBeUndefined()
     expect(cleaned.txnNo).toBe('26440008')
     expect(cleaned.origPartnerTxnUid).toBe('POSQR17877320683801rz8h6')
+  })
+
+  it('keeps the paid amount for the Void modal after the live QR amount is cleared', () => {
+    expect(
+      resolveKbankQrPanelVoidAmount({
+        snapshotAmount: 477,
+        snapshotPartnerTxnUid: 'POSQR1797170073593p2tgfq',
+        activePartnerTxnUid: 'POSQR1797170073593p2tgfq',
+        liveQrAmount: 0,
+      })
+    ).toBe(477)
+    expect(
+      resolveKbankQrPanelVoidAmount({
+        snapshotAmount: 477,
+        snapshotPartnerTxnUid: 'POSQR-other',
+        activePartnerTxnUid: 'POSQR-current',
+        liveQrAmount: 120,
+      })
+    ).toBe(120)
+    expect(positiveBahtAmount('1,477.5')).toBe(1477.5)
+    expect(positiveBahtAmount(-1)).toBe(0)
+    expect(kbankVoidAttemptAmounts(477, true)).toEqual({
+      request_amount: 477,
+      approved_amount: 477,
+    })
+    expect(kbankVoidAttemptAmounts(477, false)).toEqual({
+      request_amount: 477,
+      approved_amount: 0,
+    })
+    expect(omitKbankVoidLogAmountFields({ amount: 477, txnNo: '1' })).toEqual({ txnNo: '1' })
   })
 
   it('maps txnStatus and statusCode', () => {
