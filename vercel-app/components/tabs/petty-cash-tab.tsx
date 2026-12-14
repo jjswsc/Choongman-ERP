@@ -793,8 +793,8 @@ export function PettyCashTab({
       await appAlert(addTargetType === "office" ? (t("pettySelectDepartment") || "Please select department.") : t("pettyAlertStore"))
       return
     }
-    const amt = parseInt(addAmount, 10) || 0
-    if (amt <= 0) {
+    const amt = Math.round((Number(String(addAmount).replace(/,/g, "").trim()) || 0) * 100) / 100
+    if (!(amt > 0)) {
       await appAlert(t("pettyAlertAmount"))
       return
     }
@@ -939,8 +939,8 @@ export function PettyCashTab({
 
   const handleEditSave = async () => {
     if (!editModalItem || !auth?.store || !auth?.user) return
-    const amt = parseInt(editAmount, 10) || 0
-    if (amt <= 0) {
+    const amt = Math.round((Number(String(editAmount).replace(/,/g, "").trim()) || 0) * 100) / 100
+    if (!(amt > 0)) {
       await appAlert(t("pettyAlertAmount"))
       return
     }
@@ -1064,7 +1064,8 @@ export function PettyCashTab({
     }
   }
 
-  const fmt = (n: number) => (n || 0).toLocaleString()
+  const fmt = (n: number) =>
+    (n || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })
 
   const renderLedgerBalanceBanner = (balance: number | null, loading: boolean) => {
     if (loading || balance == null) return null
@@ -1732,7 +1733,7 @@ ${rows.map((row, ri) => {
                       <SelectItem value="settle">{t("pettyTypeSettle")}</SelectItem>
                     </SelectContent>
                   </Select>
-                  <Input type="number" placeholder={t("pettyAmountPh") || "금액"} value={addAmount} onChange={(e) => setAddAmount(e.target.value)} className="h-9 text-xs" min={0} />
+                  <Input type="number" inputMode="decimal" step="0.01" placeholder={t("pettyAmountPh") || "금액"} value={addAmount} onChange={(e) => setAddAmount(e.target.value)} className="h-9 text-xs" min={0} />
                   <Input type="text" placeholder={t("pettyMemoPh") || "내용"} value={addMemo} onChange={(e) => setAddMemo(e.target.value)} className="h-9 text-xs" />
                   <div>
                     <label className="text-xs text-muted-foreground">{t("accountSubject") || "계정과목"} <span className="text-muted-foreground">({t("optional")})</span></label>
@@ -2149,7 +2150,7 @@ ${rows.map((row, ri) => {
                   </div>
                   <div>
                     <label className="text-xs text-muted-foreground">{t("pettyColAmount") || "금액"}</label>
-                    <Input type="number" value={editAmount} onChange={(e) => setEditAmount(e.target.value)} className="h-9 mt-1 text-xs" min={1} />
+                    <Input type="number" inputMode="decimal" step="0.01" value={editAmount} onChange={(e) => setEditAmount(e.target.value)} className="h-9 mt-1 text-xs" min={0.01} />
                   </div>
                   <div>
                     <label className="text-xs text-muted-foreground">{t("pettyColMemo") || "내용"}</label>

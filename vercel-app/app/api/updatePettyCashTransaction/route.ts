@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     const id = Number(body.id)
     const transDate = String(body.transDate || body.trans_date || '').slice(0, 10)
     const transType = String(body.transType || body.trans_type || 'expense').toLowerCase()
-    const amount = Number(body.amount) || 0
+    const amount = Math.round((Number(body.amount) || 0) * 100) / 100
     const memo = String(body.memo || '').trim()
     const receiptUrl = body.receiptUrl !== undefined
       ? (body.receiptUrl || body.receipt_url ? String(body.receiptUrl || body.receipt_url).trim() : null)

@@ -185,8 +185,8 @@ export function PosPettyCashTab({ offlineAware = false }: { offlineAware?: boole
       await appAlert(t('msg_store_name_first'))
       return
     }
-    const amt = parseFloat(addAmount.replace(/,/g, ''))
-    if (Number.isNaN(amt) || amt <= 0) {
+    const amt = Math.round((Number(String(addAmount).replace(/,/g, '').trim()) || 0) * 100) / 100
+    if (!(amt > 0)) {
       await appAlert(t('pettyAlertAmount') || '금액을 입력해 주세요.')
       return
     }

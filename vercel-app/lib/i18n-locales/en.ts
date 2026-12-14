@@ -5005,7 +5005,7 @@ Only matters the employee must handle personally on a working day:
   helpSum_admin_petty_cash:
     'Store/HQ petty cash in/out with running balance after each line. Pick one store to see current cash on hand; the balance column is on both List and Monthly.',
   helpHow_admin_petty_cash:
-    '① Choose a store and period, then search. A single store shows current balance at the top.\n② List and Monthly both include a running-balance column. Use Monthly to set account subjects and to edit/delete. The account chosen here is the debit on the tax book.\n③ HQ, accounting, and office-based staff can pick any store; store accounts see their store (plus extra stores if allowed).',
+    '① Choose a store and period, then search. A single store shows current balance at the top.\n② List and Monthly both include a running-balance column. Use Monthly to set account subjects and to edit/delete. The account chosen here is the debit on the tax book. Amounts accept satang (0.01 baht).\n③ HQ, accounting, and office-based staff can pick any store; store accounts see their store (plus extra stores if allowed).',
   helpSum_admin_pos_cash:
     'Drawer/safe cash in/out and sales-cash withdrawals. Regular staff can register for their own store—no shared Manager login needed. Daily cash sales use the open/sale business day, including overnight open/pay.',
   helpHow_admin_pos_cash:
