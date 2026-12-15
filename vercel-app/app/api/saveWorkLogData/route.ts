@@ -7,7 +7,11 @@ import {
 } from '@/lib/supabase-server'
 import { workLogStoredNameFromEmployeeMaster } from '@/lib/work-log-name'
 import { resolveWorkLogEmployeeById } from '@/lib/work-log-name-server'
-import { isEphemeralWorkLogId, normalizeWorkLogContent } from '@/lib/work-log-dedupe'
+import {
+  isEphemeralWorkLogId,
+  normalizeWorkLogContent,
+  workLogContentKey,
+} from '@/lib/work-log-dedupe'
 import { tryVerifyBearerFromRequest } from '@/lib/verify-auth'
 import { workLogActorFromAuth, writeWorkLogAudit } from '@/lib/work-log-audit'
 import {
@@ -253,6 +257,37 @@ export async function POST(req: NextRequest) {
         tenantScope
       )
       savedIds.push({ id: rowId, content })
+
+      // 완료 저장 시 같은 내용의 옛 Continue 가 다시 งานค้าง 로 끌려오지 않게 정리
+      if (status === 'Finish' && normalizeWorkLogContent(content)) {
+        const siblingParts = ['status=eq.Continue']
+        if (savedEmployeeId != null) {
+          siblingParts.push(`employee_id=eq.${savedEmployeeId}`)
+        } else {
+          siblingParts.push(`name=eq.${encodeURIComponent(savedName)}`)
+        }
+        const siblingFilter = appendSaasTenantFilter(siblingParts.join('&'), tenantScope, 'work_logs')
+        try {
+          const siblings = ((await supabaseSelectFilter('work_logs', siblingFilter, {
+            limit: 100,
+            select: 'id,content',
+          })) || []) as { id?: string; content?: string }[]
+          const doneKey = workLogContentKey(content)
+          for (const sib of siblings) {
+            const sibId = String(sib.id || '').trim()
+            if (!sibId || sibId === rowId) continue
+            if (workLogContentKey(String(sib.content || '')) !== doneKey) continue
+            await upsertWorkLogRow(
+              sibId,
+              { status: 'Finish', progress: 100 },
+              { id: sibId },
+              tenantScope
+            )
+          }
+        } catch (e) {
+          console.warn('saveWorkLogData: close sibling Continue skipped', e)
+        }
+      }
     }
 
     await writeWorkLogAudit({

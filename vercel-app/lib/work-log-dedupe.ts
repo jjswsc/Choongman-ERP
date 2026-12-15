@@ -58,6 +58,122 @@ export function isEphemeralWorkLogId(id: string | undefined | null): boolean {
   return !s || s.startsWith("_temp_")
 }
 
+export type WorkLogDayBucketItem = {
+  id: string
+  content: string
+  progress: number
+  status: string
+  priority: string
+  managerCheck: string
+  managerComment: string
+}
+
+export type WorkLogDayPartitionRow = {
+  id: string
+  log_date?: string | Date | null
+  content?: string | null
+  progress?: number | null
+  status?: string | null
+  priority?: string | null
+  manager_check?: string | null
+  manager_comment?: string | null
+}
+
+function toWorkLogDateStr(v: string | Date | null | undefined): string {
+  if (!v) return ""
+  return typeof v === "string" ? v.slice(0, 10) : String(v).slice(0, 10)
+}
+
+/**
+ * 선택일 기준 완료/이월/오늘 칸 분류.
+ * 과거 Continue 끌어올 때 — 이미 선택일에 같은 내용이 완료·오늘·이월에 있으면 제외
+ * (완료 저장 후에도 옛 Continue 가 งานค้าง 로 다시 뜨는 문제 방지).
+ */
+export function partitionWorkLogRowsForDate(
+  rows: WorkLogDayPartitionRow[],
+  dateStr: string,
+  opts?: { maxPastContinue?: number }
+): {
+  finish: WorkLogDayBucketItem[]
+  continueItems: WorkLogDayBucketItem[]
+  todayItems: WorkLogDayBucketItem[]
+} {
+  const finish: WorkLogDayBucketItem[] = []
+  const continueItems: WorkLogDayBucketItem[] = []
+  const todayItems: WorkLogDayBucketItem[] = []
+  const maxPast = opts?.maxPastContinue ?? 20
+
+  for (const r of rows) {
+    const rowDateStr = toWorkLogDateStr(r.log_date)
+    if (!rowDateStr) continue
+    const item: WorkLogDayBucketItem = {
+      id: String(r.id || ""),
+      content: String(r.content || ""),
+      progress: Number(r.progress) || 0,
+      status: String(r.status || ""),
+      priority: String(r.priority || ""),
+      managerCheck: String(r.manager_check || ""),
+      managerComment: String(r.manager_comment || ""),
+    }
+    if (rowDateStr !== dateStr) continue
+    if (item.status === "Finish" || item.progress >= 100) finish.push(item)
+    else if (item.status === "Continue") continueItems.push(item)
+    else todayItems.push(item)
+  }
+
+  const takenKeys = new Set<string>()
+  for (const it of [...finish, ...continueItems, ...todayItems]) {
+    const key = workLogContentKey(it.content)
+    if (key) takenKeys.add(key)
+  }
+
+  for (const r of rows) {
+    if (continueItems.length >= maxPast) break
+    const rowDateStr = toWorkLogDateStr(r.log_date)
+    if (!rowDateStr || rowDateStr >= dateStr) continue
+    if (String(r.status || "") !== "Continue") continue
+    const progress = Number(r.progress) || 0
+    if (progress >= 100) continue
+    const content = String(r.content || "")
+    const key = workLogContentKey(content)
+    if (key && takenKeys.has(key)) continue
+    continueItems.push({
+      id: String(r.id || ""),
+      content,
+      progress,
+      priority: String(r.priority || ""),
+      status: "Continue",
+      managerCheck: "",
+      managerComment: "⚡ 이월됨 (" + rowDateStr + ")",
+    })
+    if (key) takenKeys.add(key)
+  }
+
+  const finishOut = dedupeWorkLogItemsByContent(finish)
+  const finishKeys = new Set(
+    finishOut.map((it) => workLogContentKey(it.content)).filter(Boolean)
+  )
+  const continueOut = dedupeWorkLogItemsByContent(continueItems).filter((it) => {
+    const key = workLogContentKey(it.content)
+    return !key || !finishKeys.has(key)
+  })
+  const continueKeys = new Set(
+    continueOut.map((it) => workLogContentKey(it.content)).filter(Boolean)
+  )
+  const todayOut = dedupeWorkLogItemsByContent(todayItems).filter((it) => {
+    const key = workLogContentKey(it.content)
+    if (!key) return true
+    if (finishKeys.has(key) || continueKeys.has(key)) return false
+    return true
+  })
+
+  return {
+    finish: finishOut,
+    continueItems: continueOut,
+    todayItems: todayOut,
+  }
+}
+
 /** 업무 검토·리포트 행(관리자 리포트 API 등) */
 export type WorkLogReportRowLike = {
   id: string

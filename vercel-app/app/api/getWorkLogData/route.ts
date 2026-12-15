@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseSelect, supabaseSelectFilter } from '@/lib/supabase-server'
 import { workLogStoredNameFromEmployeeMaster } from '@/lib/work-log-name'
 import { resolveWorkLogEmployeeById } from '@/lib/work-log-name-server'
-import { dedupeWorkLogItemsByContent } from '@/lib/work-log-dedupe'
+import { partitionWorkLogRowsForDate } from '@/lib/work-log-dedupe'
 import { tryVerifyBearerFromRequest } from '@/lib/verify-auth'
 import {
   appendSaasTenantFilter,
@@ -180,64 +180,17 @@ export async function GET(req: NextRequest) {
       return acceptedNames.has(rowName)
     }
 
-    const finish: { id: string; content: string; progress: number; status: string; priority: string; managerCheck: string; managerComment: string }[] = []
-    const continueItems: typeof finish = []
-    const todayItems: typeof finish = []
-
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i] as {
-        id: string
-        log_date: string | Date
-        name: string
-        employee_id?: number | null
-        content?: string
-        progress?: number
-        status?: string
-        priority?: string
-        manager_check?: string
-        manager_comment?: string
-      }
-      const rowDateStr = toDateStr(r.log_date)
-      if (!rowDateStr || !rowMatchesViewer(r)) continue
-      const item = { id: r.id, content: r.content || '', progress: Number(r.progress) || 0, status: String(r.status || ''), priority: r.priority || '', managerCheck: r.manager_check || '', managerComment: r.manager_comment || '' }
-      if (rowDateStr === dateStr) {
-        if (item.status === 'Finish' || item.progress >= 100) finish.push(item)
-        else if (item.status === 'Continue') continueItems.push(item)
-        else todayItems.push(item)
-      }
-    }
-
-    const existingContent = continueItems.map((x) => x.content)
-    for (let j = 0; j < rows.length; j++) {
-      const r2 = rows[j] as {
-        log_date: string | Date
-        name: string
-        employee_id?: number | null
-        status?: string
-        content?: string
-      }
-      const rowDateStr2 = toDateStr(r2.log_date)
-      if (!rowMatchesViewer(r2) || rowDateStr2 >= dateStr || String(r2.status) !== 'Continue')
-        continue
-      if (existingContent.indexOf(r2.content || '') !== -1) continue
-      continueItems.push({
-        id: (rows[j] as { id: string }).id,
-        content: r2.content || '',
-        progress: Number((rows[j] as { progress?: number }).progress) || 0,
-        priority: (rows[j] as { priority?: string }).priority || '',
-        status: 'Continue',
-        managerCheck: '',
-        managerComment: '⚡ 이월됨 (' + rowDateStr2 + ')',
-      })
-      existingContent.push(r2.content || '')
-      if (continueItems.length >= 20) break
-    }
+    const viewerRows = rows.filter((r) => {
+      const rowDateStr = toDateStr(r.log_date ?? null)
+      return Boolean(rowDateStr) && rowMatchesViewer(r)
+    })
+    const { finish, continueItems, todayItems } = partitionWorkLogRowsForDate(viewerRows, dateStr)
 
     return NextResponse.json(
       {
-        finish: dedupeWorkLogItemsByContent(finish),
-        continueItems: dedupeWorkLogItemsByContent(continueItems),
-        todayItems: dedupeWorkLogItemsByContent(todayItems),
+        finish,
+        continueItems,
+        todayItems,
       },
       { headers }
     )

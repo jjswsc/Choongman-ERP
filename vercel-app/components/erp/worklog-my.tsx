@@ -354,7 +354,40 @@ export function WorklogMy({ userName, employeeId }: WorklogMyProps) {
       })
   }, [])
 
+  const promoteCompletedToFinish = React.useCallback(() => {
+    const cont = localContinueRef.current
+    const today = localTodayRef.current
+    const doneCont = cont.filter((it) => (Number(it.progress) || 0) >= 100)
+    const doneToday = today.filter((it) => (Number(it.progress) || 0) >= 100)
+    if (doneCont.length === 0 && doneToday.length === 0) return
+
+    const nextContinue = cont.filter((it) => (Number(it.progress) || 0) < 100)
+    const nextToday = today.filter((it) => (Number(it.progress) || 0) < 100)
+    const promoted = [...doneCont, ...doneToday].map((it) => ({
+      ...it,
+      progress: 100,
+      status: "Finish",
+    }))
+    const promotedKeys = new Set(
+      promoted.map((it) => workLogContentKey(it.content)).filter(Boolean)
+    )
+    const nextFinish = [
+      ...localFinishRef.current.filter((it) => {
+        const key = workLogContentKey(it.content)
+        return !key || !promotedKeys.has(key)
+      }),
+      ...promoted,
+    ]
+    localContinueRef.current = nextContinue
+    localTodayRef.current = nextToday
+    localFinishRef.current = nextFinish
+    setLocalContinue(nextContinue)
+    setLocalToday(nextToday)
+    setLocalFinish(nextFinish)
+  }, [])
+
   const buildAllLogs = React.useCallback((): WorkLogItem[] => {
+    promoteCompletedToFinish()
     const finish = localFinishRef.current
     const cont = localContinueRef.current
     const today = localTodayRef.current
@@ -371,7 +404,7 @@ export function WorklogMy({ userName, employeeId }: WorklogMyProps) {
       }),
       ...today.map((it) => ({ ...resolveWorkLogItemForSave(it, draftMap), type: undefined })),
     ].filter((it) => it.content || it.id)
-  }, [])
+  }, [promoteCompletedToFinish])
 
   const runPersistWorkLogProgress = React.useCallback(
     async (opts?: { silent?: boolean; reload?: boolean; todayOnly?: boolean }) => {
@@ -641,25 +674,61 @@ export function WorklogMy({ userName, employeeId }: WorklogMyProps) {
   }
 
   const handleContinueProgressChange = (id: string, progress: number) => {
-    setLocalContinue((prev) => {
-      const next = prev.map((it) =>
-        it.id === id ? { ...it, progress, status: progress >= 100 ? "Finish" : it.status } : it
-      )
-      localContinueRef.current = next
-      return next
-    })
+    if (progress >= 100) {
+      const hit = localContinueRef.current.find((it) => it.id === id)
+      if (!hit) return
+      const moved: WorkLogItem = { ...hit, progress: 100, status: "Finish" }
+      const nextContinue = localContinueRef.current.filter((it) => it.id !== id)
+      const movedKey = workLogContentKey(moved.content)
+      const nextFinish = [
+        ...localFinishRef.current.filter(
+          (it) => it.id !== id && (!movedKey || workLogContentKey(it.content) !== movedKey)
+        ),
+        moved,
+      ]
+      localContinueRef.current = nextContinue
+      localFinishRef.current = nextFinish
+      setLocalContinue(nextContinue)
+      setLocalFinish(nextFinish)
+    } else {
+      setLocalContinue((prev) => {
+        const next = prev.map((it) => (it.id === id ? { ...it, progress, status: "Continue" } : it))
+        localContinueRef.current = next
+        return next
+      })
+    }
     if (!shouldAutoSaveWorkLogItem(id)) return
     scheduleAutoSaveProgress({ todayOnly: false })
   }
 
   const handleTodayProgressChange = (id: string, progress: number) => {
-    setLocalToday((prev) => {
-      const next = prev.map((it) =>
-        it.id === id ? { ...it, progress, status: progress >= 100 ? "Finish" : it.status } : it
-      )
-      localTodayRef.current = next
-      return next
-    })
+    if (progress >= 100) {
+      const hit = localTodayRef.current.find((it) => it.id === id)
+      if (!hit) return
+      const moved: WorkLogItem = { ...hit, progress: 100, status: "Finish" }
+      const nextToday = localTodayRef.current.filter((it) => it.id !== id)
+      const movedKey = workLogContentKey(moved.content)
+      const nextFinish = [
+        ...localFinishRef.current.filter(
+          (it) => it.id !== id && (!movedKey || workLogContentKey(it.content) !== movedKey)
+        ),
+        moved,
+      ]
+      localTodayRef.current = nextToday
+      localFinishRef.current = nextFinish
+      setLocalToday(nextToday)
+      setLocalFinish(nextFinish)
+      if (!shouldAutoSaveWorkLogItem(id)) return
+      // finish 칸으로 옮긴 뒤라 todayOnly 저장이면 완료 건이 빠짐
+      scheduleAutoSaveProgress({ todayOnly: false })
+      return
+    } else {
+      setLocalToday((prev) => {
+        const next = prev.map((it) => (it.id === id ? { ...it, progress, status: "Today" } : it))
+        localTodayRef.current = next
+        return next
+      })
+    }
     if (!shouldAutoSaveWorkLogItem(id)) return
     scheduleAutoSaveProgress({ todayOnly: true })
   }
