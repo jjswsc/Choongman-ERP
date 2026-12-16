@@ -40,6 +40,7 @@ import { useT, type I18nKeys } from "@/lib/i18n"
 import { translateApiMessage } from "@/lib/translate-api-message"
 import { getBangkokTodayDateString } from "@/lib/bangkok-time"
 import { getAppData, processOrder, getMyOrderHistory, processOrderReceive, translateTexts, type AppItem, type OrderHistoryItem } from "@/lib/api-client"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { cn, compressImageForUpload } from "@/lib/utils"
 import { Minus, Plus, ShoppingCart, Trash2, Package, ClipboardList, Info } from "lucide-react"
 import { ImageViewerWithRotate } from "@/components/ui/image-viewer-with-rotate"
@@ -631,9 +632,13 @@ export function OrderTab({
             <DialogHeader>
               <DialogTitle>{descriptionModal.name}</DialogTitle>
             </DialogHeader>
-            <p className="text-sm text-muted-foreground whitespace-pre-wrap">
-              {descriptionTranslated ?? descriptionModal.description}
-            </p>
+            <div className="text-sm text-muted-foreground">
+              <TranslatedWithOriginal
+                original={descriptionModal.description}
+                translated={descriptionTranslated ?? descriptionModal.description}
+                preserveWhitespace
+              />
+            </div>
           </DialogContent>
         </Dialog>
       )}

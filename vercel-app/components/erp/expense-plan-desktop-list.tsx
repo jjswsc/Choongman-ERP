@@ -8,6 +8,7 @@ import { ExpensePlanStatusBadge } from "@/components/erp/expense-plan-status-bad
 import { ExpensePlanRowActions } from "@/components/erp/expense-plan-row-actions"
 import { ExpensePayeeBankMissingLink } from "@/components/erp/expense-payee-bank-missing-link"
 import type { ExpenseAccrualPlanItem } from "@/lib/api-client"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import {
   expensePlanRowAccentClass,
   expensePlanRowToneClass,
@@ -236,9 +237,9 @@ export function ExpensePlanDesktopList({
                             {getPayeeLine(r.payeeName || "", codeLabel)}
                           </button>
                           {r.memo ? (
-                            <p className="mt-0.5 truncate text-[11px] text-muted-foreground" title={getMemo(r.memo)}>
-                              {getMemo(r.memo)}
-                            </p>
+                            <div className="mt-0.5 text-[11px] text-muted-foreground" title={r.memo}>
+                              <TranslatedWithOriginal original={r.memo} translated={getMemo(r.memo)} />
+                            </div>
                           ) : null}
                         </td>
                         <td className="min-w-[200px] px-2 py-2 align-middle">

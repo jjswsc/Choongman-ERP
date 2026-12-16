@@ -28,6 +28,7 @@ import { DailyPlanFlagBadges } from "@/components/daily-plan/daily-plan-flag-bad
 import { DailyPlanItems } from "@/components/daily-plan/daily-plan-items"
 import { useLang } from "@/lib/lang-context"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 
 type T = (k: string) => string
 
@@ -276,12 +277,28 @@ export function DailyPlanBoard({ t }: { t: T }) {
                             "—"
                           )}
                         </td>
-                        <td className="max-w-[220px] truncate p-1.5">
-                          {r.doingTitle
-                            ? `▶ ${tr(dailyPlanItemTitle(r.doingTitle, t))}`
-                            : r.nextTitle
-                              ? `… ${tr(dailyPlanItemTitle(r.nextTitle, t))}`
-                              : "—"}
+                        <td className="max-w-[220px] p-1.5">
+                          {r.doingTitle ? (
+                            <>
+                              ▶{" "}
+                              <TranslatedWithOriginal
+                                original={dailyPlanItemTitle(r.doingTitle, t)}
+                                translated={tr(dailyPlanItemTitle(r.doingTitle, t))}
+                                inline
+                              />
+                            </>
+                          ) : r.nextTitle ? (
+                            <>
+                              …{" "}
+                              <TranslatedWithOriginal
+                                original={dailyPlanItemTitle(r.nextTitle, t)}
+                                translated={tr(dailyPlanItemTitle(r.nextTitle, t))}
+                                inline
+                              />
+                            </>
+                          ) : (
+                            "—"
+                          )}
                         </td>
                         <td className="p-1.5 text-right tabular-nums">
                           {minutesLabel(r.actualMinutes, t)} / {minutesLabel(r.estMinutes, t)}
@@ -324,9 +341,13 @@ export function DailyPlanBoard({ t }: { t: T }) {
                 {minutesLabel(detail.summary.estTotal, t)}
               </p>
               {detail.plan.briefing_note ? (
-                <p className="rounded bg-muted p-2 text-xs whitespace-pre-wrap">
-                  {tr(detail.plan.briefing_note)}
-                </p>
+                <div className="rounded bg-muted p-2 text-xs">
+                  <TranslatedWithOriginal
+                    original={detail.plan.briefing_note}
+                    translated={tr(detail.plan.briefing_note)}
+                    preserveWhitespace
+                  />
+                </div>
               ) : null}
               <Button
                 size="sm"

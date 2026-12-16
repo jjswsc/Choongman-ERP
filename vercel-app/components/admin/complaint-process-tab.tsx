@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge"
 import { Save } from "lucide-react"
 import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { translateApiMessage } from "@/lib/translate-api-message"
 import { appAlert } from "@/lib/app-message"
 import {
@@ -179,7 +180,13 @@ export function ComplaintProcessTab({
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium truncate">{getTrans(item.title || "") || "—"}</span>
+                      <span className="min-w-0 flex-1 font-medium">
+                        <TranslatedWithOriginal
+                          original={item.title || ""}
+                          translated={getTrans(item.title || "")}
+                          empty="—"
+                        />
+                      </span>
                       <Badge variant={severityVariant(String(item.severity || ""))} className="shrink-0 text-[10px]">
                         {severityToKey[item.severity || ""] ? t(severityToKey[item.severity || ""] as never) : item.severity}
                       </Badge>
@@ -202,10 +209,22 @@ export function ComplaintProcessTab({
           ) : (
             <>
               <div>
-                <p className="font-semibold">{getTrans(selected.title || "")}</p>
+                <div className="font-semibold">
+                  <TranslatedWithOriginal
+                    original={selected.title || ""}
+                    translated={getTrans(selected.title || "")}
+                  />
+                </div>
                 <p className="text-muted-foreground mt-1">{selected.store} · {selected.number || selected.date}</p>
               </div>
-              <p className="whitespace-pre-wrap rounded border bg-muted/20 p-2">{getTrans(selected.content || "") || "—"}</p>
+              <div className="rounded border bg-muted/20 p-2">
+                <TranslatedWithOriginal
+                  original={selected.content || ""}
+                  translated={getTrans(selected.content || "")}
+                  empty="—"
+                  preserveWhitespace
+                />
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="font-semibold block mb-1">{t("complaint_status")}</label>

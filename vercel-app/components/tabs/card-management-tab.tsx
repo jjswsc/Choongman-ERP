@@ -24,6 +24,7 @@ import { Badge } from "@/components/ui/badge"
 import { VendorRdSearchButton } from "@/components/erp/vendor-rd-search"
 import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { useAuth } from "@/lib/auth-context"
 import { useSearchParams, useRouter } from "next/navigation"
 import { useErpPageActiveRef } from "@/lib/erp-page-visibility"
@@ -654,7 +655,11 @@ export function CardManagementTab() {
                 >
                   <CreditCard className="h-4 w-4 text-muted-foreground" />
                   <span className="font-medium">{a.name}</span>
-                  {a.memo && <span className="text-xs text-muted-foreground truncate max-w-[120px]">{getMemo(a.memo)}</span>}
+                  {a.memo && (
+                    <span className="max-w-[160px] text-xs text-muted-foreground">
+                      <TranslatedWithOriginal original={a.memo} translated={getMemo(a.memo)} />
+                    </span>
+                  )}
                   <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => openAccountForm(a)}>
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
@@ -764,7 +769,7 @@ export function CardManagementTab() {
                       <td className="p-2 text-center whitespace-nowrap">{row.transDate}</td>
                       <td className="p-2 text-right tabular-nums font-medium">{fmt(row.amount)}</td>
                       <td className="p-2 text-muted-foreground text-xs">
-                        <span className="line-clamp-2" title={row.memo}>{getMemo(row.memo)}</span>
+                        <TranslatedWithOriginal original={row.memo} translated={getMemo(row.memo)} empty="-" />
                         {row.likelyCardBill ? (
                           <Badge variant="secondary" className="mt-1 text-[10px]">
                             {tt("cardManagementLikelyCardBill", "Likely card bill")}
@@ -796,7 +801,9 @@ export function CardManagementTab() {
                         </Badge>
                       ) : null}
                     </div>
-                    <p className="text-[11px] text-muted-foreground line-clamp-2">{getMemo(row.memo)}</p>
+                    <div className="text-[11px] text-muted-foreground">
+                      <TranslatedWithOriginal original={row.memo} translated={getMemo(row.memo)} empty="-" />
+                    </div>
                     <Button
                       size="sm"
                       className="h-9 w-full gap-1 text-xs"
@@ -975,8 +982,8 @@ export function CardManagementTab() {
                             </>
                           )}
                         </td>
-                        <td className="p-2 text-muted-foreground text-xs max-w-[160px] truncate" title={tx.memo || undefined}>
-                          {getMemo(tx.memo)}
+                        <td className="p-2 text-muted-foreground text-xs max-w-[180px]" title={tx.memo || undefined}>
+                          <TranslatedWithOriginal original={tx.memo} translated={getMemo(tx.memo)} empty="-" />
                           {isHeader && !tx.allocationComplete && tx.remainingAmount != null && tx.remainingAmount > 0 ? (
                             <span className="block text-amber-700 dark:text-amber-300">
                               {tt("cardManagementAllocateRemaining", "Unallocated")}: {fmt(tx.remainingAmount)}
@@ -1194,7 +1201,9 @@ export function CardManagementTab() {
                   <span className="font-semibold tabular-nums">{fmt(bankLinkRow.amount)}</span>
                 </div>
                 {bankLinkRow.memo ? (
-                  <div className="text-xs text-muted-foreground pt-1 border-t">{getMemo(bankLinkRow.memo)}</div>
+                  <div className="text-xs text-muted-foreground pt-1 border-t">
+                    <TranslatedWithOriginal original={bankLinkRow.memo} translated={getMemo(bankLinkRow.memo)} />
+                  </div>
                 ) : null}
               </div>
               <div>

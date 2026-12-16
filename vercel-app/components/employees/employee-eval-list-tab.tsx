@@ -5,6 +5,7 @@ import { Pencil, Trash2 } from "lucide-react"
 import { appAlert, appConfirm } from "@/lib/app-message"
 import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import {
   deleteEvaluationResult,
   getEvaluationDistinctStores,
@@ -452,11 +453,6 @@ export function EmployeeEvalListTab({ stores, onEditInEvalTab }: EmployeeEvalLis
                 </tr>
               ) : (
                 list.map((r) => {
-                  const memoRaw = getTrans(r.memo || "") || r.memo || "-"
-                  const memoShort =
-                    memoRaw.length > 30
-                      ? memoRaw.slice(0, 30) + "…"
-                      : memoRaw
                   return (
                     <tr
                       key={r.id}
@@ -482,8 +478,12 @@ export function EmployeeEvalListTab({ stores, onEditInEvalTab }: EmployeeEvalLis
                           {r.finalGrade || "-"}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5 text-left text-muted-foreground max-w-[200px] truncate">
-                        {memoShort}
+                      <td className="px-3 py-2.5 text-left text-muted-foreground max-w-[220px]">
+                        <TranslatedWithOriginal
+                          original={r.memo || ""}
+                          translated={getTrans(r.memo || "") || r.memo}
+                          empty="-"
+                        />
                       </td>
                       <td className="px-3 py-2.5 text-center">
                         <div className="flex flex-wrap items-center justify-center gap-1">
@@ -553,8 +553,16 @@ export function EmployeeEvalListTab({ stores, onEditInEvalTab }: EmployeeEvalLis
                 | {t("eval_list_th_score")}:{" "}
                 {formatEvalHistoryScore(detailRow.totalScore) || "-"}
               </div>
-              <div className="mb-3 rounded bg-muted/50 p-2 text-xs whitespace-pre-wrap">
-                {getTrans(detailRow.memo || "") || detailRow.memo || t("eval_none")}
+              <div className="mb-3 rounded bg-muted/50 p-2 text-xs">
+                {detailRow.memo ? (
+                  <TranslatedWithOriginal
+                    original={detailRow.memo}
+                    translated={getTrans(detailRow.memo) || detailRow.memo}
+                    preserveWhitespace
+                  />
+                ) : (
+                  t("eval_none")
+                )}
               </div>
               <div className="flex-1 overflow-auto">
                 {detailBody ? (
@@ -580,7 +588,11 @@ export function EmployeeEvalListTab({ stores, onEditInEvalTab }: EmployeeEvalLis
                               {row.score}
                             </td>
                             <td className="px-2 py-1.5 text-muted-foreground">
-                              {getTrans(row.notes) || row.notes || "-"}
+                              <TranslatedWithOriginal
+                                original={row.notes}
+                                translated={getTrans(row.notes) || row.notes}
+                                empty="-"
+                              />
                             </td>
                           </tr>
                         ))}

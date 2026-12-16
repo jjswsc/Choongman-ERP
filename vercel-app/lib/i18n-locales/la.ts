@@ -335,6 +335,7 @@ export const I18N_BASE_LA = {
   leave_col_leave_date: 'ວັນລາພັກ',
   leave_col_type: 'ປະເພດ',
   leave_col_reason: 'ເຫດຜົນ',
+  leave_reason_original: 'ຕົ້ນສະບັບ',
   leave_col_cert: 'ໃບຢັ້ງຢືນ',
   leave_col_action: 'ການດຳເນີນການ',
   leave_stats_hint: 'ເລືອກໄລຍະ ສາຂາ ແລະ ສະຖານະພະນັກງານ ແລ້ວກົດຄົ້ນຫາ',
@@ -561,6 +562,7 @@ export const I18N_BASE_LA = {
   adminDashboard: 'ແດັຊບອດ',
   header_notifications: 'ການແຈ້ງເຕືອນ',
   header_auto_translate: 'ແປອັດຕະໂນມັດ',
+  text_original: 'ຕົ້ນສະບັບ',
   adminFallbackUser: 'ຜູ້ດູແລ',
   aiCenter: 'ສູນ AI',
   aiCenterHeaderPrefill: 'ຄຳຖາມກ່ຽວກັບໜ້າຈໍ {{path}}',
@@ -1520,7 +1522,7 @@ orderItemQty: 'ຈຳນວນ',
   helpSum_admin_leave:
     'Approve/reject leave and view usage statistics.',
   helpHow_admin_leave:
-    'Approval tab and Stats tab by period and store. Default is current staff; choose Resigned or All to include former employees.',
+    'Approval tab and Stats tab by period and store. Default is current staff; choose Resigned or All to include former employees. Reasons are auto-translated into the login language; original text is shown when it differs.',
   helpSum_admin_hr_calendar:
     'Monthly birthdays, hire dates, anniversaries, resignations.',
   helpHow_admin_hr_calendar:

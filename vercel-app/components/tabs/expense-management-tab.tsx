@@ -13,6 +13,7 @@ import {
 import { ExpenseAttachmentPreviewItem } from "@/components/erp/expense-attachment-preview"
 import { expenseAttachmentKind } from "@/lib/expense-attachment-urls"
 import { cn } from "@/lib/utils"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -1959,7 +1960,9 @@ export function ExpenseManagementTab() {
                   onClick={() => handleLinkBank(b.id)}
                 >
                   <span className="text-sm">{b.transDate} · ฿{b.amount.toLocaleString()}</span>
-                  <span className="text-sm text-muted-foreground truncate max-w-[200px]">{getMemo(b.memo)}</span>
+                  <span className="max-w-[220px] text-sm text-muted-foreground">
+                    <TranslatedWithOriginal original={b.memo} translated={getMemo(b.memo)} empty="-" />
+                  </span>
                 </div>
               ))}
             </div>

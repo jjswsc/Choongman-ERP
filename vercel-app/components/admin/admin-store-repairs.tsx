@@ -57,6 +57,7 @@ import { isStoreRepairVideoUrl } from "@/lib/store-repair-media"
 import { getBangkokTodayDateString } from "@/lib/bangkok-time"
 import { StoreRepairsProcessTab } from "@/components/admin/store-repairs-process-tab"
 import { useTranslatedTextMap, useDebouncedTranslatedText } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { ADMIN_DIALOG_SCROLL_CN } from "@/lib/admin-ui-standards"
 import { StorePageShell } from "@/components/erp/store-page-shell"
 
@@ -654,8 +655,11 @@ export function AdminStoreRepairs() {
                           >
                             <td className="px-3 py-2 font-mono">{row.ticketNumber}</td>
                             <td className="px-3 py-2">{row.store}</td>
-                            <td className="px-3 py-2 max-w-[200px] truncate" title={row.title || undefined}>
-                              {translateText(row.title || "")}
+                            <td className="px-3 py-2 max-w-[240px]" title={row.title || undefined}>
+                              <TranslatedWithOriginal
+                                original={row.title || ""}
+                                translated={translateText(row.title || "")}
+                              />
                             </td>
                             <td className="px-3 py-2">{t(labelSt(row.status))}</td>
                             <td className="px-3 py-2">{t(labelPri(row.priority))}</td>
@@ -735,9 +739,13 @@ export function AdminStoreRepairs() {
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="text-sm font-semibold leading-snug">
-                                  {translateText(row.title || "") || "—"}
-                                </p>
+                                <div className="text-sm font-semibold leading-snug">
+                                  <TranslatedWithOriginal
+                                    original={row.title || ""}
+                                    translated={translateText(row.title || "")}
+                                    empty="—"
+                                  />
+                                </div>
                                 <p className="text-[11px] text-muted-foreground">
                                   {row.ticketNumber} · {row.store}
                                 </p>

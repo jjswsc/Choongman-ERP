@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
 import {
@@ -136,10 +137,18 @@ export function WorklogManagerFeedback({
         </span>
       )}
       {hasComment && (
-        <p className="mt-1 text-foreground">
+        <div className="mt-1 text-foreground">
           <span className="font-semibold text-muted-foreground">{t("workLogManagerFeedback")}:</span>{" "}
-          {getTransComment(rawComment)}
-        </p>
+          {isCarryOverMsg ? (
+            getTransComment(rawComment)
+          ) : (
+            <TranslatedWithOriginal
+              original={rawComment}
+              translated={getTransComment(rawComment)}
+              preserveWhitespace
+            />
+          )}
+        </div>
       )}
     </div>
   )

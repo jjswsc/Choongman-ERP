@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { useAuth } from "@/lib/auth-context"
 import { getMyNotices, confirmNoticeRead, type NoticeItem, type NoticeAttachment } from "@/lib/api-client"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { ListPaginationBar } from "@/components/list-pagination-bar"
 import { MY_NOTICES_DB_FETCH_LIMIT } from "@/lib/my-notices-query"
 import { bangkokTodayYmd } from "@/lib/bangkok-date"
@@ -223,7 +224,9 @@ export function NoticesPanel() {
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-foreground truncate">{getTrans(n.title)}</p>
+                      <div className="text-sm font-medium text-foreground">
+                        <TranslatedWithOriginal original={n.title} translated={getTrans(n.title)} />
+                      </div>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {n.date} · {n.sender}
                       </p>
@@ -232,9 +235,17 @@ export function NoticesPanel() {
                   </button>
                   {isExpanded && (
                     <div className="border-t border-border/60 bg-muted/20 px-5 py-3 pl-14">
-                      <p className="text-xs text-foreground leading-relaxed whitespace-pre-wrap">
-                        {n.content ? getTrans(n.content) : t("noticeEmptyContent")}
-                      </p>
+                      <div className="text-xs text-foreground leading-relaxed">
+                        {n.content ? (
+                          <TranslatedWithOriginal
+                            original={n.content}
+                            translated={getTrans(n.content)}
+                            preserveWhitespace
+                          />
+                        ) : (
+                          t("noticeEmptyContent")
+                        )}
+                      </div>
                       {Array.isArray(n.attachments) && n.attachments.length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-2">
                           {n.attachments.map((att: NoticeAttachment, idx: number) => {

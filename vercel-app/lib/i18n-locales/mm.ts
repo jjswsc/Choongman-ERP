@@ -338,6 +338,7 @@ export const I18N_BASE_MM = {
   leave_col_leave_date: 'ခွင့်ရက်',
   leave_col_type: 'အမျိုးအစား',
   leave_col_reason: 'အကြောင်းပြချက်',
+  leave_reason_original: 'မူရင်း',
   leave_col_cert: 'လက်မှတ်',
   leave_col_action: 'လုပ်ဆောင်ချက်',
   leave_stats_hint: 'ကာလ၊ ဆိုင်နှင့် အလုပ်အခြေအနေ ရွေးပြီး ရှာမှတ်နိုင်ပါသည်',
@@ -564,6 +565,7 @@ export const I18N_BASE_MM = {
   adminDashboard: 'ဒိုင်ခွက်',
   header_notifications: 'အကြောင်းကြားချက်များ',
   header_auto_translate: 'အလိုအလျောက် ဘာသြန်ခြင်း',
+  text_original: 'မူရင်း',
   adminFallbackUser: 'စီမံခန့်ခွဲသူ',
   aiCenter: 'AI စင်တာ',
   aiCenterHeaderPrefill: '{{path}} မျက်နှာပြင်နှင့် ဆက်စပ်မေးခွန်း',
@@ -1520,7 +1522,7 @@ orderItemQty: 'အရေအတွက်',
   helpSum_admin_leave:
     'Approve/reject leave and view usage statistics.',
   helpHow_admin_leave:
-    'Approval tab and Stats tab by period and store. Default is current staff; choose Resigned or All to include former employees.',
+    'Approval tab and Stats tab by period and store. Default is current staff; choose Resigned or All to include former employees. Reasons are auto-translated into the login language; original text is shown when it differs.',
   helpSum_admin_hr_calendar:
     'Monthly birthdays, hire dates, anniversaries, resignations.',
   helpHow_admin_hr_calendar:

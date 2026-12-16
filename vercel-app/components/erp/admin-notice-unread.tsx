@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/dialog"
 import { bangkokInclusivePeriod, bangkokTodayYmd } from "@/lib/bangkok-date"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { cn } from "@/lib/utils"
 
 function empKey(store: string, name: string) {
@@ -819,7 +820,7 @@ export function AdminNoticeUnread() {
                                   )}
                                 >
                                   <span className="font-medium text-foreground">
-                                    {trNotice(n.title)}
+                                    <TranslatedWithOriginal original={n.title} translated={trNotice(n.title)} />
                                   </span>
                                   <span className="text-muted-foreground">
                                     {n.createdAt ? n.createdAt.slice(0, 16).replace("T", " ") : ""}

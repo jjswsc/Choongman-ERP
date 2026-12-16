@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
 import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { translateApiMessage } from "@/lib/translate-api-message"
 import {
   getSentNotices,
@@ -462,7 +463,9 @@ export function AdminNoticeHistory({ compact = false }: Props) {
                           </span>
                         )}
                       </div>
-                      <p className="text-sm font-bold truncate">{getTrans(notice.title)}</p>
+                      <div className="text-sm font-bold">
+                        <TranslatedWithOriginal original={notice.title} translated={getTrans(notice.title)} />
+                      </div>
                       <p className="text-[11px] text-muted-foreground mt-0.5">
                         {notice.date}
                         {notice.sender && senderFilter === "all" ? ` · ${notice.sender}` : ""}
@@ -535,9 +538,17 @@ export function AdminNoticeHistory({ compact = false }: Props) {
                             {t("noticePreview")}
                           </span>
                         </div>
-                        <p className="text-sm whitespace-pre-wrap leading-relaxed">
-                          {getTrans(notice.content || notice.preview || "") || t("noticeEmptyContent")}
-                        </p>
+                        <div className="text-sm leading-relaxed">
+                          {notice.content || notice.preview ? (
+                            <TranslatedWithOriginal
+                              original={notice.content || notice.preview || ""}
+                              translated={getTrans(notice.content || notice.preview || "")}
+                              preserveWhitespace
+                            />
+                          ) : (
+                            t("noticeEmptyContent")
+                          )}
+                        </div>
                         {notice.attachments && notice.attachments.length > 0 && (
                           <div className="mt-3 flex flex-wrap gap-2">
                             {notice.attachments.map((att, i) => {

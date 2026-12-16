@@ -20,6 +20,7 @@ import type { HeatStatus } from "@/lib/daily-plan-history"
 import { tr } from "@/lib/i18n"
 import { useLang } from "@/lib/lang-context"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 
 type T = (k: string) => string
 type SortKey =
@@ -560,8 +561,11 @@ export function DailyPlanHistory({ t }: { t: T }) {
                                         {detail.tasks.map((task) => (
                                           <tr key={task.id} className="border-b">
                                             <td className="p-1 whitespace-nowrap">{task.date}</td>
-                                            <td className="max-w-[240px] truncate p-1">
-                                              {trText(dailyPlanItemTitle(task.title, t))}
+                                            <td className="max-w-[240px] p-1">
+                                              <TranslatedWithOriginal
+                                                original={dailyPlanItemTitle(task.title, t)}
+                                                translated={trText(dailyPlanItemTitle(task.title, t))}
+                                              />
                                             </td>
                                             <td className="p-1">{label.itemStatus(task.status)}</td>
                                             <td className="p-1 whitespace-nowrap">

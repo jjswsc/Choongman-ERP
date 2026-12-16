@@ -174,24 +174,31 @@ export async function translateTexts(
   })
   if (missingTexts.length === 0) return results
 
+  /** `/api/translate` MAX_TEXTS 와 맞춤 — 휴가 사유처럼 고유 문장이 많을 때 전부 원문 고정 방지 */
+  const TRANSLATE_API_MAX_TEXTS = 40
+
   try {
     // 번역은 오프라인 큐 대상이 아님 — 실패 시 원문 유지, 큐로 위장 성공 금지
-    const res = await apiFetch('/api/translate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ texts: missingTexts, targetLang: tl }),
-    })
-    if (!res.ok) {
-      console.warn('translateTexts http', res.status)
-      return filtered
-    }
-    const data = (await res.json()) as { translated?: string[] }
-    const translated = Array.isArray(data?.translated) ? data.translated : []
-    if (translated.length !== missingTexts.length) {
-      missingIdx.forEach((idx, j) => {
-        results[idx] = missingTexts[j]!
+    const translated: string[] = []
+    for (let offset = 0; offset < missingTexts.length; offset += TRANSLATE_API_MAX_TEXTS) {
+      const chunk = missingTexts.slice(offset, offset + TRANSLATE_API_MAX_TEXTS)
+      const res = await apiFetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texts: chunk, targetLang: tl }),
       })
-      return results.map((v, i) => v ?? filtered[i]!)
+      if (!res.ok) {
+        console.warn('translateTexts http', res.status)
+        translated.push(...chunk)
+        continue
+      }
+      const data = (await res.json()) as { translated?: string[] }
+      const chunkOut = Array.isArray(data?.translated) ? data.translated : []
+      if (chunkOut.length !== chunk.length) {
+        translated.push(...chunk)
+        continue
+      }
+      translated.push(...chunkOut.map((v) => (v == null ? '' : String(v))))
     }
     missingIdx.forEach((idx, j) => {
       const src = missingTexts[j]!

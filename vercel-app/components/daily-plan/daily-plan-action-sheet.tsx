@@ -20,6 +20,7 @@ import { storeActionLabelers } from "@/lib/store-action-i18n"
 import { storeActionPhotoThumbUrl } from "@/lib/store-action-photo"
 import { translateApiMessage } from "@/lib/translate-api-message"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { cn } from "@/lib/utils"
 
 type T = (k: string) => string
@@ -131,7 +132,18 @@ export function DailyPlanActionSheet(props: {
       <DialogContent className={ADMIN_DIALOG_SCROLL_CN}>
         <DialogHeader>
           <DialogTitle>
-            {item ? `${item.store} · ${tr(item.title) || item.title}` : t("dp_src_action")}
+            {item ? (
+              <>
+                {item.store} ·{" "}
+                <TranslatedWithOriginal
+                  original={item.title}
+                  translated={tr(item.title) || item.title}
+                  inline
+                />
+              </>
+            ) : (
+              t("dp_src_action")
+            )}
           </DialogTitle>
         </DialogHeader>
         {loading ? (
@@ -153,10 +165,22 @@ export function DailyPlanActionSheet(props: {
               </span>
             </div>
             {item.description ? (
-              <p className="whitespace-pre-wrap text-xs">{tr(item.description)}</p>
+              <div className="text-xs">
+                <TranslatedWithOriginal
+                  original={item.description}
+                  translated={tr(item.description)}
+                  preserveWhitespace
+                />
+              </div>
             ) : null}
             {item.actionPlan ? (
-              <p className="whitespace-pre-wrap rounded bg-muted p-2 text-xs">{tr(item.actionPlan)}</p>
+              <div className="rounded bg-muted p-2 text-xs">
+                <TranslatedWithOriginal
+                  original={item.actionPlan}
+                  translated={tr(item.actionPlan)}
+                  preserveWhitespace
+                />
+              </div>
             ) : null}
             {item.photoUrls.length > 0 ? (
               <div>

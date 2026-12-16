@@ -37,6 +37,7 @@ import { StoreRepairMediaThumb } from "@/components/store-repair-media-thumb"
 import { isStoreRepairVideoUrl } from "@/lib/store-repair-media"
 import { cn } from "@/lib/utils"
 import { useTranslatedTextMap, useDebouncedTranslatedText } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { ADMIN_DIALOG_SCROLL_CN } from "@/lib/admin-ui-standards"
 
 const OPEN_STATUSES = new Set(["접수", "진행중", "보류"])
@@ -343,8 +344,11 @@ export function StoreRepairsProcessTab({
                   )}
                 >
                   <div className="font-mono text-[10px] text-muted-foreground">{row.ticketNumber}</div>
-                  <div className="font-medium line-clamp-2" title={row.title || undefined}>
-                    {translateText(row.title || "")}
+                  <div className="font-medium" title={row.title || undefined}>
+                    <TranslatedWithOriginal
+                      original={row.title || ""}
+                      translated={translateText(row.title || "")}
+                    />
                   </div>
                   <div className="text-muted-foreground mt-0.5">
                     {row.store} · {t(labelSt(row.status))}
@@ -367,18 +371,25 @@ export function StoreRepairsProcessTab({
                   <div className="flex flex-wrap justify-between gap-2">
                     <div>
                       <span className="font-mono text-muted-foreground">{selected.ticketNumber}</span>
-                      <h3 className="text-sm font-semibold mt-1" title={selected.title || undefined}>
-                        {translateText(selected.title || "")}
-                      </h3>
+                      <div className="text-sm font-semibold mt-1" title={selected.title || undefined}>
+                        <TranslatedWithOriginal
+                          original={selected.title || ""}
+                          translated={translateText(selected.title || "")}
+                        />
+                      </div>
                       <p className="text-muted-foreground mt-1">
                         {selected.store} · {t("repair_field_category")}: {selected.category}
                       </p>
                     </div>
                   </div>
                   {selected.description ? (
-                    <p className="text-muted-foreground border-l-2 border-border pl-2 whitespace-pre-wrap">
-                      {translateText(selected.description)}
-                    </p>
+                    <div className="text-muted-foreground border-l-2 border-border pl-2">
+                      <TranslatedWithOriginal
+                        original={selected.description}
+                        translated={translateText(selected.description)}
+                        preserveWhitespace
+                      />
+                    </div>
                   ) : null}
 
                   <div className="grid sm:grid-cols-2 gap-3 pt-2 border-t">
@@ -443,7 +454,13 @@ export function StoreRepairsProcessTab({
                         <li key={log.id} className="relative text-xs">
                           <div className="text-[10px] text-muted-foreground">{formatWhen(log.createdAt)}</div>
                           <div className="text-[10px] text-muted-foreground">{log.author || "—"}</div>
-                          <p className="mt-1 whitespace-pre-wrap">{translateText(log.note)}</p>
+                          <div className="mt-1">
+                            <TranslatedWithOriginal
+                              original={log.note}
+                              translated={translateText(log.note)}
+                              preserveWhitespace
+                            />
+                          </div>
                           {log.photoUrls?.length ? (
                             <div className="flex flex-wrap gap-1 mt-2">
                               {log.photoUrls.map((url) => (

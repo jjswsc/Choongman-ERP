@@ -15,6 +15,7 @@ import { Search } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { useLang } from "@/lib/lang-context"
 import { tOr, useT } from "@/lib/i18n"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import {
   buildFinancialStatementFranchiseStoreOptions,
   isFinancialStatementStoreNone,
@@ -960,11 +961,12 @@ export function BalanceSheetTab(props: BalanceSheetTabProps = {}) {
                                       {formatBaht(row.amount)}
                                     </td>
                                     <td className="px-3 py-2 text-amber-800 dark:text-amber-200">{row.category}</td>
-                                    <td
-                                      className="px-3 py-2 truncate max-w-[180px]"
-                                      title={row.memo ?? row.store ?? ""}
-                                    >
-                                      {getMemo(row.memo ?? undefined, row.store ?? undefined)}
+                                    <td className="px-3 py-2 max-w-[200px]" title={row.memo ?? row.store ?? ""}>
+                                      <TranslatedWithOriginal
+                                        original={row.memo ?? ""}
+                                        translated={getMemo(row.memo ?? undefined, row.store ?? undefined)}
+                                        empty={row.store || "-"}
+                                      />
                                     </td>
                                   </tr>
                                 ))}

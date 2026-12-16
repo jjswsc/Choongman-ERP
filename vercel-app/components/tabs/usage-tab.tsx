@@ -45,6 +45,7 @@ import { useT } from "@/lib/i18n"
 import { translateApiMessage } from "@/lib/translate-api-message"
 import { getBangkokTodayDateString } from "@/lib/bangkok-time"
 import { getAppData, processUsage, getMyUsageHistory, getAdjustmentHistory, translateTexts, type AppItem, type UsageHistoryItem, type AdjustmentHistoryItem } from "@/lib/api-client"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { Plus, ShoppingCart, Trash2, Package, Info, Search } from "lucide-react"
 import { ImageViewerWithRotate } from "@/components/ui/image-viewer-with-rotate"
 import {
@@ -360,9 +361,13 @@ export function UsageTab() {
             <DialogHeader>
               <DialogTitle>{descriptionModal.name}</DialogTitle>
             </DialogHeader>
-            <p className="text-sm text-muted-foreground whitespace-pre-wrap">
-              {descriptionTranslated ?? descriptionModal.description}
-            </p>
+            <div className="text-sm text-muted-foreground">
+              <TranslatedWithOriginal
+                original={descriptionModal.description}
+                translated={descriptionTranslated ?? descriptionModal.description}
+                preserveWhitespace
+              />
+            </div>
           </DialogContent>
         </Dialog>
       )}

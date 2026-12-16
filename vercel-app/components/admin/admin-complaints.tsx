@@ -36,6 +36,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 import { cn } from "@/lib/utils"
 import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { translateApiMessage } from "@/lib/translate-api-message"
 import { useAuth } from "@/lib/auth-context"
 import { isManagerRole } from "@/lib/permissions"
@@ -1051,7 +1052,14 @@ export function AdminComplaints() {
                               <tr key={i} className="border-b border-border/60 hover:bg-muted/30">
                                 <td className="p-2 text-center">{item.date}</td>
                                 <td className="p-2 text-center">{item.store}</td>
-                                <td className="p-2 text-center">{getTrans(item.customer || "") || "-"}</td>
+                                <td className="p-2 text-center">
+                                  <TranslatedWithOriginal
+                                    original={item.customer || ""}
+                                    translated={getTrans(item.customer || "")}
+                                    empty="-"
+                                    className="text-center"
+                                  />
+                                </td>
                                 <td className="p-2 text-center">
                                   {item.sourceChannel === "member_portal" ? (
                                     <Badge variant="secondary" className="text-[10px]">{t("complaint_source_member_portal")}</Badge>
@@ -1063,7 +1071,13 @@ export function AdminComplaints() {
                                 </td>
                                 <td className="p-2 text-center">{tr(item.visitPath, visitPathToKey)}</td>
                                 <td className="p-2 text-center">{tr(item.type, typeToKey)}</td>
-                                <td className="p-2 text-left max-w-[160px] truncate" title={getTrans(item.title || "") || item.title}>{getTrans(item.title || "") || "-"}</td>
+                                <td className="p-2 text-left max-w-[200px]" title={item.title || undefined}>
+                                  <TranslatedWithOriginal
+                                    original={item.title || ""}
+                                    translated={getTrans(item.title || "")}
+                                    empty="-"
+                                  />
+                                </td>
                                 <td className="p-2 text-center">{severityBadge(item.severity)}</td>
                                 <td className="p-2 text-center">{statusBadge(item.status)}</td>
                                 <td className="p-2 text-center">
@@ -1102,7 +1116,11 @@ export function AdminComplaints() {
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0 space-y-0.5">
                                 <p className="text-sm font-semibold leading-snug text-foreground">
-                                  {getTrans(item.title || "") || item.title || "-"}
+                                  <TranslatedWithOriginal
+                                    original={item.title || ""}
+                                    translated={getTrans(item.title || "")}
+                                    empty="-"
+                                  />
                                 </p>
                                 <p className="text-[11px] text-muted-foreground">
                                   {item.date} · {item.store}
@@ -1114,7 +1132,16 @@ export function AdminComplaints() {
                               </div>
                             </div>
                             <p className="text-[11px] text-muted-foreground">
-                              {getTrans(item.customer || "") || "-"} · {tr(item.visitPath, visitPathToKey)} ·{" "}
+                              {item.customer ? (
+                                <TranslatedWithOriginal
+                                  original={item.customer}
+                                  translated={getTrans(item.customer)}
+                                  inline
+                                />
+                              ) : (
+                                "-"
+                              )}{" "}
+                              · {tr(item.visitPath, visitPathToKey)} ·{" "}
                               {tr(item.type, typeToKey)}
                             </p>
                             <div className="flex flex-wrap gap-2 pt-1">

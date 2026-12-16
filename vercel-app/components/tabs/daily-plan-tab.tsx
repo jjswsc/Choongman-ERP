@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 import { getBangkokDateTimeString, getBangkokTodayDateString } from "@/lib/bangkok-time"
 import { useStoreView } from "@/lib/store-view-context"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import {
   closeDailyPlan,
   getDailyPlanTeam,
@@ -102,9 +103,15 @@ function PlanHeader({ bundle, t }: { bundle: DailyPlanBundle; t: (k: string) => 
         {minutesLabel(summary.estTotal, t)} · {t("dp_actual")} {minutesLabel(summary.actualTotal, t)}
       </p>
       {plan.briefing_note ? (
-        <p className="rounded bg-amber-50 p-2 text-xs whitespace-pre-wrap dark:bg-amber-950/30">
-          💬 {trBriefing(plan.briefing_note) || plan.briefing_note}
-        </p>
+        <div className="rounded bg-amber-50 p-2 text-xs dark:bg-amber-950/30">
+          💬{" "}
+          <TranslatedWithOriginal
+            original={plan.briefing_note}
+            translated={trBriefing(plan.briefing_note) || plan.briefing_note}
+            preserveWhitespace
+            inline
+          />
+        </div>
       ) : null}
     </div>
   )

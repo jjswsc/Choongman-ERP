@@ -18,6 +18,7 @@ import { applyBankDepositCategorySelect, bankDepositCategorySelectValue } from "
 import { type AccountSubjectItem, getVendorsForRelated } from "@/lib/api-client"
 import { BankAdvanceTargetCell } from "@/components/erp/bank-advance-target-cell"
 import { isBankDepositWithoutChannelGl } from "@/lib/bank-import-deposit-category"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { cn } from "@/lib/utils"
 import {
   type BankImportRowEdit,
@@ -608,11 +609,11 @@ export function BankTransactionsInputPanel({
                       {formatBankLedgerWithdrawCell(r.transType, r.amount)}
                     </td>
                     <td
-                      className="p-2 min-w-[220px] max-w-[280px] truncate text-muted-foreground text-sm cursor-pointer hover:bg-muted/50 rounded"
+                      className="p-2 min-w-[220px] max-w-[280px] text-muted-foreground text-sm cursor-pointer hover:bg-muted/50 rounded"
                       onClick={() => r.memo?.trim() && setMemoPreviewText(r.memo)}
                       title={r.memo?.trim() ? r.memo : undefined}
                     >
-                      {getMemo(r.memo)}
+                      <TranslatedWithOriginal original={r.memo} translated={getMemo(r.memo)} empty="-" />
                     </td>
                     <td className="p-2">
                       <Input

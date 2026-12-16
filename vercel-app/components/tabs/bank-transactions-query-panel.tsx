@@ -18,6 +18,7 @@ import {
   AccountingTheadRow,
 } from "@/components/erp/accounting-data-table"
 import { bankRowNeedsAttention } from "@/lib/bank-transaction-attention"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import {
   BANK_WITHDRAW_UI_CATEGORIES,
   isBankExpenseRelatedWithdrawCategory,
@@ -1318,11 +1319,11 @@ export function BankTransactionsQueryPanel({
                             )}
                           </td>
                           <td
-                            className="p-2 align-middle text-left truncate max-w-[158px] text-muted-foreground text-sm cursor-pointer hover:bg-muted/50 rounded"
+                            className="p-2 align-middle text-left max-w-[180px] text-muted-foreground text-sm cursor-pointer hover:bg-muted/50 rounded"
                             onClick={() => r.memo?.trim() && setMemoPreviewText(r.memo)}
                             title={r.memo?.trim() ? r.memo : undefined}
                           >
-                            {getMemo(r.memo)}
+                            <TranslatedWithOriginal original={r.memo} translated={getMemo(r.memo)} empty="-" />
                           </td>
                           <td className="p-2 align-middle">
                             <Input

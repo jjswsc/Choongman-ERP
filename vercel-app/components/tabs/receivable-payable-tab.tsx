@@ -43,6 +43,7 @@ import {
   payableLineSettlementKind,
 } from "@/lib/receivable-payable-period-totals"
 import { PayableSettlementLinkDialog } from "@/components/tabs/payable-settlement-link-dialog"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { groupPayableLedgerRowsWithLinks } from "@/lib/payable-settlement-link"
 import {
   buildBankTransactionDeepLink,
@@ -2062,7 +2063,9 @@ ${rows.slice(1).map((row) => `<tr>${row.map((c) => `<td>${escapeXml(c)}</td>`).j
                             </td>
                           )}
                           <td className="py-1 px-2 text-right">{fmtBahtSigned(row.amount)}</td>
-                          <td className="py-1 px-2 text-muted-foreground">{getMemo(row.memo)}</td>
+                          <td className="py-1 px-2 text-muted-foreground">
+                            <TranslatedWithOriginal original={row.memo} translated={getMemo(row.memo)} empty="" />
+                          </td>
                         </tr>
                         )
                       })}

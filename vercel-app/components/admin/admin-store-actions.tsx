@@ -33,6 +33,7 @@ import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
 import { translateApiMessage } from "@/lib/translate-api-message"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { useAuth } from "@/lib/auth-context"
 import {
   hasOfficeStaffScope,
@@ -769,7 +770,9 @@ export function AdminStoreActions() {
                       onClick={() => openProcessById(row.id)}
                     >
                       <td className="p-2">{row.store}</td>
-                      <td className="p-2 font-medium">{trAction(row.title)}</td>
+                      <td className="p-2 font-medium">
+                        <TranslatedWithOriginal original={row.title} translated={trAction(row.title)} />
+                      </td>
                       <td className="p-2">{row.ownerName}</td>
                       <td className="p-2">{row.verifierName}</td>
                       <td className="p-2">{label.horizon(row.horizon || "week")}</td>
@@ -802,7 +805,9 @@ export function AdminStoreActions() {
                   onClick={() => openProcessById(row.id)}
                 >
                   <div className="flex justify-between gap-2">
-                    <span className="font-semibold">{trAction(row.title)}</span>
+                    <span className="font-semibold">
+                      <TranslatedWithOriginal original={row.title} translated={trAction(row.title)} />
+                    </span>
                     <span className={row.overdue ? "text-red-600 font-semibold" : ""}>{row.dueDate || "—"}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1 text-muted-foreground">
@@ -825,7 +830,9 @@ export function AdminStoreActions() {
             <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-semibold text-sm">{trAction(edit.title)}</span>
+                  <span className="font-semibold text-sm">
+                    <TranslatedWithOriginal original={edit.title} translated={trAction(edit.title)} />
+                  </span>
                   {edit.overdue ? (
                     <span className="rounded bg-red-100 px-1.5 py-0.5 text-red-700 dark:bg-red-900 dark:text-red-100">
                       {t("action_overdue_badge")}

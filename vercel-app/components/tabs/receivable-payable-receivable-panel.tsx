@@ -2,6 +2,7 @@
 
 import { TabsContent } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { adminTabsContentCn } from "@/lib/admin-tab-styles"
 import { Card, CardContent } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -969,7 +970,9 @@ export function ReceivablePayableReceivablePanel({
                                     )}
                                   </td>
                                   <td className="py-1.5 px-4 w-[135px] text-right tabular-nums font-medium">{fmtBahtSigned(row.amount)}</td>
-                                  <td className="py-1.5 px-4 min-w-[150px] text-muted-foreground">{getMemo(row.memo)}</td>
+                                  <td className="py-1.5 px-4 min-w-[150px] text-muted-foreground">
+                                    <TranslatedWithOriginal original={row.memo} translated={getMemo(row.memo)} empty="" />
+                                  </td>
                                   {showReceivableManualActions && (
                                     <td className="py-1.5 px-1 w-[72px] text-center align-middle">
                                       {canEditManualRecRow ? (

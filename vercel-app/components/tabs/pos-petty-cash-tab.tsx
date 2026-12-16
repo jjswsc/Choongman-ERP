@@ -24,6 +24,7 @@ import { getPettyCashOptionsWithCache, getPettyCashListWithCache } from '@/lib/o
 import { addPettyCashTransactionWithOffline } from '@/lib/offline/petty-cash-sync'
 import { useLang } from '@/lib/lang-context'
 import { useT } from '@/lib/i18n'
+import { TranslatedWithOriginal } from '@/components/erp/translated-with-original'
 import { useOnlineStatus } from '@/lib/offline'
 import { translateApiMessage } from '@/lib/translate-api-message'
 import { OfflineBanner } from '@/components/offline-banner'
@@ -355,8 +356,8 @@ export function PosPettyCashTab({ offlineAware = false }: { offlineAware?: boole
                       <td className="px-4 py-3 text-right font-medium tabular-nums">
                         {fmt(r.balance_after ?? 0)}
                       </td>
-                      <td className="px-4 py-3 truncate max-w-[160px]">
-                        {getMemo(r.memo)}
+                      <td className="px-4 py-3 max-w-[180px]">
+                        <TranslatedWithOriginal original={r.memo} translated={getMemo(r.memo)} empty="-" />
                       </td>
                       <td className="px-4 py-3 text-muted-foreground truncate">
                         {r.user_name || '-'}

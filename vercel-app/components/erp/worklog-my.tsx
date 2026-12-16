@@ -30,6 +30,7 @@ import {
 import { cn } from "@/lib/utils"
 import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { translateApiMessage } from "@/lib/translate-api-message"
 import {
   getWorkLogStaffList,
@@ -945,9 +946,14 @@ export function WorklogMy({ userName, employeeId }: WorklogMyProps) {
                 localFinish.map((it) => (
                   <div key={it.id} className="rounded-lg border bg-background p-3 text-sm">
                     <div className="mb-1 flex items-start justify-between gap-2">
-                      <p className="font-medium text-foreground whitespace-pre-wrap flex-1">
-                        {getTransContent(it.content || "")}
-                      </p>
+                      <div className="font-medium text-foreground flex-1">
+                        <TranslatedWithOriginal
+                          original={it.content || ""}
+                          translated={getTransContent(it.content || "")}
+                          empty={t("workLogNoContent")}
+                          preserveWhitespace
+                        />
+                      </div>
                       <WorklogPriorityChip priority={it.priority} />
                     </div>
                     <WorklogProgressBar value={it.progress} />

@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { agingDaysBetween } from "@/lib/receivable-aging"
 import {
   type LedgerPairGroup,
@@ -164,7 +165,9 @@ export function ReceivablePairedLedgerList({
                   </span>
                   <span className="text-sm font-medium tabular-nums ml-auto">{fmtBahtSigned(row.amount)}</span>
                   {row.memo ? (
-                    <span className="w-full text-[11px] text-muted-foreground truncate">{getMemo(row.memo)}</span>
+                    <span className="w-full text-[11px] text-muted-foreground">
+                      <TranslatedWithOriginal original={row.memo} translated={getMemo(row.memo)} />
+                    </span>
                   ) : null}
                 </div>
               ))
@@ -252,7 +255,9 @@ export function PayablePairedLedgerList({
                   </div>
                   <span className="text-sm font-semibold tabular-nums text-right">{fmtBahtSigned(accRow.amount)}</span>
                   {accRow.memo ? (
-                    <span className="col-span-2 text-[11px] text-muted-foreground truncate">{getMemo(accRow.memo)}</span>
+                    <span className="col-span-2 text-[11px] text-muted-foreground">
+                      <TranslatedWithOriginal original={accRow.memo} translated={getMemo(accRow.memo)} />
+                    </span>
                   ) : null}
                 </div>
               ))
@@ -268,7 +273,9 @@ export function PayablePairedLedgerList({
                   </span>
                   <span className="text-sm font-medium tabular-nums text-right">{fmtBahtSigned(row.amount)}</span>
                   {row.memo ? (
-                    <span className="col-span-2 text-[11px] text-muted-foreground truncate">{getMemo(row.memo)}</span>
+                    <span className="col-span-2 text-[11px] text-muted-foreground">
+                      <TranslatedWithOriginal original={row.memo} translated={getMemo(row.memo)} />
+                    </span>
                   ) : null}
                 </div>
               ))

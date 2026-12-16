@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -259,7 +260,13 @@ export function BankMiscDialogs(props: BankMiscDialogsProps) {
           <DialogHeader>
             <DialogTitle>{t("bankMemoLabel") || "은행 적요"}</DialogTitle>
           </DialogHeader>
-          <p className="whitespace-pre-wrap break-words text-sm py-2">{getMemo(memoPreviewText ?? undefined) || memoPreviewText || ""}</p>
+          <div className="py-2 text-sm">
+            <TranslatedWithOriginal
+              original={memoPreviewText || ""}
+              translated={getMemo(memoPreviewText ?? undefined) || memoPreviewText || ""}
+              preserveWhitespace
+            />
+          </div>
         </DialogContent>
       </Dialog>
 

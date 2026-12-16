@@ -35,6 +35,7 @@ import {
 import { addBangkokCalendarDays, getBangkokDateTimeString, getBangkokTodayDateString } from "@/lib/bangkok-time"
 import { useLang } from "@/lib/lang-context"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { dailyPlanItemTitle, dailyPlanLabelers, minutesLabel } from "@/lib/daily-plan-i18n"
 import { canCancelDailyPlanItem, canEditDailyPlanItemStatus, DAILY_PLAN_CANCEL_REASONS } from "@/lib/daily-plan-generate"
 import {
@@ -422,13 +423,25 @@ export function DailyPlanItems(props: {
                     (it.status === "done" || it.status === "awaiting_verify") && "line-through decoration-1"
                   )}
                 >
-                  {isVisit
-                    ? `📍 ${t("dp_visit_title")} · ${displayText(it.title)}`
-                    : displayText(dailyPlanItemTitle(it.title, t))}
+                  {isVisit ? (
+                    <>
+                      {`📍 ${t("dp_visit_title")} · `}
+                      <TranslatedWithOriginal original={it.title} translated={displayText(it.title)} inline />
+                    </>
+                  ) : (
+                    <TranslatedWithOriginal
+                      original={dailyPlanItemTitle(it.title, t)}
+                      translated={displayText(dailyPlanItemTitle(it.title, t))}
+                    />
+                  )}
                 </p>
                 {it.description ? (
                   <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted-foreground">
-                    {displayText(it.description)}
+                    <TranslatedWithOriginal
+                      original={it.description}
+                      translated={displayText(it.description)}
+                      preserveWhitespace
+                    />
                   </p>
                 ) : null}
                 {(it.status === "done" || it.status === "awaiting_verify") && it.actual_minutes != null ? (
@@ -452,11 +465,22 @@ export function DailyPlanItems(props: {
                     {t("dp_cancel_reason")}:{" "}
                     {(DAILY_PLAN_CANCEL_REASONS as readonly string[]).includes(it.skip_reason)
                       ? t(`dp_cancel_reason_${it.skip_reason}`)
-                      : displayText(it.skip_reason)}
+                      : (
+                        <TranslatedWithOriginal
+                          original={it.skip_reason}
+                          translated={displayText(it.skip_reason)}
+                          inline
+                        />
+                      )}
                   </p>
                 ) : it.skip_reason ? (
                   <p className="mt-0.5 text-[11px] text-amber-700 dark:text-amber-300">
-                    {t("dp_skip_reason")}: {displayText(it.skip_reason)}
+                    {t("dp_skip_reason")}:{" "}
+                    <TranslatedWithOriginal
+                      original={it.skip_reason}
+                      translated={displayText(it.skip_reason)}
+                      inline
+                    />
                   </p>
                 ) : null}
                 {it.status === "awaiting_verify" && it.delegated_to_name ? (
@@ -475,7 +499,16 @@ export function DailyPlanItems(props: {
                     {t("dp_delegated_from").replace("{name}", it.delegated_by_name)}
                   </p>
                 ) : null}
-                {it.note ? <p className="mt-0.5 text-[11px]">📝 {displayText(it.note)}</p> : null}
+                {it.note ? (
+                  <div className="mt-0.5 text-[11px]">
+                    📝{" "}
+                    <TranslatedWithOriginal
+                      original={it.note}
+                      translated={displayText(it.note)}
+                      inline
+                    />
+                  </div>
+                ) : null}
                 {photos.length > 0 ? (
                   <div className="mt-1 flex gap-1 overflow-x-auto">
                     {photos.map((u) => (
@@ -651,9 +684,12 @@ export function DailyPlanItems(props: {
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center">
           <div className="max-h-[70vh] w-full max-w-md overflow-y-auto rounded-lg bg-background p-3 shadow-lg">
             <p className="text-sm font-semibold">{t("dp_delegate_title")}</p>
-            <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-              {displayText(dailyPlanItemTitle(delegateItem.title, t))}
-            </p>
+            <div className="mt-1 text-xs text-muted-foreground">
+              <TranslatedWithOriginal
+                original={dailyPlanItemTitle(delegateItem.title, t)}
+                translated={displayText(dailyPlanItemTitle(delegateItem.title, t))}
+              />
+            </div>
             <div className="mt-3 space-y-1.5">
               <Input
                 value={delegateQ}
@@ -686,9 +722,12 @@ export function DailyPlanItems(props: {
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center">
           <div className="w-full max-w-md rounded-lg bg-background p-3 shadow-lg">
             <p className="text-sm font-semibold">{t("dp_cancel_item_title")}</p>
-            <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-              {displayText(dailyPlanItemTitle(cancelItem.title, t))}
-            </p>
+            <div className="mt-1 text-xs text-muted-foreground">
+              <TranslatedWithOriginal
+                original={dailyPlanItemTitle(cancelItem.title, t)}
+                translated={displayText(dailyPlanItemTitle(cancelItem.title, t))}
+              />
+            </div>
             <div className="mt-3 space-y-1.5">
               {DAILY_PLAN_CANCEL_REASONS.map((r) => (
                 <button

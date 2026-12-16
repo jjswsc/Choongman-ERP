@@ -14,6 +14,7 @@ import { addBangkokCalendarDays, getBangkokTodayDateString } from "@/lib/bangkok
 import { dailyPlanItemTitle, dailyPlanLabelers, minutesLabel } from "@/lib/daily-plan-i18n"
 import { useLang } from "@/lib/lang-context"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 
 type T = (k: string) => string
 
@@ -207,11 +208,11 @@ export function DailyPlanTime({ t }: { t: T }) {
                       <tr key={`${r.roleScope}|${r.category}|${r.title}`} className="border-b">
                         <td className="p-1.5">{label.role(r.roleScope)}</td>
                         <td className="p-1.5">{label.category(r.category)}</td>
-                        <td
-                          className="max-w-[260px] truncate p-1.5"
-                          title={tr(dailyPlanItemTitle(r.title, t))}
-                        >
-                          {tr(dailyPlanItemTitle(r.title, t))}
+                        <td className="max-w-[260px] p-1.5" title={r.title}>
+                          <TranslatedWithOriginal
+                            original={dailyPlanItemTitle(r.title, t)}
+                            translated={tr(dailyPlanItemTitle(r.title, t))}
+                          />
                         </td>
                         <td className="p-1.5 text-right tabular-nums">{r.count}</td>
                         <td className="p-1.5 text-right tabular-nums">{r.done}</td>

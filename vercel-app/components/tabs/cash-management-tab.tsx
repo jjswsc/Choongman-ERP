@@ -25,6 +25,7 @@ import { getTillListWithCache } from '@/lib/offline/till-offline'
 import { addTillTransactionWithOffline, deleteTillTransactionWithOffline } from '@/lib/offline/till-offline'
 import { useLang } from '@/lib/lang-context'
 import { tOr, useT } from '@/lib/i18n'
+import { TranslatedWithOriginal } from '@/components/erp/translated-with-original'
 import { useOnlineStatus } from '@/lib/offline'
 import { isOfficeRole } from '@/lib/permissions'
 import { translateApiMessage } from '@/lib/translate-api-message'
@@ -765,7 +766,9 @@ export function CashManagementTab({ offlineAware = false, adminLayout = false }:
                             {r.amount >= 0 ? '' : '-'}
                             {fmt(Math.abs(r.amount))}
                           </td>
-                          <td className="px-4 py-3 truncate max-w-[160px]">{getMemo(r.memo)}</td>
+                          <td className="px-4 py-3 max-w-[180px]">
+                            <TranslatedWithOriginal original={r.memo} translated={getMemo(r.memo)} empty="-" />
+                          </td>
                           <td className="px-4 py-3 text-muted-foreground truncate">{r.user_name || '-'}</td>
                           <td className="px-2 py-3 text-center">
                             <Button
@@ -961,8 +964,8 @@ export function CashManagementTab({ offlineAware = false, adminLayout = false }:
                         {r.amount >= 0 ? '' : '-'}
                         {fmt(Math.abs(r.amount))}
                       </td>
-                      <td className="px-4 py-3 truncate max-w-[160px]">
-                        {getMemo(r.memo)}
+                      <td className="px-4 py-3 max-w-[180px]">
+                        <TranslatedWithOriginal original={r.memo} translated={getMemo(r.memo)} empty="-" />
                       </td>
                       <td className="px-4 py-3 text-muted-foreground truncate">
                         {r.user_name || '-'}

@@ -38,6 +38,7 @@ import { getBangkokTodayDateString } from "@/lib/bangkok-time"
 import { useLang } from "@/lib/lang-context"
 import { storeActionPhotoThumbUrl } from "@/lib/store-action-photo"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { cn } from "@/lib/utils"
 
 type T = (k: string) => string
@@ -208,7 +209,9 @@ export function StoreCheckIssueCard(props: {
           />
         ) : null}
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold leading-snug">{tr(item.title)}</p>
+          <div className="text-sm font-semibold leading-snug">
+            <TranslatedWithOriginal original={item.title} translated={tr(item.title)} />
+          </div>
           <div className="mt-1 flex flex-wrap gap-1">
             <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
               {label.status(item.status)}
@@ -255,19 +258,37 @@ export function StoreCheckIssueCard(props: {
       </dl>
 
       {item.actionPlan && !item.resolutionNote ? (
-        <p className="line-clamp-3 whitespace-pre-wrap text-muted-foreground">
-          {t("action_field_plan")}: {tr(item.actionPlan)}
-        </p>
+        <div className="text-muted-foreground">
+          {t("action_field_plan")}:{" "}
+          <TranslatedWithOriginal
+            original={item.actionPlan}
+            translated={tr(item.actionPlan)}
+            preserveWhitespace
+            inline
+          />
+        </div>
       ) : null}
       {item.resolutionNote ? (
-        <p className="line-clamp-3 whitespace-pre-wrap">
-          {t("action_field_resolution")}: {tr(item.resolutionNote)}
-        </p>
+        <div>
+          {t("action_field_resolution")}:{" "}
+          <TranslatedWithOriginal
+            original={item.resolutionNote}
+            translated={tr(item.resolutionNote)}
+            preserveWhitespace
+            inline
+          />
+        </div>
       ) : null}
       {item.verificationNote ? (
-        <p className="line-clamp-2 whitespace-pre-wrap text-muted-foreground">
-          {t("action_field_verify_note")}: {tr(item.verificationNote)}
-        </p>
+        <div className="text-muted-foreground">
+          {t("action_field_verify_note")}:{" "}
+          <TranslatedWithOriginal
+            original={item.verificationNote}
+            translated={tr(item.verificationNote)}
+            preserveWhitespace
+            inline
+          />
+        </div>
       ) : null}
       <Thumbs urls={item.photoUrls || []} label={t("action_photo_before")} />
       <Thumbs urls={afterAll} label={t("action_photo_after")} />

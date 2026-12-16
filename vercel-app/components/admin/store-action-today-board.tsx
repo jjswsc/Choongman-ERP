@@ -18,6 +18,7 @@ import { useLang } from "@/lib/lang-context"
 import { STORE_ACTION_HORIZONS, normalizeStoreActionHorizon } from "@/lib/store-action-items"
 import { storeActionLabelers } from "@/lib/store-action-i18n"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { cn } from "@/lib/utils"
 import { StoreActionVisitAddDialog } from "@/components/admin/store-action-visit-add-dialog"
 
@@ -268,7 +269,9 @@ export function StoreActionTodayBoard(props: {
                     onClick={() => onOpen(r.id)}
                   >
                     <div className="flex justify-between gap-2">
-                      <span className="font-medium">{tr(r.title) || r.title}</span>
+                      <span className="font-medium">
+                        <TranslatedWithOriginal original={r.title} translated={tr(r.title) || r.title} />
+                      </span>
                       <span className={cn("tabular-nums", r.overdue && "font-semibold text-red-600")}>
                         {r.dueDate || "—"}
                       </span>

@@ -25,6 +25,7 @@ import {
   type HrPolicyListItem,
 } from "@/lib/api-client"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { parseHrPolicyContent } from "@/lib/hr-policy-doc-format"
 import { bangkokInclusivePeriod, bangkokTodayYmd } from "@/lib/bangkok-date"
 import { MY_NOTICES_DB_FETCH_LIMIT } from "@/lib/my-notices-query"
@@ -494,7 +495,9 @@ export function HomeTab() {
                               {t("noticeUrgentBadge")}
                             </span>
                           )}
-                          <p className="text-sm font-medium text-foreground">{getTrans(n.title)}</p>
+                          <div className="text-sm font-medium text-foreground">
+                            <TranslatedWithOriginal original={n.title} translated={getTrans(n.title)} />
+                          </div>
                         </div>
                         <p className="mt-0.5 text-xs text-muted-foreground">{n.date}</p>
                       </div>
@@ -502,9 +505,17 @@ export function HomeTab() {
                     </button>
                     {isExpanded && (
                       <div className="border-t border-border/60 bg-muted/20 px-3 py-3">
-                        <p className="text-xs text-foreground leading-relaxed whitespace-pre-wrap">
-                          {n.content ? getTrans(n.content) : t("noticeEmptyContent")}
-                        </p>
+                        <div className="text-xs text-foreground leading-relaxed">
+                          {n.content ? (
+                            <TranslatedWithOriginal
+                              original={n.content}
+                              translated={getTrans(n.content)}
+                              preserveWhitespace
+                            />
+                          ) : (
+                            t("noticeEmptyContent")
+                          )}
+                        </div>
                         {Array.isArray(n.attachments) && n.attachments.length > 0 && (
                           <div className="mt-3 flex flex-wrap gap-2">
                             {n.attachments.map((att: { name?: string; mime?: string; url?: string }, idx: number) => {
@@ -658,12 +669,12 @@ export function HomeTab() {
                         <BookOpen className={`h-3 w-3 ${isUnread ? "text-destructive" : "text-primary"}`} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-foreground">
-                          {getHrTitleTrans(h.title)}
+                        <div className="text-sm font-medium text-foreground">
+                          <TranslatedWithOriginal original={h.title} translated={getHrTitleTrans(h.title)} />
                           {h.effectiveAt ? (
                             <span className="ml-1 text-xs text-muted-foreground">· {h.effectiveAt}</span>
                           ) : null}
-                        </p>
+                        </div>
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {h.date}
                           {h.needsReconfirm ? ` · ${t("hrPolicyNeedsReconfirm")}` : ""}
@@ -685,13 +696,19 @@ export function HomeTab() {
                             {t("hrPolicyDocRecipientLine")}: {hrParts.recipientTo}
                           </p>
                         ) : null}
-                        <p className="text-xs text-foreground leading-relaxed whitespace-pre-wrap">
+                        <div className="text-xs text-foreground leading-relaxed">
                           {hrParts.body.trim()
                             ? bodyTranslated != null
-                              ? bodyTranslated || "—"
+                              ? (
+                                <TranslatedWithOriginal
+                                  original={hrParts.body}
+                                  translated={bodyTranslated || hrParts.body}
+                                  preserveWhitespace
+                                />
+                              )
                               : t("loading")
                             : "—"}
-                        </p>
+                        </div>
                         {Array.isArray(h.attachments) && h.attachments.length > 0 && (
                           <div className="mt-3 flex flex-wrap gap-2">
                             {(h.attachments as { name?: string; mime?: string; url?: string }[]).map(

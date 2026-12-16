@@ -9,6 +9,7 @@ import { AdminMobileOnly } from "@/components/erp/admin-responsive-list"
 import type { ExpenseAccrualPlanItem } from "@/lib/api-client"
 import { expensePlanRowAccentClass, expensePlanRowToneClass } from "@/lib/expense-plan-row-tone"
 import { cn } from "@/lib/utils"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { Pencil, Trash2 } from "lucide-react"
 
 type Tt = (key: string, fallback: string) => string
@@ -205,7 +206,7 @@ export function ExpensePlanMobileList({
                         className="w-full text-left text-[11px] leading-relaxed text-muted-foreground"
                         onClick={() => onPlanDetail(r)}
                       >
-                        {getMemo(r.memo)}
+                        <TranslatedWithOriginal original={r.memo} translated={getMemo(r.memo)} />
                       </button>
                     ) : (
                       <button

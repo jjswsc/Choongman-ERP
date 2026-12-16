@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { ExpenseSearchTimelineCell } from "@/components/erp/expense-search-timeline-cell"
 import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import {
   getExpenseSearchOverview,
   getBankAccounts,
@@ -863,8 +864,8 @@ export function ExpenseRegisterSearchTab() {
                             })()}
                           </div>
                         </td>
-                        <td className="p-2 text-muted-foreground text-sm max-w-[180px] truncate" title={r.memo}>
-                          {getMemo(r.memo)}
+                        <td className="p-2 text-muted-foreground text-sm max-w-[200px]" title={r.memo}>
+                          <TranslatedWithOriginal original={r.memo} translated={getMemo(r.memo)} empty="-" />
                         </td>
                         <td className="p-2 text-center">
                           <div className="flex items-center justify-center gap-1">

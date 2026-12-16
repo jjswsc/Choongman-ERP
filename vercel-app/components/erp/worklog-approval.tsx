@@ -27,6 +27,7 @@ import {
 import { cn } from "@/lib/utils"
 import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { AdminDesktopOnly, AdminMobileOnly, AdminTableScroll } from "@/components/erp/admin-responsive-list"
 import { translateApiMessage } from "@/lib/translate-api-message"
 import {
@@ -811,13 +812,22 @@ export function WorklogApproval({ onPendingChange }: Props) {
                         </span>
                       </td>
                       <td className="px-4 py-2 min-w-[320px]">
-                        <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
-                          {getTransContent(it.content || "")}
-                        </p>
+                        <div className="text-sm">
+                          <TranslatedWithOriginal
+                            original={it.content || ""}
+                            translated={getTransContent(it.content || "")}
+                            empty="-"
+                            preserveWhitespace
+                          />
+                        </div>
                         {it.managerComment && (
-                          <p className="mt-1 text-[10px] text-muted-foreground whitespace-pre-wrap [overflow-wrap:anywhere]">
-                            {getTransComment(it.managerComment)}
-                          </p>
+                          <div className="mt-1 text-[10px] text-muted-foreground">
+                            <TranslatedWithOriginal
+                              original={it.managerComment}
+                              translated={getTransComment(it.managerComment)}
+                              preserveWhitespace
+                            />
+                          </div>
                         )}
                       </td>
                       <td className="px-4 py-2 text-center">
@@ -976,13 +986,22 @@ export function WorklogApproval({ onPendingChange }: Props) {
                           </span>
                           <span className="text-xs font-bold tabular-nums">{it.progress}%</span>
                         </div>
-                        <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
-                          {getTransContent(it.content || "")}
-                        </p>
+                        <div className="text-sm">
+                          <TranslatedWithOriginal
+                            original={it.content || ""}
+                            translated={getTransContent(it.content || "")}
+                            empty="-"
+                            preserveWhitespace
+                          />
+                        </div>
                         {it.managerComment ? (
-                          <p className="text-[10px] text-muted-foreground whitespace-pre-wrap">
-                            {getTransComment(it.managerComment)}
-                          </p>
+                          <div className="text-[10px] text-muted-foreground">
+                            <TranslatedWithOriginal
+                              original={it.managerComment}
+                              translated={getTransComment(it.managerComment)}
+                              preserveWhitespace
+                            />
+                          </div>
                         ) : null}
                       </div>
                     </div>

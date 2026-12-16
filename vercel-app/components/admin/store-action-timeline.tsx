@@ -5,6 +5,7 @@ import { getStoreActionLogs, type StoreActionLog } from "@/lib/api-client"
 import { useLang } from "@/lib/lang-context"
 import { storeActionLabelers } from "@/lib/store-action-i18n"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 
 function fmtBangkok(iso: string): string {
   if (!iso) return ""
@@ -72,7 +73,9 @@ export function StoreActionTimeline(props: { actionId: number; refreshKey?: numb
                 </span>
               ) : null}
               {l.note ? (
-                <div className="whitespace-pre-wrap text-muted-foreground">{tr(l.note)}</div>
+                <div className="text-muted-foreground">
+                  <TranslatedWithOriginal original={l.note} translated={tr(l.note)} preserveWhitespace />
+                </div>
               ) : null}
             </li>
           ))}

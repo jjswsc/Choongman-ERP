@@ -25,6 +25,7 @@ import {
 } from "@/lib/api-client"
 import { translateApiMessage } from "@/lib/translate-api-message"
 import { useTranslatedTextMap } from "@/lib/use-ui-translate"
+import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { ImageIcon, Save, X } from "lucide-react"
 import { StoreRepairMediaThumb } from "@/components/store-repair-media-thumb"
 
@@ -263,9 +264,12 @@ export function RepairTab() {
                   <span className="font-mono text-[11px] text-muted-foreground">{r.ticketNumber}</span>
                   <span>{t(labelPri(r.priority))}</span>
                 </div>
-                <p className="font-medium line-clamp-2" title={r.title || undefined}>
-                  {translateTitle(r.title || "")}
-                </p>
+                <div className="font-medium" title={r.title || undefined}>
+                  <TranslatedWithOriginal
+                    original={r.title || ""}
+                    translated={translateTitle(r.title || "")}
+                  />
+                </div>
                 <div className="flex justify-between text-muted-foreground">
                   <span>{t(labelSt(r.status))}</span>
                   <span>{r.reportedAt ? r.reportedAt.slice(0, 10) : ""}</span>
