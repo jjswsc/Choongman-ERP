@@ -4,6 +4,7 @@ import * as React from "react"
 import { Suspense } from "react"
 import { useRouter } from "next/navigation"
 import { AttendanceManageContent } from "@/components/attendance/attendance-manage-content"
+import { PosManageNavButtons } from "@/components/pos/pos-manage-nav-buttons"
 import { useAuth } from "@/lib/auth-context"
 import { canAccessPosOrder, canEditPosAttendanceManagement } from "@/lib/permissions"
 
@@ -34,14 +35,19 @@ export default function PosAttendancePage() {
   const readOnly = !canEditPosAttendanceManagement(auth.role || "", auth.store)
 
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-[40vh] flex-1 items-center justify-center">
-          <div className="h-9 w-9 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
-        </div>
-      }
-    >
-      <PosAttendanceBody readOnly={readOnly} />
-    </Suspense>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center justify-end px-4 pt-4 sm:px-6">
+        <PosManageNavButtons />
+      </div>
+      <Suspense
+        fallback={
+          <div className="flex min-h-[40vh] flex-1 items-center justify-center">
+            <div className="h-9 w-9 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
+          </div>
+        }
+      >
+        <PosAttendanceBody readOnly={readOnly} />
+      </Suspense>
+    </div>
   )
 }

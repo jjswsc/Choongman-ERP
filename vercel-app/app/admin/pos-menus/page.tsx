@@ -826,6 +826,11 @@ export default function PosMenusPage() {
     void loadMenusAndCategories(setLoading)
   }, [loadMenusAndCategories])
 
+  React.useEffect(() => {
+    if (!canSearchAllStores || !pricingStoreCode) return
+    void loadMenusAndCategories()
+  }, [canSearchAllStores, pricingStoreCode, loadMenusAndCategories])
+
   const effectiveOptionIdForIngredients = selectedIngredientOptionId === "" || selectedIngredientOptionId === "null" ? undefined : selectedIngredientOptionId
 
   React.useEffect(() => {
@@ -3391,14 +3396,22 @@ export default function PosMenusPage() {
   }
 
   const todayStr = bangkokTodayStr
+  const soldOutStoreCode =
+    String((canSearchAllStores ? effectivePricingStore : auth?.store || effectivePricingStore) || "").trim() ||
+    null
   const handleSoldOutToggle = async (menu: PosMenu) => {
     const isSoldOut = isPosMenuSoldOut(menu.soldOutDate)
+    if (!soldOutStoreCode) {
+      await appAlert(t("store") || "매장을 먼저 선택해 주세요.")
+      return
+    }
     setSoldOutTogglingId(menu.id)
     try {
       const res = await updatePosMenuSoldOut({
         id: menu.id,
         soldOut: !isSoldOut,
-        storeCode: String(auth?.store || effectivePricingStore || "").trim() || null,
+        storeCode: soldOutStoreCode,
+        soldOutScope: "all",
       })
       if (res.success) {
         const nextDate =
@@ -3414,6 +3427,13 @@ export default function PosMenusPage() {
               : m
           )
         )
+        const grabFailed = Number(res.grabSync?.failed || 0)
+        if (res.grabSyncRequested && grabFailed > 0) {
+          await appAlert(
+            t("posMenuSoldOutGrabSyncFail") ||
+              "POS에는 저장됐지만 Grab 반영에 실패했습니다. 잠시 후 다시 눌러 주세요."
+          )
+        }
       } else {
         await appAlert(res.message || t("msg_save_fail_detail"))
       }
@@ -4453,6 +4473,27 @@ export default function PosMenusPage() {
           </div>
 
           {/* Table */}
+          {canSearchAllStores ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-sm font-medium">{t("store") || "매장"}</span>
+              <Select value={pricingStoreCode} onValueChange={setPricingStoreCode}>
+                <SelectTrigger className="h-10 w-48">
+                  <SelectValue placeholder={t("store") || "매장"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {stores.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {t("posMenuSoldOutAdminStoreHint") ||
+                  "품절은 위에서 고른 매장에만 적용되고, 바꾼 메뉴만 Grab에 반영됩니다."}
+              </p>
+            </div>
+          ) : null}
           {loading ? (
             <AdminTableSkeleton columns={7} rows={12} />
           ) : (
@@ -4871,6 +4912,7 @@ export default function PosMenusPage() {
                 deliveryOpsMenuPolicyMap={deliveryOpsMenuPolicyMap}
                 deliveryOpsStoreCode={deliveryOpsStoreCode}
                 deliveryOpsAppCode={deliveryOpsAppCode}
+                deliveryOpsCategoryOrderMap={deliveryOpsCategoryOrderMap}
                 upsertDeliveryMenuPolicy={upsertDeliveryMenuPolicy}
                 deliveryOpsImageInputRefs={deliveryOpsImageInputRefs}
                 handleUploadDeliveryMenuImage={handleUploadDeliveryMenuImage}

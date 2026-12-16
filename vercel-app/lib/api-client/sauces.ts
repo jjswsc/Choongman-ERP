@@ -785,20 +785,26 @@ export async function deletePosMenu(params: { id: string }) {
 }
 
 export async function updatePosMenuSoldOut(params: {
-  id: string
+  id?: string
+  ids?: string[]
   soldOut: boolean
   storeCode?: string | null
   /** all = 전 채널, store = หน้าร้าน만 (배달 계속 판매) */
   soldOutScope?: PosMenuSoldOutScope
+  /** POS 화면: 로그인 매장만 허용 */
+  posScope?: boolean
 }) {
+  const ids = [...new Set([...(params.ids || []), params.id].map((id) => String(id || '').trim()).filter(Boolean))]
   const res = await apiFetchWithOffline('/api/updatePosMenuSoldOut', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      id: params.id,
+      id: ids[0],
+      ids,
       soldOut: params.soldOut,
       storeCode: params.storeCode || undefined,
       scope: params.soldOutScope || undefined,
+      posScope: params.posScope === true,
     }),
   })
   const data = (await res.json()) as {
@@ -809,6 +815,9 @@ export async function updatePosMenuSoldOut(params: {
     storeCode?: string
     scope?: 'store' | 'global'
     code?: string
+    ids?: string[]
+    grabSyncRequested?: boolean
+    grabSync?: { skipped?: boolean; updated?: number; failed?: number; errors?: string[] } | null
   }
   if (data?.success) {
     void refreshPosMenusCatalogCache({ storeCode: params.storeCode })

@@ -85,6 +85,92 @@ export async function loadStoreMenuSoldOutMap(
   }
 }
 
+/** 여러 메뉴 품절을 한 번에 저장. 스키마 실패 시 첫 실패 결과를 그대로 올린다. */
+export async function setStoreMenusSoldOut(params: {
+  menuIds: Array<number | string>
+  storeCode: string
+  soldOut: boolean
+  scope?: PosMenuSoldOutScope
+}): Promise<{
+  soldOutDate: string | null
+  soldOutScope: PosMenuSoldOutScope | null
+  schemaReady: boolean
+  scopeSchemaReady: boolean
+  updatedIds: number[]
+}> {
+  const storeCode = stripTenantPrefixedStoreCode(params.storeCode)
+  const menuIds = [
+    ...new Set(
+      (params.menuIds || [])
+        .map((id) => Math.floor(Number(id || 0)))
+        .filter((id) => id > 0)
+    ),
+  ]
+  if (!storeCode || menuIds.length === 0) {
+    throw new Error('menu ids and storeCode required')
+  }
+  const scope = normalizePosMenuSoldOutScope(params.scope)
+  const today = bangkokTodayYmd()
+  try {
+    if (params.soldOut) {
+      const rows = menuIds.map((menuId) => ({
+        menu_id: menuId,
+        store_code: storeCode,
+        sold_out_date: today,
+        scope,
+      }))
+      try {
+        await supabaseUpsert('pos_menu_store_sold_out', rows, 'store_code,menu_id')
+      } catch (e) {
+        if (!isMissingScopeColumnError(e)) throw e
+        if (scope === 'store') {
+          return {
+            soldOutDate: null,
+            soldOutScope: null,
+            schemaReady: true,
+            scopeSchemaReady: false,
+            updatedIds: [],
+          }
+        }
+        await supabaseUpsert(
+          'pos_menu_store_sold_out',
+          rows.map(({ scope: _scope, ...rest }) => rest),
+          'store_code,menu_id'
+        )
+      }
+      return {
+        soldOutDate: today,
+        soldOutScope: scope,
+        schemaReady: true,
+        scopeSchemaReady: true,
+        updatedIds: menuIds,
+      }
+    }
+    await supabaseDeleteByFilter(
+      'pos_menu_store_sold_out',
+      `store_code=eq.${encodeURIComponent(storeCode)}&menu_id=in.(${menuIds.join(',')})`
+    )
+    return {
+      soldOutDate: null,
+      soldOutScope: null,
+      schemaReady: true,
+      scopeSchemaReady: true,
+      updatedIds: menuIds,
+    }
+  } catch (e) {
+    if (isMissingRelationError(e)) {
+      return {
+        soldOutDate: null,
+        soldOutScope: null,
+        schemaReady: false,
+        scopeSchemaReady: false,
+        updatedIds: [],
+      }
+    }
+    throw e
+  }
+}
+
 /**
  * 매장 컨텍스트: 매장별 행만 품절.
  * 매장 컨텍스트 없음(관리자 전체 목록): 전역 sold_out_date.

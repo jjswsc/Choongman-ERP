@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
-import { Home, Loader2, Minus, Plus, Printer, QrCode, RefreshCw } from 'lucide-react'
+import { Loader2, Minus, Plus, Printer, QrCode, RefreshCw } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
 import { useStoreList } from '@/lib/api-client'
 import { getPosTableLayout, type PosFloorLabels, type PosTableItem } from '@/lib/api-client/pos-table-printer'
@@ -15,13 +15,13 @@ import {
 import { appAlert } from '@/lib/app-message'
 import { useLang } from '@/lib/lang-context'
 import { useT } from '@/lib/i18n'
-import { navigatePosOfflineAware } from '@/lib/pos-offline-nav'
 import { canAccessPosOrder } from '@/lib/permissions'
 import { buffetTierDisplayName, defaultQrOrderStoreSettings } from '@/lib/qr-table-types'
 import { clampPosTableFloor, POS_TABLE_FLOOR_MAX } from '@/lib/pos-table-floor-match'
 import type { QrBuffetTier, QrOrderStoreSettings } from '@/lib/qr-table-types'
 import { resolvePosFloorDisplayLabel } from '@/lib/pos-table-layout-payload'
 import { Button } from '@/components/ui/button'
+import { PosManageNavButtons } from '@/components/pos/pos-manage-nav-buttons'
 import {
   Select,
   SelectContent,
@@ -262,17 +262,7 @@ export function PosQrTableOpenContent() {
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             <span className="hidden sm:inline">{t('posRefresh') || '새로고침'}</span>
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-11 gap-1.5 touch-manipulation"
-            title={t('posHome') || '포스 첫 화면'}
-            onClick={() => navigatePosOfflineAware('/pos', (p) => router.push(p))}
-          >
-            <Home className="h-4 w-4" />
-            <span className="hidden sm:inline">{t('posHome') || '홈'}</span>
-          </Button>
+          <PosManageNavButtons />
         </div>
       </div>
 

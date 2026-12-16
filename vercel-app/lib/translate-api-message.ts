@@ -40,6 +40,9 @@ const API_MESSAGE_TO_KEY: Record<string, string> = {
   "수령 완료된 주문만 동기화할 수 있습니다.": "syncRecNotDelivered",
   "매장명이 없어 미수금을 반영할 수 없습니다.": "syncRecNoStoreName",
   "권한이 없습니다.": "apiPermissionDenied",
+  "자기 매장의 메뉴만 변경할 수 있습니다.": "posMenuSoldOutOwnStoreForbidden",
+  "다른 매장의 메뉴 품절은 변경할 수 없습니다.": "posMenuSoldOutOwnStoreForbidden",
+  "매장을 먼저 선택해 주세요.": "posMenuSoldOutPickStore",
   no_store_name: "syncRecNoStoreName",
 
   // POS 결산

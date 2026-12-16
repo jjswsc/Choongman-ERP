@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PosDeliveryMenuPolicy } from '@/lib/pos-delivery-policy'
 import {
   grabAvailabilityAction,
+  grabBackgroundItemAvailabilityStatus,
   grabItemAvailabilityStatus,
   hasGrabDailySellWindow,
   isGrabInvalidMerchantError,
@@ -55,6 +56,43 @@ describe('grabItemAvailabilityStatus', () => {
     expect(
       grabItemAvailabilityStatus(policy({ sellStartTime: null, sellEndTime: null, stockQty: null }), AT_1430_BKK)
     ).toBe('AVAILABLE')
+  })
+
+  it('POS all-channel sold out closes Grab even when the delivery policy is open', () => {
+    expect(
+      grabItemAvailabilityStatus(policy({ sellStartTime: null, sellEndTime: null }), AT_1000_BKK, {
+        posSoldOut: true,
+      })
+    ).toBe('UNAVAILABLE')
+  })
+})
+
+describe('grabBackgroundItemAvailabilityStatus', () => {
+  it('leaves an already selling Grab item open even if POS is sold out', () => {
+    expect(
+      grabBackgroundItemAvailabilityStatus(
+        policy({ sellStartTime: null, sellEndTime: null }),
+        AT_1000_BKK,
+        { posSoldOut: true, record: { status: 'AVAILABLE', ok: true } }
+      )
+    ).toBe('AVAILABLE')
+    expect(
+      grabBackgroundItemAvailabilityStatus(
+        policy({ sellStartTime: null, sellEndTime: null }),
+        AT_1000_BKK,
+        { posSoldOut: true, record: null }
+      )
+    ).toBe('AVAILABLE')
+  })
+
+  it('keeps Grab closed after a sold-out toggle already closed the item', () => {
+    expect(
+      grabBackgroundItemAvailabilityStatus(
+        policy({ sellStartTime: null, sellEndTime: null }),
+        AT_1000_BKK,
+        { posSoldOut: true, record: { status: 'UNAVAILABLE', ok: true } }
+      )
+    ).toBe('UNAVAILABLE')
   })
 })
 
@@ -193,6 +231,44 @@ describe('selectGrabAvailabilityWork', () => {
       now: AT_1000_BKK,
     })
     expect(off.push).toEqual([{ menuId: 10, desired: 'AVAILABLE' }])
+  })
+
+  it('closes Grab when POS sold out even if the delivery policy did not change', () => {
+    const open = policy({ sellStartTime: null, sellEndTime: null, soldOut: false })
+    const work = selectGrabAvailabilityWork({
+      previous: [open],
+      next: [open],
+      records: { '10': { status: 'AVAILABLE', ok: true } },
+      now: AT_1000_BKK,
+      posSoldOutMenuIds: [10],
+    })
+    expect(work.push).toEqual([{ menuId: 10, desired: 'UNAVAILABLE' }])
+  })
+
+  it('does not close a still-selling Grab item just because POS was already sold out', () => {
+    const open = policy({ sellStartTime: null, sellEndTime: null, soldOut: false })
+    const work = selectGrabAvailabilityWork({
+      previous: [open],
+      next: [open],
+      records: { '10': { status: 'AVAILABLE', ok: true } },
+      now: AT_1000_BKK,
+      posSoldOutMenuIds: [10],
+      holdOpenPosSoldOut: true,
+    })
+    expect(work.push).toEqual([])
+  })
+
+  it('does not reopen Grab on save after POS sold-out already closed the item', () => {
+    const open = policy({ sellStartTime: null, sellEndTime: null, soldOut: false })
+    const work = selectGrabAvailabilityWork({
+      previous: [open],
+      next: [open],
+      records: { '10': { status: 'UNAVAILABLE', ok: true } },
+      now: AT_1000_BKK,
+      posSoldOutMenuIds: [10],
+      holdOpenPosSoldOut: true,
+    })
+    expect(work.push).toEqual([])
   })
 
   it('retries a failed close on the next save even if the checkbox did not change', () => {

@@ -413,6 +413,54 @@ export type PosBanbanFlavorSoldOutItem = {
   soldOutScope: PosMenuSoldOutScope | null
 }
 
+export type PosGrabMenuSoldOutItem = {
+  menuId: string
+  soldOut: boolean
+  enabled: boolean
+  available: boolean
+}
+
+export async function getPosGrabMenuSoldOut(params: { storeCode: string }) {
+  const q = new URLSearchParams()
+  q.set('storeCode', String(params.storeCode || '').trim())
+  const res = await apiFetch(`/api/pos/grab-menu-sold-out?${q}`)
+  return res.json() as Promise<{
+    success: boolean
+    message?: string
+    storeCode?: string
+    grabConnected?: boolean
+    items?: PosGrabMenuSoldOutItem[]
+  }>
+}
+
+export async function updatePosGrabMenuSoldOut(params: {
+  storeCode: string
+  menuId?: string
+  menuIds?: string[]
+  soldOut: boolean
+}) {
+  const menuIds = [...new Set([...(params.menuIds || []), params.menuId].map((id) => String(id || '').trim()).filter(Boolean))]
+  const res = await apiFetch('/api/pos/grab-menu-sold-out', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      storeCode: params.storeCode,
+      menuId: menuIds[0],
+      menuIds,
+      soldOut: params.soldOut,
+    }),
+  })
+  return res.json() as Promise<{
+    success: boolean
+    message?: string
+    code?: string
+    soldOut?: boolean
+    menuIds?: string[]
+    grabSyncRequested?: boolean
+    grabSync?: { skipped?: boolean; updated?: number; failed?: number; errors?: string[] } | null
+  }>
+}
+
 export async function getPosBanbanFlavorSoldOut(params: { storeCode: string }) {
   const q = new URLSearchParams()
   q.set('storeCode', String(params.storeCode || '').trim())

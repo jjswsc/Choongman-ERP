@@ -1,9 +1,13 @@
 import 'server-only'
 
+import { resolveCanonicalErpStoreCode } from '@/lib/erp-store-identity'
 import { buildGrabMenuItemId } from '@/lib/grab-menu-item-id'
+import { loadStoreMenuSoldOutMap } from '@/lib/pos-menu-store-sold-out-server'
+import { stripTenantPrefixedStoreCode } from '@/lib/pos-operating-store-code'
 import {
   grabAvailabilityAction,
   grabAvailabilityStateKey,
+  grabBackgroundItemAvailabilityStatus,
   grabItemAvailabilityStatus,
   hasGrabDailySellWindow,
   isGrabInvalidMerchantError,
@@ -77,19 +81,39 @@ function rowToPolicy(row: Record<string, unknown>): PosDeliveryMenuPolicy {
   }
 }
 
+export async function loadPosDeliverySoldOutMenuIds(storeCode: string): Promise<Set<number>> {
+  const stripped = stripTenantPrefixedStoreCode(storeCode)
+  const canonical = stripped
+    ? await resolveCanonicalErpStoreCode(stripped).catch(() => stripped)
+    : ''
+  const codes = [...new Set([stripped, canonical, String(storeCode || '').trim()].filter(Boolean))]
+  const ids = new Set<number>()
+  for (const code of codes) {
+    const load = await loadStoreMenuSoldOutMap(code, { channel: 'delivery' }).catch(() => ({
+      byMenuId: new Map<number, string>(),
+    }))
+    for (const menuId of load.byMenuId.keys()) ids.add(menuId)
+  }
+  return ids
+}
+
 export async function loadGrabMenuPoliciesForStore(storeCode: string): Promise<PosDeliveryMenuPolicy[]> {
-  const code = String(storeCode || '').trim()
+  const raw = String(storeCode || '').trim()
+  const code = raw ? (await resolveCanonicalErpStoreCode(raw).catch(() => raw)) || raw : ''
   if (!code) return []
-  const rows = (await supabaseSelectFilter(
-    'pos_delivery_menu_policies',
-    `store_code=eq.${encodeURIComponent(code)}&app_code=eq.grab`,
-    {
-      limit: 5000,
-      select:
-        'store_code,menu_id,enabled,sort_order,sell_start_time,sell_end_time,stock_qty,sold_out,auto_stop_on_zero',
-    }
-  ).catch(() => [])) as Record<string, unknown>[] | null
-  return (rows || []).map(rowToPolicy).filter((row) => row.menuId > 0)
+  const selectPolicies = async (store: string) =>
+    ((await supabaseSelectFilter(
+      'pos_delivery_menu_policies',
+      `store_code=eq.${encodeURIComponent(store)}&app_code=eq.grab`,
+      {
+        limit: 5000,
+        select:
+          'store_code,menu_id,enabled,sort_order,sell_start_time,sell_end_time,stock_qty,sold_out,auto_stop_on_zero',
+      }
+    ).catch(() => [])) as Record<string, unknown>[] | null) || []
+  let rows = await selectPolicies(code)
+  if (rows.length === 0 && raw && raw !== code) rows = await selectPolicies(raw)
+  return rows.map(rowToPolicy).filter((row) => row.menuId > 0)
 }
 
 async function loadAllGrabMenuPolicies(): Promise<PosDeliveryMenuPolicy[]> {
@@ -362,11 +386,16 @@ export async function syncGrabDeliveryPolicySave(params: {
   const skipStore = shouldSkipGrabItemAvailabilityStore(storeCode)
 
   if (storeCode && Array.isArray(params.next)) {
-    const records = await readRecords(storeCode)
+    const [records, posSoldOutMenuIds] = await Promise.all([
+      readRecords(storeCode),
+      loadPosDeliverySoldOutMenuIds(storeCode),
+    ])
     const work = selectGrabAvailabilityWork({
       previous: params.previous,
       next: params.next,
       records,
+      posSoldOutMenuIds,
+      holdOpenPosSoldOut: true,
     })
     const pushed = await pushGrabItemAvailabilityForStore({
       storeCode,
@@ -419,7 +448,8 @@ export async function syncGrabDeliveryPolicySave(params: {
 function cronWorkForStore(
   policies: PosDeliveryMenuPolicy[],
   records: Record<string, GrabAvailabilityRecord>,
-  now: Date
+  now: Date,
+  posSoldOutMenuIds: Set<number>
 ): {
   push: Array<{ menuId: number; desired: GrabItemAvailability }>
   remember: Array<{ menuId: number; desired: GrabItemAvailability }>
@@ -433,15 +463,17 @@ function cronWorkForStore(
     const id = Math.trunc(Number(key) || 0)
     if (id > 0) ids.add(id)
   }
+  for (const id of posSoldOutMenuIds) ids.add(id)
   const push: Array<{ menuId: number; desired: GrabItemAvailability }> = []
   const remember: Array<{ menuId: number; desired: GrabItemAvailability }> = []
   for (const menuId of ids) {
     const policy = byId.get(menuId)
-    const desired = grabItemAvailabilityStatus(policy, now)
+    const posSoldOut = posSoldOutMenuIds.has(menuId)
     const record = records[String(menuId)] ?? null
+    const desired = grabBackgroundItemAvailabilityStatus(policy, now, { posSoldOut, record })
     const relevant = policy
-      ? hasGrabDailySellWindow(policy) || policy.soldOut || record != null
-      : record != null
+      ? hasGrabDailySellWindow(policy) || policy.soldOut || posSoldOut || record != null
+      : record != null || posSoldOut
     if (!relevant) continue
     const action = grabAvailabilityAction({ desired, record, now, retryFailed: false })
     if (action === 'push') push.push({ menuId, desired })
@@ -464,6 +496,16 @@ export async function runGrabMenuAvailabilityCron(now = new Date()): Promise<{
     list.push(policy)
     byStore.set(policy.storeCode, list)
   }
+  const soldOutStoreRows = (await supabaseSelectFilterAllPages(
+    'pos_menu_store_sold_out',
+    'sold_out_date=not.is.null',
+    { order: 'store_code.asc', select: 'store_code,scope', pageSize: 1000 }
+  ).catch(() => [])) as Array<{ store_code?: string | null; scope?: string | null }>
+  for (const row of soldOutStoreRows) {
+    const code = String(row.store_code || '').trim()
+    if (!code || String(row.scope || '').trim().toLowerCase() === 'store') continue
+    if (!byStore.has(code)) byStore.set(code, [])
+  }
   const storeCodes = [...byStore.keys()].sort((a, b) => a.localeCompare(b))
   let itemsUpdated = 0
   let itemsFailed = 0
@@ -473,8 +515,11 @@ export async function runGrabMenuAvailabilityCron(now = new Date()): Promise<{
 
   for (const storeCode of storeCodes) {
     if (shouldSkipGrabItemAvailabilityStore(storeCode)) {
-      const records = await readRecords(storeCode)
-      const work = cronWorkForStore(byStore.get(storeCode) || [], records, now)
+      const [records, posSoldOutMenuIds] = await Promise.all([
+        readRecords(storeCode),
+        loadPosDeliverySoldOutMenuIds(storeCode),
+      ])
+      const work = cronWorkForStore(byStore.get(storeCode) || [], records, now, posSoldOutMenuIds)
       if (work.push.length === 0 && work.remember.length === 0) continue
       // 제외 매장: PUT 없이 상태만 맞춰 다음 cron에서 다시 안 돈다
       const pushed = await pushGrabItemAvailabilityForStore({
@@ -486,8 +531,11 @@ export async function runGrabMenuAvailabilityCron(now = new Date()): Promise<{
       itemsUpdated += pushed.updated
       continue
     }
-    const records = await readRecords(storeCode)
-    const work = cronWorkForStore(byStore.get(storeCode) || [], records, now)
+    const [records, posSoldOutMenuIds] = await Promise.all([
+      readRecords(storeCode),
+      loadPosDeliverySoldOutMenuIds(storeCode),
+    ])
+    const work = cronWorkForStore(byStore.get(storeCode) || [], records, now, posSoldOutMenuIds)
     const batch = work.push.slice(0, Math.max(0, budget))
     itemsDeferred += Math.max(0, work.push.length - batch.length)
     budget -= batch.length
@@ -519,4 +567,135 @@ export async function runGrabMenuAvailabilityCron(now = new Date()): Promise<{
     itemsDeferred,
     itemErrors,
   }
+}
+
+export type GrabPosItemSyncResult = {
+  skipped: boolean
+  updated: number
+  failed: number
+  errors: string[]
+}
+
+/** POS 품절·Grab 품절 직후 해당 메뉴만 PUT /partner/v1/menu */
+export async function syncGrabItemAvailabilityForStoreMenus(params: {
+  storeCode: string
+  menuIds: number[]
+}): Promise<GrabPosItemSyncResult> {
+  const storeCode = String(params.storeCode || '').trim()
+  const menuIds = [...new Set((params.menuIds || []).map((id) => Math.trunc(Number(id) || 0)).filter((id) => id > 0))]
+  if (!storeCode || menuIds.length === 0) {
+    return { skipped: true, updated: 0, failed: 0, errors: [] }
+  }
+  if (shouldSkipGrabItemAvailabilityStore(storeCode)) {
+    return { skipped: true, updated: 0, failed: 0, errors: [] }
+  }
+  const merchantIDs = await merchantIdsForStore(storeCode)
+  if (merchantIDs.length === 0) {
+    return { skipped: true, updated: 0, failed: 0, errors: [] }
+  }
+  const now = new Date()
+  const [policies, posSoldOutMenuIds, records] = await Promise.all([
+    loadGrabMenuPoliciesForStore(storeCode),
+    loadPosDeliverySoldOutMenuIds(storeCode),
+    readRecords(storeCode),
+  ])
+  const byId = new Map<number, PosDeliveryMenuPolicy>()
+  for (const policy of policies) {
+    if (policy.menuId > 0) byId.set(policy.menuId, policy)
+  }
+  const push: Array<{ menuId: number; desired: GrabItemAvailability }> = []
+  const remember: Array<{ menuId: number; desired: GrabItemAvailability }> = []
+  for (const menuId of menuIds) {
+    const policy = byId.get(menuId)
+    const desired = grabItemAvailabilityStatus(policy, now, {
+      posSoldOut: posSoldOutMenuIds.has(menuId),
+    })
+    const record = records[String(menuId)] ?? null
+    const action = grabAvailabilityAction({ desired, record })
+    if (action === 'push') push.push({ menuId, desired })
+    else if (action === 'remember-available') remember.push({ menuId, desired })
+  }
+  const pushed = await pushGrabItemAvailabilityForStore({
+    storeCode,
+    push,
+    remember,
+    records,
+  })
+  return {
+    skipped: false,
+    updated: pushed.updated,
+    failed: pushed.failed,
+    errors: pushed.errors,
+  }
+}
+
+export type GrabMenuSoldOutStatus = {
+  menuId: number
+  soldOut: boolean
+  enabled: boolean
+  available: boolean
+}
+
+export async function loadGrabMenuSoldOutStatusForStore(storeCode: string): Promise<{
+  grabConnected: boolean
+  items: GrabMenuSoldOutStatus[]
+}> {
+  const raw = String(storeCode || '').trim()
+  if (!raw) return { grabConnected: false, items: [] }
+  const merchantIDs = await merchantIdsForStore(raw)
+  const grabConnected = merchantIDs.length > 0 && !shouldSkipGrabItemAvailabilityStore(raw)
+  const now = new Date()
+  const [policies, posSoldOutMenuIds, records] = await Promise.all([
+    loadGrabMenuPoliciesForStore(raw),
+    loadPosDeliverySoldOutMenuIds(raw),
+    readRecords(raw),
+  ])
+  const items: GrabMenuSoldOutStatus[] = policies.map((policy) => {
+    const record = records[String(policy.menuId)] ?? null
+    const available =
+      grabBackgroundItemAvailabilityStatus(policy, now, {
+        posSoldOut: posSoldOutMenuIds.has(policy.menuId),
+        record,
+      }) === 'AVAILABLE'
+    return {
+      menuId: policy.menuId,
+      soldOut: policy.soldOut === true,
+      enabled: policy.enabled !== false,
+      available,
+    }
+  })
+  return { grabConnected, items }
+}
+
+/** Grab 전용 품절. POS 판매와 분리. 행이 없으면 기본 정책 행을 만든다. */
+export async function setGrabMenusSoldOut(params: {
+  storeCode: string
+  menuIds: number[]
+  soldOut: boolean
+}): Promise<{ updatedIds: number[] }> {
+  const raw = String(params.storeCode || '').trim()
+  const storeCode = raw ? (await resolveCanonicalErpStoreCode(raw).catch(() => raw)) || raw : ''
+  const menuIds = [...new Set((params.menuIds || []).map((id) => Math.trunc(Number(id) || 0)).filter((id) => id > 0))]
+  if (!storeCode || menuIds.length === 0) throw new Error('storeCode and menuIds required')
+
+  const existing = await loadGrabMenuPoliciesForStore(storeCode)
+  const byId = new Map(existing.map((row) => [row.menuId, row]))
+  const rows = menuIds.map((menuId) => {
+    const prev = byId.get(menuId)
+    return {
+      store_code: storeCode,
+      app_code: 'grab',
+      menu_id: menuId,
+      enabled: prev ? prev.enabled !== false : true,
+      sort_order: prev ? Math.trunc(Number(prev.sortOrder) || 0) : 0,
+      sell_start_time: prev?.sellStartTime ?? null,
+      sell_end_time: prev?.sellEndTime ?? null,
+      stock_qty: prev?.stockQty ?? null,
+      sold_out: params.soldOut === true,
+      auto_stop_on_zero: prev ? prev.autoStopOnZero !== false : true,
+      updated_at: new Date().toISOString(),
+    }
+  })
+  await supabaseUpsert('pos_delivery_menu_policies', rows, 'store_code,app_code,menu_id')
+  return { updatedIds: menuIds }
 }

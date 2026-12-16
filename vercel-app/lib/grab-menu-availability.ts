@@ -31,9 +31,27 @@ export function hasGrabDailySellWindow(policy: {
 
 export function grabItemAvailabilityStatus(
   policy: PosDeliveryMenuPolicy | undefined,
-  now = new Date()
+  now = new Date(),
+  opts?: { posSoldOut?: boolean }
 ): GrabItemAvailability {
+  if (opts?.posSoldOut) return 'UNAVAILABLE'
   return isMenuAvailableByDeliveryPolicy(policy, now) ? 'AVAILABLE' : 'UNAVAILABLE'
+}
+
+/**
+ * 배포·cron·관리자 저장용.
+ * POS 전체 중지가 있어도, Grab이 아직 팔리는 기존 품절은 그대로 둔다.
+ * 이미 Grab에서 닫힌 뒤에만 POS 품절을 유지해서 다시 열리지 않게 한다.
+ */
+export function grabBackgroundItemAvailabilityStatus(
+  policy: PosDeliveryMenuPolicy | undefined,
+  now = new Date(),
+  opts?: { posSoldOut?: boolean; record?: GrabAvailabilityRecord | null }
+): GrabItemAvailability {
+  const policyStatus = grabItemAvailabilityStatus(policy, now)
+  if (!opts?.posSoldOut) return policyStatus
+  if (opts.record?.status === 'UNAVAILABLE') return 'UNAVAILABLE'
+  return policyStatus
 }
 
 export function parseGrabAvailabilityRecord(raw: unknown): GrabAvailabilityRecord | null {
@@ -86,11 +104,23 @@ export function selectGrabAvailabilityWork(params: {
   next: PosDeliveryMenuPolicy[]
   records: Record<string, GrabAvailabilityRecord | null | undefined>
   now?: Date
+  /** POS 「전체 중지」 메뉴 — Grab에서도 닫는다 */
+  posSoldOutMenuIds?: Iterable<number>
+  /**
+   * true면 기존에 Grab에서 팔리던 POS 품절은 닫지 않는다.
+   * 관리자 배달운영 저장처럼, 품절을 직접 바꾸지 않은 저장에 쓴다.
+   */
+  holdOpenPosSoldOut?: boolean
 }): {
   push: Array<{ menuId: number; desired: GrabItemAvailability }>
   remember: Array<{ menuId: number; desired: GrabItemAvailability }>
 } {
   const now = params.now ?? new Date()
+  const posSoldOut = new Set<number>()
+  for (const id of params.posSoldOutMenuIds || []) {
+    const menuId = Math.trunc(Number(id) || 0)
+    if (menuId > 0) posSoldOut.add(menuId)
+  }
   const prevById = new Map<number, PosDeliveryMenuPolicy>()
   for (const row of params.previous) {
     if (row.menuId > 0) prevById.set(row.menuId, row)
@@ -103,12 +133,23 @@ export function selectGrabAvailabilityWork(params: {
     const menuId = Math.trunc(Number(policy.menuId) || 0)
     if (menuId <= 0 || seen.has(menuId)) continue
     seen.add(menuId)
-    const desired = grabItemAvailabilityStatus(policy, now)
-    const previousStatus = grabItemAvailabilityStatus(prevById.get(menuId), now)
+    const soldOutOnPos = posSoldOut.has(menuId)
     const record = params.records[String(menuId)] ?? null
+    const desired = params.holdOpenPosSoldOut
+      ? grabBackgroundItemAvailabilityStatus(policy, now, { posSoldOut: soldOutOnPos, record })
+      : grabItemAvailabilityStatus(policy, now, { posSoldOut: soldOutOnPos })
+    const previousStatus = params.holdOpenPosSoldOut
+      ? grabBackgroundItemAvailabilityStatus(prevById.get(menuId), now, {
+          posSoldOut: soldOutOnPos,
+          record,
+        })
+      : grabItemAvailabilityStatus(prevById.get(menuId), now, {
+          posSoldOut: soldOutOnPos,
+        })
     const relevant =
       hasGrabDailySellWindow(policy) ||
       policy.soldOut === true ||
+      soldOutOnPos ||
       record != null ||
       previousStatus !== desired
     if (!relevant) continue

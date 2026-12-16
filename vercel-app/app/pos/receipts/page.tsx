@@ -1,16 +1,13 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { ReceiptsManagementTab } from '@/components/tabs/receipts-management-tab'
-import { navigatePosOfflineAware } from '@/lib/pos-offline-nav'
 import { useT } from '@/lib/i18n'
 import { useLang } from '@/lib/lang-context'
-import { Button } from '@/components/ui/button'
-import { Home, Receipt } from 'lucide-react'
+import { PosManageNavButtons } from '@/components/pos/pos-manage-nav-buttons'
+import { Receipt } from 'lucide-react'
 
 /** POS 영수증 관리 - 오프라인 지원, 조회/인쇄만 (수정 비활성화) */
 export default function PosReceiptsPage() {
-  const router = useRouter()
   const t = useT(useLang().lang)
   return (
     <div className="min-h-0 flex-1 overflow-auto">
@@ -24,17 +21,7 @@ export default function PosReceiptsPage() {
               {t('posReceiptManage') || '영수증 관리'}
             </h1>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-9 shrink-0 gap-1.5"
-            title={t('posHome') || '포스 첫 화면'}
-            onClick={() => navigatePosOfflineAware('/pos', (p) => router.push(p))}
-          >
-            <Home className="h-4 w-4" />
-            <span className="hidden sm:inline">{t('posHome') || '홈'}</span>
-          </Button>
+          <PosManageNavButtons />
         </div>
         <ReceiptsManagementTab offlineAware readOnly />
       </div>

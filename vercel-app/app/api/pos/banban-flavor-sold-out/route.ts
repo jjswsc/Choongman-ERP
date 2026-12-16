@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { triggerGrabMenuNotificationPerStoreCodes } from '@/lib/grab-menu-sync-trigger'
-import { canAccessPosOrder, isOfficeRole } from '@/lib/permissions'
+import { canAccessPosOrder } from '@/lib/permissions'
 import {
   loadStoreBanbanFlavorSoldOut,
   setStoreBanbanFlavorSoldOut,
 } from '@/lib/pos-banban-flavor-store-sold-out-server'
 import { normalizePosMenuSoldOutScope, type PosMenuSoldOutScope } from '@/lib/pos-menu-sold-out'
-import { stripTenantPrefixedStoreCode } from '@/lib/pos-operating-store-code'
+import { resolvePosOwnStoreCode } from '@/lib/pos-own-store-code'
 import { requireAuth } from '@/lib/verify-auth'
 
 function resolveAuthorizedStoreCode(params: {
@@ -14,18 +14,7 @@ function resolveAuthorizedStoreCode(params: {
   authStore: string
   role: string
 }): { storeCode: string } | { error: string; status: number } {
-  const authStore = stripTenantPrefixedStoreCode(params.authStore)
-  const requested = stripTenantPrefixedStoreCode(params.requested) || authStore
-  if (!requested) {
-    return { error: 'storeCode required', status: 400 }
-  }
-  if (!isOfficeRole(params.role) && authStore && requested.toLowerCase() !== authStore.toLowerCase()) {
-    return { error: '다른 매장의 Banban 맛 품절은 변경할 수 없습니다.', status: 403 }
-  }
-  if (!isOfficeRole(params.role) && !authStore) {
-    return { error: 'storeCode required', status: 400 }
-  }
-  return { storeCode: isOfficeRole(params.role) ? requested : authStore || requested }
+  return resolvePosOwnStoreCode(params)
 }
 
 /**

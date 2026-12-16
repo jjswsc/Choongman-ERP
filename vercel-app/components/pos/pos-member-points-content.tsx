@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
-import { Home, Loader2, RefreshCw, Search, Users } from 'lucide-react'
+import { Loader2, RefreshCw, Search, Users } from 'lucide-react'
 import { appAlert, appConfirm } from '@/lib/app-message'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,6 +23,7 @@ import { resolveAttachMemberAfterPayEligibility } from '@/lib/pos-attach-member-
 import { formatMemberPointsDisplay } from '@/lib/member-points-math'
 import { navigatePosOfflineAware } from '@/lib/pos-offline-nav'
 import { canAccessAdmin, isManagerOrFranchiseeRole, isOfficeRole } from '@/lib/permissions'
+import { PosManageNavButtons } from '@/components/pos/pos-manage-nav-buttons'
 import { useOnlineStatus } from '@/lib/offline'
 import { cn } from '@/lib/utils'
 
@@ -297,17 +298,7 @@ export function PosMemberPointsContent() {
               {billsLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
               <span className="hidden sm:inline">{t('posRefresh')}</span>
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-9 gap-1.5"
-              title={t('posHome')}
-              onClick={() => navigatePosOfflineAware('/pos', (p) => router.push(p))}
-            >
-              <Home className="h-4 w-4" />
-              <span className="hidden sm:inline">{t('posHome')}</span>
-            </Button>
+            <PosManageNavButtons />
           </div>
         </div>
 

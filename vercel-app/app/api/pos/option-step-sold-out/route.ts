@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { triggerGrabMenuNotificationPerStoreCodes } from '@/lib/grab-menu-sync-trigger'
-import { canAccessPosOrder, isOfficeRole } from '@/lib/permissions'
-import { stripTenantPrefixedStoreCode } from '@/lib/pos-operating-store-code'
+import { canAccessPosOrder } from '@/lib/permissions'
+import { resolvePosOwnStoreCode } from '@/lib/pos-own-store-code'
 import {
   OPTION_STEP_SOLD_OUT_PART_KEY,
   normalizeOptionStepKey,
@@ -22,19 +22,7 @@ function resolveAuthorizedStoreCode(params: {
   authStore: string
   role: string
 }): { storeCode: string } | { error: string; status: number } {
-  const authStore = stripTenantPrefixedStoreCode(params.authStore)
-  const requested = stripTenantPrefixedStoreCode(params.requested) || authStore
-  if (!requested) {
-    return { error: 'storeCode required', status: 400 }
-  }
-  // 매장 직원은 자기 매장만. 본사는 다른 매장 지정 가능.
-  if (!isOfficeRole(params.role) && authStore && requested.toLowerCase() !== authStore.toLowerCase()) {
-    return { error: '다른 매장의 옵션 품절은 변경할 수 없습니다.', status: 403 }
-  }
-  if (!isOfficeRole(params.role) && !authStore) {
-    return { error: 'storeCode required', status: 400 }
-  }
-  return { storeCode: isOfficeRole(params.role) ? requested : authStore || requested }
+  return resolvePosOwnStoreCode(params)
 }
 
 /**

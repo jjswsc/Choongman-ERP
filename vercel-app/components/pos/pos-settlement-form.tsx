@@ -3,7 +3,7 @@ import { appAlert, appConfirm } from "@/lib/app-message"
 
 import * as React from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Wallet, Save, RotateCw, Printer, ChevronDown, ChevronRight, House } from 'lucide-react'
+import { Wallet, Save, RotateCw, Printer, ChevronDown, ChevronRight, House, ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { adminTabsListRowCn, adminTabsTriggerCn } from '@/lib/admin-tab-styles'
@@ -1683,6 +1683,20 @@ ${footerStamp}
               {t('printBtn') || '인쇄'}
             </Button>
           )}
+          {compact ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-10 gap-1.5"
+              onClick={() => {
+                if (typeof window !== 'undefined' && window.history.length > 1) router.back()
+                else router.push(posHomeHref)
+              }}
+            >
+              <ArrowLeft className="h-4 w-4" />
+              {t('posBack') || '뒤로가기'}
+            </Button>
+          ) : null}
           <Button size="sm" variant="outline" className="h-10 gap-1.5" onClick={() => router.push(posHomeHref)}>
             <House className="h-4 w-4" />
             {t('mobileStoreSalesBackHome') || '홈으로 돌아가기'}
