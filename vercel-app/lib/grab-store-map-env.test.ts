@@ -87,7 +87,25 @@ describe('parseGrabStoreMap merge', () => {
         '3-C63UHBKTG64CLJ',
       ])
     )
-    expect(listAllGrabPortalMerchantIdsFromEnv()).toHaveLength(11)
+    expect(listAllGrabPortalMerchantIdsFromEnv()).toHaveLength(12)
+  })
+
+  it('resolves K-Village partner 1089 to portal merchant and ERP store without env', () => {
+    const prevPortal = process.env.GRAB_PORTAL_MERCHANT_MAP
+    const prevMap = process.env.GRAB_STORE_MAP_JSON
+    delete process.env.GRAB_PORTAL_MERCHANT_MAP
+    delete process.env.GRAB_STORE_MAP_JSON
+    try {
+      expect(resolveGrabMenuNotificationMerchantIDs('1089')).toEqual(['3-C8MWECLVFECTVX'])
+      expect(resolveGrabMenuNotificationMerchantIDs('CM K-Village')).toEqual(['3-C8MWECLVFECTVX'])
+      expect(resolveErpStoreCodeFromGrabMap('1089')).toBe('CM K-Village')
+      expect(resolveErpStoreCodeFromGrabMap('3-C8MWECLVFECTVX')).toBe('CM K-Village')
+    } finally {
+      if (prevPortal === undefined) delete process.env.GRAB_PORTAL_MERCHANT_MAP
+      else process.env.GRAB_PORTAL_MERCHANT_MAP = prevPortal
+      if (prevMap === undefined) delete process.env.GRAB_STORE_MAP_JSON
+      else process.env.GRAB_STORE_MAP_JSON = prevMap
+    }
   })
 
   it('walks map chain to ERP store_code', () => {

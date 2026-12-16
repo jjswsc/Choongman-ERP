@@ -13,7 +13,7 @@ export type GrabPortalMerchantEntry = {
   labelEn: string
 }
 
-/** Choongman Thailand Grab Food — Prod portal map (2026-06) */
+/** Choongman Thailand Grab Food — Prod portal map (2026-06, K-Village 2026-12) */
 export const GRAB_PORTAL_MERCHANT_ENTRIES: GrabPortalMerchantEntry[] = [
   {
     grabMerchantId: '3-C6DWPB4VCKK1GT',
@@ -80,6 +80,12 @@ export const GRAB_PORTAL_MERCHANT_ENTRIES: GrabPortalMerchantEntry[] = [
     partnerMerchantId: '1050',
     erpStoreCode: 'CM The street',
     labelEn: 'The Street Ratchada',
+  },
+  {
+    grabMerchantId: '3-C8MWECLVFECTVX',
+    partnerMerchantId: '1089',
+    erpStoreCode: 'CM K-Village',
+    labelEn: 'K-Village',
   },
 ]
 

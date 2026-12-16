@@ -8,11 +8,12 @@ import { parseGrabPortalMerchantMap } from '@/lib/grab-store-map-env'
 import { resolveGrabMenuNotificationMerchantIDs } from '@/lib/grab-resolve-menu-notification-merchants'
 
 describe('grab-portal-merchant-map-defaults', () => {
-  it('includes 11 prod portal stores', () => {
-    expect(GRAB_PORTAL_MERCHANT_ENTRIES).toHaveLength(11)
+  it('includes 12 prod portal stores', () => {
+    expect(GRAB_PORTAL_MERCHANT_ENTRIES).toHaveLength(12)
     expect(buildGrabPortalMerchantMapDefaults()['3-C72GUGC1VGJDSE']).toBe('1046')
     expect(buildGrabPortalMerchantMapDefaults()['3-C63UHBKTG64CLJ']).toBe('1045')
     expect(buildGrabPortalMerchantMapDefaults()['3-C6DAVNDVSE61VT']).toBe('1048')
+    expect(buildGrabPortalMerchantMapDefaults()['3-C8MWECLVFECTVX']).toBe('1089')
   })
 
   it('resolves all partner IDs to portal merchant IDs without env', () => {
@@ -49,5 +50,6 @@ describe('grab-portal-merchant-map-defaults', () => {
   it('formats comma-separated env line', () => {
     expect(formatGrabPortalMerchantMapEnvValue()).toContain('3-C6DWPB4VCKK1GT=1040')
     expect(formatGrabPortalMerchantMapEnvValue()).toContain('3-C7KJGBUEJND1VX=1050')
+    expect(formatGrabPortalMerchantMapEnvValue()).toContain('3-C8MWECLVFECTVX=1089')
   })
 })
