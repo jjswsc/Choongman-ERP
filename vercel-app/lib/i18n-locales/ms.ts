@@ -303,6 +303,7 @@ export const I18N_BASE_MS = {
     'Padam entri tunai kecil ini? Jurnal berkaitan (dan hutang jika ada) akan dialih keluar.',
   pettyDeleted: 'Dipadam.',
   pettySaveFail: 'Pemprosesan imej resit gagal',
+  pettyReceiptUnsupported: 'Format gambar ini tidak boleh dibuka. Simpan sebagai JPG atau PNG, kemudian muat naik semula.',
   pettyAddFail: 'Pendaftaran gagal',
   msg_upload_fail: 'Muat naik gagal',
   store_check_saved: 'Disimpan.',

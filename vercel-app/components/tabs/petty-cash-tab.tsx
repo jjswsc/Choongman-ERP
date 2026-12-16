@@ -69,6 +69,7 @@ import {
   type UnlinkedBankWithdrawalForPetty,
 } from "@/lib/api-client"
 import { formatBankAccountLabel } from "@/lib/bank-account-display"
+import { UNSUPPORTED_IMAGE_ERROR } from "@/lib/image-data-url"
 import { compressImageForUpload } from "@/lib/utils"
 import { ExpenseDocumentAttachPanel } from "@/components/erp/expense-document-attach-panel"
 import { suggestAccountSubjectId } from "@/lib/expense-ocr-suggestions"
@@ -78,6 +79,11 @@ import {
   accountingResultTheadRowCn,
 } from "@/lib/accounting-result-ui"
 import { ImageViewerWithRotate } from "@/components/ui/image-viewer-with-rotate"
+
+function pettyReceiptFailMessage(err: unknown, t: (key: string) => string): string {
+  if (err instanceof Error && err.message === UNSUPPORTED_IMAGE_ERROR) return t("pettyReceiptUnsupported")
+  return t("pettySaveFail")
+}
 import { ListPaginationBar } from "@/components/list-pagination-bar"
 import { findStaffForScheduleSlotName, type StaffRowForScheduleMatch } from "@/lib/employee-display-name"
 import {
@@ -806,7 +812,7 @@ export function PettyCashTab({
         receiptUrl = await compressImageForUpload(addReceiptFile)
       } catch (err) {
         console.error("compressImage:", err)
-        await appAlert(t("pettySaveFail"))
+        await appAlert(pettyReceiptFailMessage(err, t))
         setAddSaving(false)
         return
       }
@@ -952,7 +958,7 @@ export function PettyCashTab({
         receiptUrl = await compressImageForUpload(editReceiptFile)
       } catch (err) {
         console.error("compressImage:", err)
-        await appAlert(t("pettySaveFail"))
+        await appAlert(pettyReceiptFailMessage(err, t))
         setEditSaving(false)
         return
       }
@@ -2349,11 +2355,12 @@ ${rows.map((row, ri) => {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           onClick={() => setReceiptModalUrl(null)}
         >
-          <div className="relative max-w-[90vw] max-h-[85vh]" onClick={(e) => e.stopPropagation()}>
+          <div className="relative w-max max-w-[92vw]" onClick={(e) => e.stopPropagation()}>
             <ImageViewerWithRotate
               src={receiptModalUrl}
               alt={t("pettyColReceipt")}
-              imgClassName="max-w-full max-h-[80vh] rounded-lg object-contain"
+              imgClassName="rounded-lg object-contain"
+              loadErrorLabel={t("imageLoadError")}
               rotateLeftLabel={t("imageRotateLeft") || "반시계"}
               rotateRightLabel={t("imageRotateRight") || "시계"}
             />

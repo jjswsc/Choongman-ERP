@@ -503,6 +503,7 @@ export const I18N_BASE_KO = {
   pettyDeleteConfirm: '이 패티캐시 내역을 삭제하시겠습니까? 연결된 분개·미지급(해당 시)도 함께 제거됩니다.',
   pettyDeleted: '삭제되었습니다.',
   pettySaveFail: '영수증 이미지 처리 실패',
+  pettyReceiptUnsupported: '이 사진 형식은 열 수 없습니다. JPG 또는 PNG로 저장한 뒤 다시 올려 주세요.',
   pettyYear: '연도',
   pettyYearMonth: '연월',
   pettySearchByMonth: '월별',

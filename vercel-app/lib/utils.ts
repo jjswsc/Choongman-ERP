@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
+import { normalizeFallbackImageDataUrl, UNSUPPORTED_IMAGE_ERROR } from '@/lib/image-data-url'
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -111,9 +112,12 @@ export function compressImageForUpload(file: File, maxWidth = 1024, quality = 0.
     })
 
   const drawCompressed = (source: CanvasImageSource, width: number, height: number): string => {
-    const canvas = document.createElement('canvas')
     let w = width
     let h = height
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w < 2 || h < 2) {
+      throw new Error('Image size invalid')
+    }
+    const canvas = document.createElement('canvas')
     if (w > maxWidth || h > maxWidth) {
       if (w > h) {
         h = Math.round((h * maxWidth) / w)
@@ -138,7 +142,7 @@ export function compressImageForUpload(file: File, maxWidth = 1024, quality = 0.
         const url = URL.createObjectURL(file)
         img.onload = () => {
           try {
-            const dataUrl = drawCompressed(img, img.width, img.height)
+            const dataUrl = drawCompressed(img, img.naturalWidth || img.width, img.naturalHeight || img.height)
             resolve(dataUrl)
           } catch (e) {
             reject(e)
@@ -160,7 +164,17 @@ export function compressImageForUpload(file: File, maxWidth = 1024, quality = 0.
     if (typeof createImageBitmap !== 'function') {
       throw new Error('createImageBitmap not supported')
     }
-    const bmp = await withTimeout(createImageBitmap(file), timeoutMs, 'bitmap-decode')
+    let bmp: ImageBitmap
+    try {
+      bmp = await withTimeout(
+        createImageBitmap(file, { imageOrientation: 'from-image' }),
+        timeoutMs,
+        'bitmap-decode'
+      )
+    } catch (e) {
+      if (e instanceof Error && /timeout/.test(e.message)) throw e
+      bmp = await withTimeout(createImageBitmap(file), timeoutMs, 'bitmap-decode')
+    }
     try {
       return drawCompressed(bmp, bmp.width, bmp.height)
     } finally {
@@ -181,8 +195,13 @@ export function compressImageForUpload(file: File, maxWidth = 1024, quality = 0.
         const reader = new FileReader()
         reader.onload = () => {
           const result = reader.result
-          if (typeof result === 'string' && result.startsWith('data:')) resolve(result)
-          else reject(new Error('FileReader failed'))
+          if (typeof result !== 'string' || !result.startsWith('data:')) {
+            reject(new Error('FileReader failed'))
+            return
+          }
+          const normalized = normalizeFallbackImageDataUrl(result)
+          if (!normalized) reject(new Error(UNSUPPORTED_IMAGE_ERROR))
+          else resolve(normalized)
         }
         reader.onerror = () => reject(new Error('FileReader error'))
         reader.readAsDataURL(file)

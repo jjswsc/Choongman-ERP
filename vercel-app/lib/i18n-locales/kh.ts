@@ -303,6 +303,7 @@ export const I18N_BASE_KH = {
   pettyDeleteConfirm: 'លុបកំណត់ត្រាប្រាក់តូចនេះឬ? ការកត់ត្រាពាក់ព័ន្ធនឹងត្រូវដកចេញផងដែរ។',
   pettyDeleted: 'បានលុប។',
   pettySaveFail: 'ដំណើរការរូបភាពបង្កាន់ដៃបរាជ័យ',
+  pettyReceiptUnsupported: 'មិនអាចបើកទម្រង់រូបនេះបានទេ។ សូមរក្សាទុកជា JPG ឬ PNG រួចផ្ទុកឡើងម្តងទៀត។',
   pettyAddFail: 'ការចុះឈ្មោះបរាជ័យ',
   msg_upload_fail: 'ផ្ទុកឡើងបរាជ័យ',
   store_check_saved: 'រក្សាទុករួចរាល់។',

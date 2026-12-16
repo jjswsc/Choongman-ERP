@@ -495,6 +495,7 @@ Only matters the employee must handle personally on a working day:
   pettyDeleteConfirm: 'Delete this petty cash entry? Related journal entries (and payables if any) will be removed.',
   pettyDeleted: 'Deleted.',
   pettySaveFail: 'Receipt image processing failed',
+  pettyReceiptUnsupported: 'This photo format cannot be opened. Save it as JPG or PNG, then upload again.',
   pettyYear: 'Year',
   pettyYearMonth: 'Year-Month',
   pettySearchByMonth: 'By month',

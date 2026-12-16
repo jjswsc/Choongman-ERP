@@ -304,6 +304,7 @@ export const I18N_BASE_VI = {
     'Xóa mục quỹ nhỏ này? Các bút toán liên quan (và phải trả nếu có) cũng sẽ bị xóa.',
   pettyDeleted: 'Đã xóa.',
   pettySaveFail: 'Xử lý ảnh hóa đơn thất bại',
+  pettyReceiptUnsupported: 'Không mở được định dạng ảnh này. Hãy lưu thành JPG hoặc PNG rồi tải lên lại.',
   pettyAddFail: 'Đăng ký thất bại',
   msg_upload_fail: 'Tải lên thất bại',
   store_check_saved: 'Đã lưu.',
