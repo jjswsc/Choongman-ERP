@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { partitionWorkLogRowsForDate } from "./work-log-dedupe"
+import {
+  finishedWorkLogContinuesPrevious,
+  partitionWorkLogRowsForDate,
+} from "./work-log-dedupe"
 
 describe("partitionWorkLogRowsForDate", () => {
   it("puts same-day 100% / Finish into finish", () => {
@@ -113,5 +116,124 @@ describe("partitionWorkLogRowsForDate", () => {
     )
     expect(out.finish.map((x) => x.id)).toEqual(["fin"])
     expect(out.continueItems).toEqual([])
+  })
+
+  it("hides a carried task when today finish continues that text", () => {
+    const out = partitionWorkLogRowsForDate(
+      [
+        {
+          id: "today-done",
+          log_date: "2026-12-16",
+          content: "เรียนรู้ระบบ ERP ให้ดีๆแพ",
+          progress: 100,
+          status: "Finish",
+        },
+        {
+          id: "past-cont",
+          log_date: "2026-12-10",
+          content: "เรียนรู้ระบบ ERP",
+          progress: 61,
+          status: "Continue",
+        },
+      ],
+      "2026-12-16"
+    )
+    expect(out.finish.map((x) => x.id)).toEqual(["today-done"])
+    expect(out.continueItems).toEqual([])
+  })
+
+  it("hides same-day carry when the finished text continues it", () => {
+    const out = partitionWorkLogRowsForDate(
+      [
+        {
+          id: "fin",
+          log_date: "2026-12-16",
+          content: "เรียนรู้ระบบ ERP ให้ดีๆแพ",
+          progress: 100,
+          status: "Finish",
+        },
+        {
+          id: "cont",
+          log_date: "2026-12-16",
+          content: "เรียนรู้ระบบ ERP",
+          progress: 61,
+          status: "Continue",
+        },
+      ],
+      "2026-12-16"
+    )
+    expect(out.finish.map((x) => x.id)).toEqual(["fin"])
+    expect(out.continueItems).toEqual([])
+  })
+
+  it("keeps the longer finish when both the short and continued text are done the same day", () => {
+    const out = partitionWorkLogRowsForDate(
+      [
+        {
+          id: "short",
+          log_date: "2026-12-16",
+          content: "เรียนรู้ระบบ ERP",
+          progress: 100,
+          status: "Finish",
+        },
+        {
+          id: "long",
+          log_date: "2026-12-16",
+          content: "เรียนรู้ระบบ ERP ให้ดีๆแพ",
+          progress: 100,
+          status: "Finish",
+        },
+      ],
+      "2026-12-16"
+    )
+    expect(out.finish.map((x) => x.id)).toEqual(["long"])
+  })
+
+  it("still shows the carry on a day before the continued finish", () => {
+    const out = partitionWorkLogRowsForDate(
+      [
+        {
+          id: "later-done",
+          log_date: "2026-12-16",
+          content: "เรียนรู้ระบบ ERP ให้ดีๆแพ",
+          progress: 100,
+          status: "Finish",
+        },
+        {
+          id: "past-cont",
+          log_date: "2026-12-10",
+          content: "เรียนรู้ระบบ ERP",
+          progress: 61,
+          status: "Continue",
+        },
+      ],
+      "2026-12-10"
+    )
+    expect(out.continueItems.map((x) => x.id)).toEqual(["past-cont"])
+    expect(out.finish).toEqual([])
+  })
+
+  it("does not treat a glued longer word as the same task", () => {
+    expect(finishedWorkLogContinuesPrevious("check stock", "check stockroom daily")).toBe(false)
+    const out = partitionWorkLogRowsForDate(
+      [
+        {
+          id: "fin",
+          log_date: "2026-12-16",
+          content: "check stockroom daily",
+          progress: 100,
+          status: "Finish",
+        },
+        {
+          id: "cont",
+          log_date: "2026-12-10",
+          content: "check stock",
+          progress: 40,
+          status: "Continue",
+        },
+      ],
+      "2026-12-16"
+    )
+    expect(out.continueItems.map((x) => x.id)).toEqual(["cont"])
   })
 })

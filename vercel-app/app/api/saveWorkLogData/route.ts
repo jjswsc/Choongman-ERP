@@ -8,6 +8,7 @@ import {
 import { workLogStoredNameFromEmployeeMaster } from '@/lib/work-log-name'
 import { resolveWorkLogEmployeeById } from '@/lib/work-log-name-server'
 import {
+  finishedWorkLogContinuesPrevious,
   isEphemeralWorkLogId,
   normalizeWorkLogContent,
   workLogContentKey,
@@ -258,7 +259,7 @@ export async function POST(req: NextRequest) {
       )
       savedIds.push({ id: rowId, content })
 
-      // 완료 저장 시 같은 내용의 옛 Continue 가 다시 งานค้าง 로 끌려오지 않게 정리
+      // 완료 저장 시 같은 문장·이어 쓴 옛 Continue 가 งานโอน으로 다시 뜨지 않게 정리
       if (status === 'Finish' && normalizeWorkLogContent(content)) {
         const siblingParts = ['status=eq.Continue']
         if (savedEmployeeId != null) {
@@ -270,13 +271,19 @@ export async function POST(req: NextRequest) {
         try {
           const siblings = ((await supabaseSelectFilter('work_logs', siblingFilter, {
             limit: 100,
-            select: 'id,content',
-          })) || []) as { id?: string; content?: string }[]
+            order: 'log_date.desc',
+            select: 'id,content,log_date',
+          })) || []) as { id?: string; content?: string; log_date?: string | null }[]
           const doneKey = workLogContentKey(content)
           for (const sib of siblings) {
             const sibId = String(sib.id || '').trim()
             if (!sibId || sibId === rowId) continue
-            if (workLogContentKey(String(sib.content || '')) !== doneKey) continue
+            const sibDate = String(sib.log_date || '').slice(0, 10)
+            if (sibDate && sibDate > date) continue
+            const sibContent = String(sib.content || '')
+            const same = workLogContentKey(sibContent) === doneKey
+            const continued = finishedWorkLogContinuesPrevious(sibContent, content)
+            if (!same && !continued) continue
             await upsertWorkLogRow(
               sibId,
               { status: 'Finish', progress: 100 },
