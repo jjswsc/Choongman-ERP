@@ -179,10 +179,6 @@ export function EmployeeEvalListTab({ stores, onEditInEvalTab }: EmployeeEvalLis
   }
 
   React.useEffect(() => {
-    if (lang === "ko") {
-      setTransMap({})
-      return
-    }
     const texts: string[] = []
     if (detailRow) {
       if (detailRow.memo && detailRow.memo.trim()) texts.push(detailRow.memo.trim())

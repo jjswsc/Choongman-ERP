@@ -46,9 +46,9 @@ import {
   saveComplaintLog,
   updateComplaintLog,
   uploadComplaintPhoto,
-  translateTexts,
   type ComplaintLogItem,
 } from "@/lib/api-client"
+import { useTranslatedTextMap } from "@/lib/use-ui-translate"
 import {
   Dialog,
   DialogContent,
@@ -150,7 +150,6 @@ export function AdminComplaints() {
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null)
   const [viewMemberId, setViewMemberId] = useState<number | null>(null)
   const [viewSourceChannel, setViewSourceChannel] = useState("")
-  const [transMap, setTransMap] = useState<Record<string, string>>({})
 
   const writerName = auth?.user || auth?.store || ""
   const isManager = isManagerRole(auth?.role || "")
@@ -202,33 +201,16 @@ export function AdminComplaints() {
     }))
   }, [writerName, editId])
 
-  useEffect(() => {
-    if (lang === "ko") {
-      setTransMap({})
-      return
-    }
-    const texts = [...new Set(
+  const complaintTexts = useMemo(
+    () =>
       listData.flatMap((item) =>
-        [item.customer, item.title, item.content, item.menu, item.action].filter((s): s is string => Boolean(s && String(s).trim()))
-      )
-    )]
-    if (texts.length === 0) {
-      setTransMap({})
-      return
-    }
-    let cancelled = false
-    translateTexts(texts, lang)
-      .then((translated) => {
-        if (cancelled) return
-        const map: Record<string, string> = {}
-        texts.forEach((txt, i) => { map[txt] = translated[i] ?? txt })
-        setTransMap(map)
-      })
-      .catch(() => setTransMap({}))
-    return () => { cancelled = true }
-  }, [listData, lang])
-
-  const getTrans = (text: string) => (text && transMap[text]) || text || ""
+        [item.customer, item.title, item.content, item.menu, item.action].filter(
+          (s): s is string => Boolean(s && String(s).trim())
+        )
+      ),
+    [listData]
+  )
+  const getTrans = useTranslatedTextMap(complaintTexts, lang, { force: true })
   const tr = (val: string | undefined, keyMap: Record<string, string>) =>
     val && keyMap[val] ? t(keyMap[val] as never) : (val || "-")
 
