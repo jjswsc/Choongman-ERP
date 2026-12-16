@@ -222,6 +222,19 @@ export function isGrabPromoConsumerListPriceAsSaleEnabled(): boolean {
 }
 
 /**
+ * 캠페인 API는 ongoing인데 주문·손님앱에 할인이 안 붙는 매장.
+ * 전역은 정가+fixPrice 취소선을 유지하고, 이 매장만 item.price를 할인가로 보낸다.
+ * K-Village 2026-12-16: fixPrice 111이 ongoing인데 결제는 정가 139/159, merchantFundPromo=0.
+ */
+const GRAB_PROMO_SALE_LIST_PRICE_MERCHANT_IDS = new Set(['3-C8MWECLVFECTVX'])
+
+export function shouldUseGrabPromoSaleListPriceForMerchant(
+  merchantID: string | null | undefined
+): boolean {
+  return GRAB_PROMO_SALE_LIST_PRICE_MERCHANT_IDS.has(String(merchantID || '').trim())
+}
+
+/**
  * 캠페인 타입. env 미지정 시 listPrice=sale 이면 fixPrice(이중 % 할인 방지).
  * 명시: `GRAB_PROMO_CAMPAIGN_DISCOUNT_TYPE=percentage|fixPrice`.
  */
@@ -268,9 +281,11 @@ export function resolveGrabPromoMenuItemPriceMinor(params: {
   showCutPrice: boolean
   regularMinor: number
   saleMinor: number
+  /** 매장 단위로 할인가를 item.price에 강제 (캠페인이 손님앱·주문에 안 붙는 매장) */
+  forceSaleListPrice?: boolean
 }): number {
   if (!params.showCutPrice) return params.regularMinor
-  if (isGrabPromoConsumerListPriceAsSaleEnabled()) {
+  if (params.forceSaleListPrice || isGrabPromoConsumerListPriceAsSaleEnabled()) {
     return Math.max(1, Math.round(params.saleMinor))
   }
   return Math.max(1, Math.round(params.regularMinor))
@@ -862,12 +877,14 @@ async function pushGrabMenuRecordForCutTarget(
   const regularMinor = Math.max(1, Math.round(cut.regularPrice * 100))
   const saleMinor = Math.max(1, Math.round(cut.salePrice * 100))
   if (regularMinor <= saleMinor) return false
+  const forceSaleListPrice = shouldUseGrabPromoSaleListPriceForMerchant(merchantID)
   const listMinor = resolveGrabPromoMenuItemPriceMinor({
     showCutPrice: true,
     regularMinor,
     saleMinor,
+    forceSaleListPrice,
   })
-  const pushAdvanced = shouldSendGrabPromoSaleAdvancedPricing(true)
+  const pushAdvanced = forceSaleListPrice || shouldSendGrabPromoSaleAdvancedPricing(true)
   const payload: {
     merchantID: string
     field: 'ITEM'

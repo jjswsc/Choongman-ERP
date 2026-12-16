@@ -8,6 +8,7 @@ import {
   resolveGrabMenuSalePriceMajor,
   shouldOmitGrabPromoAdvancedPricingForMenu,
   shouldSendGrabPromoSaleAdvancedPricing,
+  shouldUseGrabPromoSaleListPriceForMerchant,
 } from '@/lib/grab-promo-target-price-campaign'
 import { getBanbanFlavorMenuList, isBanbanMenu } from '@/lib/pos-banban-utils'
 import { supabaseSelectAllPages, supabaseSelectFilter } from '@/lib/supabase-server'
@@ -1224,10 +1225,12 @@ export async function buildGrabMenuFromPos(params: {
         promoCut,
       })
       const grabSalePriceMinor = Math.max(1, toMinorUnit(grabSalePriceMajor))
+      const forceSaleListPrice = shouldUseGrabPromoSaleListPriceForMerchant(params.merchantID)
       const grabListPriceMinor = resolveGrabPromoMenuItemPriceMinor({
         showCutPrice: !!promoCut?.showCutPrice,
         regularMinor: grabRegularPriceMinor,
         saleMinor: grabSalePriceMinor,
+        forceSaleListPrice,
       })
       /**
        * percentage 캠페인은 정가(item.price) 기준 % 할인으로 취소선(정가→할인가)을 만든다.
@@ -1235,10 +1238,14 @@ export async function buildGrabMenuFromPos(params: {
        * 캠페인 할인 결과와 같아져 상쇄된다 → 취소선·정상가 사라지고 할인가만 노출.
        * 따라서 percentage 전략에서는 advancedPricing을 생략하고 캠페인이 단독으로 할인을 만든다.
        */
-      const omitPromoAdvanced = shouldOmitGrabPromoAdvancedPricingForMenu(!!promoCut?.showCutPrice)
+      const omitPromoAdvanced = forceSaleListPrice
+        ? false
+        : shouldOmitGrabPromoAdvancedPricingForMenu(!!promoCut?.showCutPrice)
       const includeAdvancedPricing =
         !omitPromoAdvanced &&
-        shouldSendGrabPromoSaleAdvancedPricing(!!promoCut?.showCutPrice) &&
+        (forceSaleListPrice
+          ? !!promoCut?.showCutPrice
+          : shouldSendGrabPromoSaleAdvancedPricing(!!promoCut?.showCutPrice)) &&
         !isGrabAdvancedPricingExplicitlyDisabled()
       const policyImageUrl = String(policy?.imageUrl ?? '').trim()
       const photoUrl = isValidPhotoUrl(policyImageUrl)
