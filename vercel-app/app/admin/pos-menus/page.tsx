@@ -4472,7 +4472,8 @@ export default function PosMenusPage() {
           </div>
           </div>
 
-          {/* Table */}
+          {/* 매장 선택과 목록은 오른쪽 한 칸. 형제로 두면 lg 2열에서 목록이 360px 왼쪽 칸으로 내려간다. */}
+          <div className="min-w-0 space-y-4">
           {canSearchAllStores ? (
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-sm font-medium">{t("store") || "매장"}</span>
@@ -4536,6 +4537,7 @@ export default function PosMenusPage() {
             deletingMenuId={deletingMenuId}
           />
           )}
+          </div>
         </div>
           </TabsContent>
           <TabsContent value="optionsConfig" className={adminTabsContentCn}>
