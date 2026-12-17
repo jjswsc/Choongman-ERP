@@ -162,6 +162,10 @@ export const I18N_BASE_TH = {
   msg_order_pause_permission_required:
     'การตั้งค่าหยุดสั่งซื้อชั่วคราวต่อรายการสินค้า — ใช้ได้เฉพาะสำนักงานหรือฝ่ายโลจิสติกส์',
   orderHistoryEmpty: 'ไม่มีประวัติ',
+  orderSummaryMore: '+{n} รายการ',
+  orderSummaryEmpty: 'ไม่มีรายการ',
+  listPageRange: '{from}–{to} / {total} รายการ',
+  listPageEmpty: '0 รายการ',
   useHistoryEmpty: 'ไม่มีประวัติการใช้งาน',
   useUsedBy: 'ใช้โดย',
   searchPeriod: 'ค้นหาช่วง',
@@ -416,6 +420,7 @@ export const I18N_BASE_TH = {
   scheduleDetail: 'บันทึกรายวัน',
   scheduleStatusNormal: 'ปกติ', scheduleStatusLate: 'สาย', scheduleStatusAbsent: 'ขาด', scheduleStatusHoliday: 'หยุด', scheduleStatusLeave: 'ลางาน',
   visitTitle: 'เยี่ยมสาขา', visitSub: 'บันทึกกิจกรรมสนับสนุนและฝึกอบรม', visitStore: 'สาขาที่เยี่ยม', visitStorePlaceholder: 'เลือกสาขา',
+  visitQrHelp: 'สแกน QR ลงเวลาของสาขาตอนเริ่มและจบการเยี่ยมครับ',
   visitPurpose: 'วัตถุประสงค์', visitPurposeInspect: 'ตรวจสอบ', visitPurposeTraining: 'ฝึกอบรม', visitPurposeUrgent: 'สนับสนุนด่วน', visitPurposeMeeting: 'ประชุม', visitPurposeDelivery: 'จัดส่งสินค้า', visitPurposeEtc: 'อื่นๆ', visitPurposeEtcLabel: 'มูลเหตุอื่นๆ (ไม่บังคับ)', visitPurposeEtcPlaceholder: 'ใส่มูลเหตุ (ไม่บังคับ)',
   visitStart: 'เริ่มเยี่ยม', visitEnd: 'สิ้นสุดเยี่ยม', visitForceStart: 'เริ่มเยี่ยม', visitForceEnd: 'สิ้นสุดเยี่ยม', visitSupporting: 'กำลังเยี่ยม', todayVisitLog: 'บันทึกวันนี้', visitLogEmpty: 'ไม่มีบันทึก', visitErrSelectStore: 'เลือกสาขา', visitOfficeOnly: 'เฉพาะ HQ',     visitType: 'ประเภท', visitDuration: 'ระยะเวลา',
   visitStoreRequired: 'ต้องมีสาขาและผู้ใช้', visitInvalidType: 'ประเภทการเยี่ยมไม่ถูกต้อง', visitLocationTooFar: 'ตำแหน่งไม่เหมาะสม! ห่างจากสาขาเกิน 999ม. (ระยะทาง: {m}ม.)', visitComplete: 'เยี่ยมเสร็จ!', visitCompleteWithDuration: 'เยี่ยมเสร็จ! ({min} นาที)', visitServerError: 'ข้อผิดพลาดเซิร์ฟเวอร์',

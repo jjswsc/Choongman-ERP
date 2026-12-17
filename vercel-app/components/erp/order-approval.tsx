@@ -35,6 +35,7 @@ import { useStoreList, getAdminOrders, getAppData, processOrderDecision, updateO
 import { sanitizeCartLineRemarks } from "@/lib/outbound-order-line-match"
 import { parsePurchaseDrillNav } from "@/lib/income-statement-purchase-drill-nav"
 import { OrderApprovalDetailPanel } from "@/components/erp/order-approval-detail-panel"
+import { formatOrderItemSummary } from "@/lib/order-summary-label"
 import { AdminFilterBar, AdminFilterField } from "@/components/erp/admin-filter-bar"
 import { LogisticsEmptyState, LogisticsTableSkeleton } from "@/components/erp/logistics-ui"
 import { ADMIN_BADGE_BASE_CN, ADMIN_BADGE_WARNING_CN, ADMIN_BADGE_SUCCESS_CN, ADMIN_BADGE_DANGER_CN, ADMIN_BADGE_NEUTRAL_CN, ADMIN_NUMERIC_CN } from "@/lib/admin-ui-standards"
@@ -623,7 +624,7 @@ export function OrderApproval() {
                     <span className="text-xs text-muted-foreground">{order.deliveryDate}</span>
                     <span className="text-xs font-semibold text-foreground">{order.store}</span>
                     <span className="text-xs text-muted-foreground truncate">{order.userName || "-"}</span>
-                    <span className="text-xs text-muted-foreground truncate">{order.summary}</span>
+                    <span className="text-xs text-muted-foreground truncate">{formatOrderItemSummary(t, order)}</span>
                     <span className={cn("text-sm font-bold text-primary text-right", ADMIN_NUMERIC_CN)}>
                       {order.totalAmount.toLocaleString()} ฿
                     </span>
@@ -698,7 +699,7 @@ export function OrderApproval() {
                       <div className="flex min-w-0 flex-1 items-start justify-between gap-2">
                       <div className="min-w-0 space-y-1">
                         <p className="text-sm font-semibold text-foreground">{order.store}</p>
-                        <p className="truncate text-[11px] text-muted-foreground">{order.summary}</p>
+                        <p className="truncate text-[11px] text-muted-foreground">{formatOrderItemSummary(t, order)}</p>
                         <p className={cn("text-[11px] tabular-nums text-muted-foreground", ADMIN_NUMERIC_CN)}>
                           {order.orderDate} · #{order.id}
                         </p>

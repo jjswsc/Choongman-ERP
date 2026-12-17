@@ -175,6 +175,10 @@ export const I18N_BASE_EN = {
   msg_order_pause_permission_required:
     'Only head office or logistics staff can change the “pause store ordering” setting for an item.',
   orderHistoryEmpty: 'No order history.',
+  orderSummaryMore: '+{n} more',
+  orderSummaryEmpty: 'No items',
+  listPageRange: '{from}–{to} / {total}',
+  listPageEmpty: '0',
   useHistoryEmpty: 'No usage history.',
   useUsedBy: 'Used by',
   searchPeriod: 'Search Period',

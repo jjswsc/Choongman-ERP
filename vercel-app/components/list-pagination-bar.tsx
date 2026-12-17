@@ -1,6 +1,8 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
+import { useT } from "@/lib/i18n"
+import { useLang } from "@/lib/lang-context"
 import { cn } from "@/lib/utils"
 
 export function ListPaginationBar({
@@ -24,6 +26,15 @@ export function ListPaginationBar({
   const canNext = safePage < totalPages
   const from = total === 0 ? 0 : (safePage - 1) * pageSize + 1
   const to = Math.min(safePage * pageSize, total)
+  const { lang } = useLang()
+  const t = useT(lang)
+  const rangeLabel =
+    total === 0
+      ? t("listPageEmpty")
+      : t("listPageRange")
+          .replace("{from}", String(from))
+          .replace("{to}", String(to))
+          .replace("{total}", String(total))
 
   return (
     <div
@@ -32,9 +43,7 @@ export function ListPaginationBar({
         className
       )}
     >
-      <span className="text-xs text-muted-foreground">
-        {total === 0 ? "0건" : `${from}–${to} / ${total}건`}
-      </span>
+      <span className="text-xs text-muted-foreground">{rangeLabel}</span>
       <div className="flex items-center justify-end gap-1">
         <Button
           type="button"
@@ -44,7 +53,7 @@ export function ListPaginationBar({
           disabled={disabled || !canPrev}
           onClick={() => onPageChange(safePage - 1)}
         >
-          이전
+          {t("btnPrev")}
         </Button>
         <span className="px-2 text-xs text-muted-foreground tabular-nums">
           {safePage} / {totalPages}
@@ -57,7 +66,7 @@ export function ListPaginationBar({
           disabled={disabled || !canNext}
           onClick={() => onPageChange(safePage + 1)}
         >
-          다음
+          {t("btnNext")}
         </Button>
       </div>
     </div>

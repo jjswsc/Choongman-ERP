@@ -45,6 +45,7 @@ import { cn, compressImageForUpload } from "@/lib/utils"
 import { Minus, Plus, ShoppingCart, Trash2, Package, ClipboardList, Info } from "lucide-react"
 import { ImageViewerWithRotate } from "@/components/ui/image-viewer-with-rotate"
 import { ListPaginationBar } from "@/components/list-pagination-bar"
+import { formatOrderItemSummary, formatOutboundLocationLabel } from "@/lib/order-summary-label"
 
 function todayStr() {
   return getBangkokTodayDateString()
@@ -1015,7 +1016,7 @@ export function OrderTab({
                                 </Badge>
                               )}
                             </div>
-                            <div className="text-sm text-muted-foreground">{o.summary}</div>
+                            <div className="text-sm text-muted-foreground">{formatOrderItemSummary(t, o)}</div>
                           </div>
                           <span className="shrink-0 font-bold text-primary">{o.total} ฿</span>
                         </div>
@@ -1027,7 +1028,7 @@ export function OrderTab({
                               const items = o.items || []
                               const byLocation = new Map<string, typeof items>()
                               for (const it of items) {
-                                const loc = it.outboundLocation || "(Unspecified)"
+                                const loc = String(it.outboundLocation || "").trim() || "(미지정)"
                                 if (!byLocation.has(loc)) byLocation.set(loc, [])
                                 byLocation.get(loc)!.push(it)
                               }
@@ -1036,7 +1037,7 @@ export function OrderTab({
                               return groups.map(([loc, locItems]) => (
                                 <div key={loc} className="space-y-1.5">
                                   <div className="text-xs font-semibold text-primary/90 border-b border-border/60 pb-1">
-                                    {t("outWhWarehouseCol") || "Outbound Location"}: {loc}
+                                    {t("outWhWarehouseCol") || "Outbound Location"}: {formatOutboundLocationLabel(t, loc)}
                                     {(o.deliveryDatesByOutbound?.[loc] || o.deliveryDate) && (
                                       <span className="ml-1.5 text-muted-foreground font-normal">
                                         · {t("deliveryDate")} {(o.deliveryDatesByOutbound?.[loc] || o.deliveryDate)}

@@ -1,6 +1,13 @@
-/** 직급별 일일 일정표 — ko · en · th · mm · la · kh · vi · ms (이력 탭은 전 언어, 나머지는 mm 이하가 en) */
+/** 직급별 일일 일정표 — ko · en · th 전체. mm · la · kh · vi · ms 는 모바일 일정표 문구 + 이력 탭, 관리 화면 나머지는 en */
 
 import { DAILY_PLAN_HISTORY_I18N_BY_LANG } from "@/lib/i18n-daily-plan-history"
+import {
+  DAILY_PLAN_MOBILE_KH,
+  DAILY_PLAN_MOBILE_LA,
+  DAILY_PLAN_MOBILE_MM,
+  DAILY_PLAN_MOBILE_MS,
+  DAILY_PLAN_MOBILE_VI,
+} from "@/lib/i18n-daily-plan-mobile"
 
 const KO = {
   tabDailyPlan: '일정표',
@@ -1146,9 +1153,9 @@ export const DAILY_PLAN_I18N_BY_LANG: Record<string, Record<string, string>> = {
   ko: I18N_DAILY_PLAN_KO,
   en: I18N_DAILY_PLAN_EN,
   th: I18N_DAILY_PLAN_TH,
-  mm: { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.mm },
-  la: { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.la },
-  kh: { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.kh },
-  vi: { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.vi },
-  ms: { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.ms },
+  mm: { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.mm, ...DAILY_PLAN_MOBILE_MM },
+  la: { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.la, ...DAILY_PLAN_MOBILE_LA },
+  kh: { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.kh, ...DAILY_PLAN_MOBILE_KH },
+  vi: { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.vi, ...DAILY_PLAN_MOBILE_VI },
+  ms: { ...EN, ...DAILY_PLAN_HISTORY_I18N_BY_LANG.ms, ...DAILY_PLAN_MOBILE_MS },
 }
