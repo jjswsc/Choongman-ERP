@@ -12,6 +12,7 @@ import {
   isEphemeralWorkLogId,
   normalizeWorkLogContent,
   workLogContentKey,
+  workLogContentsAreSameTask,
 } from '@/lib/work-log-dedupe'
 import { tryVerifyBearerFromRequest } from '@/lib/verify-auth'
 import { workLogActorFromAuth, writeWorkLogAudit } from '@/lib/work-log-audit'
@@ -198,7 +199,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const savedIds: { id: string; content: string }[] = []
+    const savedIds: { id: string; content: string; status: string }[] = []
 
     for (let idx = 0; idx < logs.length; idx++) {
       const item = logs[idx]
@@ -257,43 +258,46 @@ export async function POST(req: NextRequest) {
         },
         tenantScope
       )
-      savedIds.push({ id: rowId, content })
+      savedIds.push({ id: rowId, content, status })
+    }
 
-      // 완료 저장 시 같은 문장·이어 쓴 옛 Continue 가 งานโอน으로 다시 뜨지 않게 정리
-      if (status === 'Finish' && normalizeWorkLogContent(content)) {
-        const siblingParts = ['status=eq.Continue']
-        if (savedEmployeeId != null) {
-          siblingParts.push(`employee_id=eq.${savedEmployeeId}`)
-        } else {
-          siblingParts.push(`name=eq.${encodeURIComponent(savedName)}`)
+    // 저장본과 같은 업무의 옛 Continue(문장 동일·이어 쓰기·중간 수정)는 다시 งานโอน으로 올리지 않는다.
+    const savedWithContent = savedIds.filter((row) => normalizeWorkLogContent(row.content))
+    if (savedWithContent.length > 0) {
+      const winnerIds = new Set(savedWithContent.map((row) => row.id))
+      const siblingParts = ['status=eq.Continue']
+      if (savedEmployeeId != null) {
+        siblingParts.push(`employee_id=eq.${savedEmployeeId}`)
+      } else {
+        siblingParts.push(`name=eq.${encodeURIComponent(savedName)}`)
+      }
+      const siblingFilter = appendSaasTenantFilter(siblingParts.join('&'), tenantScope, 'work_logs')
+      try {
+        const siblings = ((await supabaseSelectFilter('work_logs', siblingFilter, {
+          limit: 100,
+          order: 'log_date.desc',
+          select: 'id,content,log_date',
+        })) || []) as { id?: string; content?: string; log_date?: string | null }[]
+        for (const sib of siblings) {
+          const sibId = String(sib.id || '').trim()
+          if (!sibId || winnerIds.has(sibId)) continue
+          const sibDate = String(sib.log_date || '').slice(0, 10)
+          if (sibDate && sibDate > date) continue
+          const sibContent = String(sib.content || '')
+          const match = savedWithContent.find((row) => workLogContentsAreSameTask(sibContent, row.content))
+          if (!match) continue
+          const same = workLogContentKey(sibContent) === workLogContentKey(match.content)
+          const continued = finishedWorkLogContinuesPrevious(sibContent, match.content)
+          const patch =
+            match.status === 'Finish' && (same || continued)
+              ? { status: 'Finish', progress: 100 }
+              : sibDate && sibDate < date
+                ? { status: 'Carry Over' }
+                : { status: 'Superseded' }
+          await upsertWorkLogRow(sibId, patch, { id: sibId }, tenantScope)
         }
-        const siblingFilter = appendSaasTenantFilter(siblingParts.join('&'), tenantScope, 'work_logs')
-        try {
-          const siblings = ((await supabaseSelectFilter('work_logs', siblingFilter, {
-            limit: 100,
-            order: 'log_date.desc',
-            select: 'id,content,log_date',
-          })) || []) as { id?: string; content?: string; log_date?: string | null }[]
-          const doneKey = workLogContentKey(content)
-          for (const sib of siblings) {
-            const sibId = String(sib.id || '').trim()
-            if (!sibId || sibId === rowId) continue
-            const sibDate = String(sib.log_date || '').slice(0, 10)
-            if (sibDate && sibDate > date) continue
-            const sibContent = String(sib.content || '')
-            const same = workLogContentKey(sibContent) === doneKey
-            const continued = finishedWorkLogContinuesPrevious(sibContent, content)
-            if (!same && !continued) continue
-            await upsertWorkLogRow(
-              sibId,
-              { status: 'Finish', progress: 100 },
-              { id: sibId },
-              tenantScope
-            )
-          }
-        } catch (e) {
-          console.warn('saveWorkLogData: close sibling Continue skipped', e)
-        }
+      } catch (e) {
+        console.warn('saveWorkLogData: close sibling Continue skipped', e)
       }
     }
 

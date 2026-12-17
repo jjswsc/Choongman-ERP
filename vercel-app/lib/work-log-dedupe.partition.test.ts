@@ -2,7 +2,18 @@ import { describe, expect, it } from "vitest"
 import {
   finishedWorkLogContinuesPrevious,
   partitionWorkLogRowsForDate,
+  workLogContentsAreSameTask,
 } from "./work-log-dedupe"
+
+const DAILY_BEFORE = `งานที่ทำทุกๆวัน
+- ดึง Statement มาบันทึกค่าใช้จ่ายลงระบบ ERP และเชื่อมค่าใช้จ่าย ของสาขาSILOM,Ekkamai,Future,The Street
+- อัพเดท Sales Cash ของสาขา Silom,Ekkamai,Future,The Street
+- ลงทะเบียนค่าใช้จ่ายใน ERP และทำรายการในระบบ K-BIZ`
+
+const DAILY_AFTER = `งานที่ทำทุกๆวัน
+- ดึง Statement มาบันทึกค่าใช้จ่ายลงระบบ ERP และเชื่อมค่าใช้จ่าย ของสาขาSILOM,Ekkamai,Future,The Street,K-Village
+- อัพเดท Sales Cash ของสาขา Silom,Ekkamai,Future,The Street,K-Village
+- ลงทะเบียนค่าใช้จ่ายใน ERP และทำรายการในระบบ K-BIZ`
 
 describe("partitionWorkLogRowsForDate", () => {
   it("puts same-day 100% / Finish into finish", () => {
@@ -235,5 +246,54 @@ describe("partitionWorkLogRowsForDate", () => {
       "2026-12-16"
     )
     expect(out.continueItems.map((x) => x.id)).toEqual(["cont"])
+  })
+
+  it("keeps only the edited carry when a branch name was inserted", () => {
+    expect(workLogContentsAreSameTask(DAILY_BEFORE, DAILY_AFTER)).toBe(true)
+    const out = partitionWorkLogRowsForDate(
+      [
+        {
+          id: "after",
+          log_date: "2026-12-17",
+          content: DAILY_AFTER,
+          progress: 28,
+          status: "Continue",
+          manager_comment: "⚡ 이월됨 (2026-12-16 부터)",
+        },
+        {
+          id: "before",
+          log_date: "2026-12-10",
+          content: DAILY_BEFORE,
+          progress: 19,
+          status: "Continue",
+        },
+      ],
+      "2026-12-17"
+    )
+    expect(out.continueItems.map((x) => x.id)).toEqual(["after"])
+    expect(out.continueItems[0]?.progress).toBe(28)
+  })
+
+  it("keeps two carried tasks when the text is actually different", () => {
+    const out = partitionWorkLogRowsForDate(
+      [
+        {
+          id: "daily",
+          log_date: "2026-12-17",
+          content: DAILY_AFTER,
+          progress: 28,
+          status: "Continue",
+        },
+        {
+          id: "headcount",
+          log_date: "2026-12-10",
+          content: "จำนวนพนักงานที่ต้องการทั้งหมด\nSilom\nEkkamai\nThe Street",
+          progress: 31,
+          status: "Continue",
+        },
+      ],
+      "2026-12-17"
+    )
+    expect(out.continueItems.map((x) => x.id).sort()).toEqual(["daily", "headcount"])
   })
 })
