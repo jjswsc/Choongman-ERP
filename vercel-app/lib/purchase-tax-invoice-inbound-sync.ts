@@ -198,7 +198,7 @@ export async function syncPurchaseTaxInvoiceFromInboundBatch(
         inboundBatchId: id,
         attachmentUrls: photo ? [photo] : [],
       },
-      { actor, allowOverwriteManual: false }
+      { actor, allowOverwriteManual: false, preserveLateClaimMonth: true }
     )
     return 'upserted'
   } catch (e) {

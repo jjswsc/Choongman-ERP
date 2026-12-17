@@ -29,6 +29,8 @@ import {
   serializeAttachmentUrls,
   sortPurchaseTaxInvoicesForRegister,
   resolvePurchaseTaxMonth,
+  purchaseTaxCanRelocateClaimMonth,
+  purchaseTaxPreservedClaimMonth,
   validatePurchaseTaxInvoiceInput,
   type PurchaseTaxInvoiceInput,
   type PurchaseTaxInvoiceRow,
@@ -350,9 +352,46 @@ export async function deletePurchaseTaxInvoiceVatLedger(ptiId: number): Promise<
   }
 }
 
+function inputPreservingClaimMonth(
+  input: PurchaseTaxInvoiceInput,
+  existing: PurchaseTaxInvoiceRow,
+  preserveLateClaimMonth?: boolean
+): PurchaseTaxInvoiceInput {
+  if (!preserveLateClaimMonth) return input
+  const taxMonth = purchaseTaxPreservedClaimMonth({
+    existingTaxMonth: existing.taxMonth,
+    existingDocDate: existing.docDate,
+    incomingTaxMonth: input.taxMonth,
+  })
+  return taxMonth ? { ...input, taxMonth } : input
+}
+
+async function updateExistingPurchaseTaxInvoice(
+  id: number,
+  input: PurchaseTaxInvoiceInput,
+  actor: string
+): Promise<PurchaseTaxInvoiceRow> {
+  const status = await ledgerFilingStatusForPti(id)
+  if (status === 'submitted') throw new PurchaseTaxInvoiceSubmittedError()
+  await supabaseUpdate('purchase_tax_invoices', id, toDbPayload(input, actor, id))
+  const rows = (await supabaseSelectFilter('purchase_tax_invoices', `id=eq.${id}`, {
+    select: SELECT_COLS,
+    limit: 1,
+  })) as DbRow[] | null
+  const mapped = mapDbRow(rows?.[0] || {})
+  if (!mapped) throw new Error('PURCHASE_TAX_INVOICE_UPDATE_FAILED')
+  await syncPurchaseTaxInvoiceVatLedger(mapped)
+  return mapped
+}
+
 export async function upsertPurchaseTaxInvoice(
   input: PurchaseTaxInvoiceInput,
-  opts?: { actor?: string; existingId?: number; allowOverwriteManual?: boolean }
+  opts?: {
+    actor?: string
+    existingId?: number
+    allowOverwriteManual?: boolean
+    preserveLateClaimMonth?: boolean
+  }
 ): Promise<PurchaseTaxInvoiceRow> {
   const actor = String(opts?.actor || 'system').trim() || 'system'
   const err = validatePurchaseTaxInvoiceInput(input)
@@ -360,17 +399,15 @@ export async function upsertPurchaseTaxInvoice(
 
   const existingId = Math.floor(Number(opts?.existingId) || 0)
   if (existingId > 0) {
-    const status = await ledgerFilingStatusForPti(existingId)
-    if (status === 'submitted') throw new PurchaseTaxInvoiceSubmittedError()
-    await supabaseUpdate('purchase_tax_invoices', existingId, toDbPayload(input, actor, existingId))
     const rows = (await supabaseSelectFilter('purchase_tax_invoices', `id=eq.${existingId}`, {
       select: SELECT_COLS,
       limit: 1,
     })) as DbRow[] | null
-    const mapped = mapDbRow(rows?.[0] || {})
-    if (!mapped) throw new Error('PURCHASE_TAX_INVOICE_UPDATE_FAILED')
-    await syncPurchaseTaxInvoiceVatLedger(mapped)
-    return mapped
+    const existing = mapDbRow(rows?.[0] || {})
+    const next = existing
+      ? inputPreservingClaimMonth(input, existing, opts?.preserveLateClaimMonth)
+      : input
+    return updateExistingPurchaseTaxInvoice(existingId, next, actor)
   }
 
   const dup = await findByDedupe(input.buyerTaxId, input.invoiceNo, input.sellerTaxId)
@@ -378,35 +415,21 @@ export async function upsertPurchaseTaxInvoice(
     const sameBatch =
       input.inboundBatchId && dup.inboundBatchId && Number(dup.inboundBatchId) === Number(input.inboundBatchId)
     const inboundUpdatingInbound = input.source === 'inbound_batch' && dup.source === 'inbound_batch' && sameBatch
-    if (!inboundUpdatingInbound && !opts?.allowOverwriteManual) {
+    const lateClaimRelocate = purchaseTaxCanRelocateClaimMonth({
+      existingTaxMonth: dup.taxMonth,
+      incomingTaxMonth: input.taxMonth,
+    })
+    if (!inboundUpdatingInbound && !opts?.allowOverwriteManual && !lateClaimRelocate) {
       throw new PurchaseTaxInvoiceDuplicateError(dup.id)
     }
-    const status = await ledgerFilingStatusForPti(dup.id)
-    if (status === 'submitted') throw new PurchaseTaxInvoiceSubmittedError()
-    await supabaseUpdate('purchase_tax_invoices', dup.id, toDbPayload(input, actor, dup.id))
-    const rows = (await supabaseSelectFilter('purchase_tax_invoices', `id=eq.${dup.id}`, {
-      select: SELECT_COLS,
-      limit: 1,
-    })) as DbRow[] | null
-    const mapped = mapDbRow(rows?.[0] || {})
-    if (!mapped) throw new Error('PURCHASE_TAX_INVOICE_UPDATE_FAILED')
-    await syncPurchaseTaxInvoiceVatLedger(mapped)
-    return mapped
+    const next = inputPreservingClaimMonth(input, dup, opts?.preserveLateClaimMonth)
+    return updateExistingPurchaseTaxInvoice(dup.id, next, actor)
   }
 
   const byBatch = input.inboundBatchId ? await findByInboundBatchId(input.inboundBatchId) : null
   if (byBatch) {
-    const status = await ledgerFilingStatusForPti(byBatch.id)
-    if (status === 'submitted') throw new PurchaseTaxInvoiceSubmittedError()
-    await supabaseUpdate('purchase_tax_invoices', byBatch.id, toDbPayload(input, actor, byBatch.id))
-    const rows = (await supabaseSelectFilter('purchase_tax_invoices', `id=eq.${byBatch.id}`, {
-      select: SELECT_COLS,
-      limit: 1,
-    })) as DbRow[] | null
-    const mapped = mapDbRow(rows?.[0] || {})
-    if (!mapped) throw new Error('PURCHASE_TAX_INVOICE_UPDATE_FAILED')
-    await syncPurchaseTaxInvoiceVatLedger(mapped)
-    return mapped
+    const next = inputPreservingClaimMonth(input, byBatch, opts?.preserveLateClaimMonth)
+    return updateExistingPurchaseTaxInvoice(byBatch.id, next, actor)
   }
 
   const inserted = (await supabaseInsert('purchase_tax_invoices', toDbPayload(input, actor))) as DbRow[] | null

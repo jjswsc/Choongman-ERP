@@ -94,6 +94,37 @@ export function resolvePurchaseTaxMonth(input: {
   return taxMonthFromDocDate(input.docDate)
 }
 
+function yearMonthOrEmpty(raw: unknown): string {
+  const ym = String(raw || '').trim().slice(0, 7)
+  return /^\d{4}-\d{2}$/.test(ym) ? ym : ''
+}
+
+/** 이미 등록된 ใบกำกับ을 다른 신고 월로 옮길 수 있는지(ยื่นข้ามเดือน). */
+export function purchaseTaxCanRelocateClaimMonth(opts: {
+  existingTaxMonth?: string | null
+  incomingTaxMonth?: string | null
+}): boolean {
+  const incoming = yearMonthOrEmpty(opts.incomingTaxMonth)
+  const existing = yearMonthOrEmpty(opts.existingTaxMonth)
+  return Boolean(incoming && existing && incoming !== existing)
+}
+
+/**
+ * 입고 동기화처럼 taxMonth를 안 넘길 때, 이미 ยื่นข้ามเดือน 된 신고 월을 유지한다.
+ * 명시 override가 있으면 그대로 쓴다.
+ */
+export function purchaseTaxPreservedClaimMonth(opts: {
+  existingTaxMonth?: string | null
+  existingDocDate?: string | null
+  incomingTaxMonth?: string | null
+}): string | undefined {
+  const incoming = yearMonthOrEmpty(opts.incomingTaxMonth)
+  if (incoming) return incoming
+  const existing = yearMonthOrEmpty(opts.existingTaxMonth)
+  if (existing && purchaseTaxDocMonthMismatch(opts.existingDocDate, existing)) return existing
+  return undefined
+}
+
 /**
  * 검수 행이 어느 신고 월로 묶일지.
  * claimInFilingMonth면 조회(신고) 월 — 발행일이 이전이어도 PP.30 그 달에 합산.

@@ -1315,6 +1315,8 @@ export function TaxFilingPurchaseTaxInvoicesTab({
         parts.push(tr(t, "ptiSaveSwitchedMonth", { month: viewMonth }))
         setSaveNotice(parts.join(" "))
         onFilingYearMonthChange?.(viewMonth)
+        queryRef.current = { from: viewMonth, to: viewMonth }
+        await load(viewMonth, viewMonth)
         return
       }
       setSaveNotice(parts.join(" "))

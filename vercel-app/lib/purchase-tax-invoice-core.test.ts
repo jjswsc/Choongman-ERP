@@ -16,6 +16,8 @@ import {
   partitionPurchaseTaxReviewForSave,
   purchaseTaxEffectiveClaimMonth,
   resolvePurchaseTaxMonth,
+  purchaseTaxCanRelocateClaimMonth,
+  purchaseTaxPreservedClaimMonth,
   purchaseTaxReviewRowsInScanOrder,
   sortPurchaseTaxInvoicesForRegister,
   purchaseTaxInvoiceDedupeKey,
@@ -177,6 +179,40 @@ describe('purchase tax invoice helpers', () => {
     expect(taxMonthFromDocDate('2026-07-31')).toBe('2026-07')
     expect(resolvePurchaseTaxMonth({ docDate: '2026-07-17' })).toBe('2026-07')
     expect(resolvePurchaseTaxMonth({ docDate: '2026-07-17', taxMonth: '2026-10' })).toBe('2026-10')
+  })
+
+  it('relocates an already registered invoice when late-claim month differs', () => {
+    expect(
+      purchaseTaxCanRelocateClaimMonth({ existingTaxMonth: '2026-10', incomingTaxMonth: '2026-11' })
+    ).toBe(true)
+    expect(
+      purchaseTaxCanRelocateClaimMonth({ existingTaxMonth: '2026-11', incomingTaxMonth: '2026-11' })
+    ).toBe(false)
+    expect(purchaseTaxCanRelocateClaimMonth({ existingTaxMonth: '2026-10', incomingTaxMonth: '' })).toBe(
+      false
+    )
+  })
+
+  it('keeps a late-claimed tax month when inbound sync omits taxMonth', () => {
+    expect(
+      purchaseTaxPreservedClaimMonth({
+        existingTaxMonth: '2026-11',
+        existingDocDate: '2026-10-18',
+      })
+    ).toBe('2026-11')
+    expect(
+      purchaseTaxPreservedClaimMonth({
+        existingTaxMonth: '2026-10',
+        existingDocDate: '2026-10-18',
+      })
+    ).toBeUndefined()
+    expect(
+      purchaseTaxPreservedClaimMonth({
+        existingTaxMonth: '2026-10',
+        existingDocDate: '2026-10-18',
+        incomingTaxMonth: '2026-11',
+      })
+    ).toBe('2026-11')
   })
 
   it('claims other-month rows into the filing month when claimInFilingMonth is set', () => {
