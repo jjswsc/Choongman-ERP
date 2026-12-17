@@ -193,6 +193,33 @@ export async function getGrabPromoCampaigns(params: { storeCode?: string; mercha
   }>
 }
 
+export async function syncGrabPromoCampaigns(params: { merchantIDs: string[] }) {
+  const merchantIDs = params.merchantIDs.map((id) => String(id || '').trim()).filter(Boolean)
+  const res = await apiFetchWithOffline('/api/grab/updateMenuNotification', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      merchantIDs,
+      syncPromoTargetPriceCampaigns: true,
+      forcePromoCampaignResync: false,
+    }),
+  })
+  return res.json() as Promise<{
+    success: boolean
+    message?: string
+    promoCampaignSyncResults?: Record<
+      string,
+      | {
+          created?: number
+          updated?: number
+          skipped?: number
+          campaignErrors?: Array<{ promoId?: number; error?: string }>
+        }
+      | { error: string }
+    >
+  }>
+}
+
 export async function cancelGrabPromoCampaign(params: { merchantID: string; campaignId: string }) {
   const res = await apiFetchWithOffline('/api/grab/cancelPromoCampaign', {
     method: 'POST',

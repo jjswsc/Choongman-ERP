@@ -3133,7 +3133,14 @@ export const I18N_POS_EN: Record<string, string> = {
     posGrabCampaignsTitle: 'Grab campaigns',
     posGrabCampaignsLoad: 'Load',
     posGrabCampaignsHint:
-      'Grab Partner Campaign list. Zero rows is normal when using menu-price sync only — use ERP promos and Grab item IDs below. Copy Campaign ID when present.',
+      'Grab promo campaigns for this store. If none are listed, or the sale price is wrong, press Sync campaigns. Ongoing campaigns keep their start time, and Grab reloads the menu. Copy a Campaign ID when Grab asks for one.',
+    posGrabCampaignsSync: 'Sync campaigns',
+    posGrabCampaignsSyncing: 'Syncing...',
+    posGrabCampaignsSyncConfirm:
+      'Create or update Grab promo campaigns for this store. Ongoing campaigns keep their start time. Grab will reload the menu.',
+    posGrabCampaignsSyncDone: 'Campaigns synced. Created {{created}} · Updated {{updated}} · Unchanged {{skipped}}',
+    posGrabCampaignsSyncFailed: 'Could not sync campaigns.',
+    posGrabCampaignsSyncNoMerchant: 'This store has no linked Grab merchant.',
     posGrabCampaignsEmpty: 'No Grab campaigns found.',
     posGrabCampaignName: 'Campaign',
     posGrabCampaignState: 'State',

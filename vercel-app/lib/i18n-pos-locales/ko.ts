@@ -3258,7 +3258,14 @@ export const I18N_POS_KO: Record<string, string> = {
     posGrabCampaignsTitle: 'Grab 캠페인 현황',
     posGrabCampaignsLoad: '조회',
     posGrabCampaignsHint:
-      'Grab Partner Campaign 목록입니다. Campaign API를 쓰지 않는 운영 모드면 0건이 정상이며, 아래 ERP 프로모·Grab item ID로 답변하세요. Campaign ID가 있으면 복사해 Grab에 전달합니다.',
+      '이 매장의 Grab 프로모 캠페인입니다. 없거나 할인가가 안 맞으면 「캠페인 반영」을 누르세요. 진행 중인 캠페인은 시작 시각을 유지하고, Grab이 메뉴를 다시 받습니다. Campaign ID가 필요하면 복사하세요.',
+    posGrabCampaignsSync: '캠페인 반영',
+    posGrabCampaignsSyncing: '반영 중...',
+    posGrabCampaignsSyncConfirm:
+      '이 매장의 Grab 프로모 캠페인을 만들거나 갱신합니다. 이미 진행 중인 캠페인은 시작 시각을 유지합니다. Grab이 메뉴를 다시 받습니다.',
+    posGrabCampaignsSyncDone: '캠페인을 반영했습니다. 생성 {{created}} · 갱신 {{updated}} · 유지 {{skipped}}',
+    posGrabCampaignsSyncFailed: '캠페인을 반영하지 못했습니다.',
+    posGrabCampaignsSyncNoMerchant: '이 매장에 연결된 Grab 매장이 없습니다.',
     posGrabCampaignsEmpty: '조회된 Grab 캠페인이 없습니다.',
     posGrabCampaignName: '캠페인',
     posGrabCampaignState: '상태',

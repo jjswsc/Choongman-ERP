@@ -222,16 +222,18 @@ export function isGrabPromoConsumerListPriceAsSaleEnabled(): boolean {
 }
 
 /**
- * 캠페인 API는 ongoing인데 주문·손님앱에 할인이 안 붙는 매장.
- * 전역은 정가+fixPrice 취소선을 유지하고, 이 매장만 item.price를 할인가로 보낸다.
- * K-Village 2026-12-16: fixPrice 111이 ongoing인데 결제는 정가 139/159, merchantFundPromo=0.
+ * 메뉴 가격을 할인가로 덮어 둔 매장.
+ * Grab은 fixPrice가 현재 item price보다 낮을 때만 캠페인을 만든다.
+ * 할인가와 같으면 `Fix price should not exceed item price`로 거절되고 취소선도 없다.
+ * 캠페인 반영 직전에 item.price와 배달 advanced를 정가로 되돌려 다른 매장과 같이 맞춘다.
+ * K-Village 2026-12-17: 111로 덮은 뒤 캠페인 5개가 사라짐.
  */
-const GRAB_PROMO_SALE_LIST_PRICE_MERCHANT_IDS = new Set(['3-C8MWECLVFECTVX'])
+const GRAB_PROMO_RESET_LIST_PRICE_MERCHANT_IDS = new Set(['3-C8MWECLVFECTVX'])
 
-export function shouldUseGrabPromoSaleListPriceForMerchant(
+export function shouldResetGrabPromoListPriceForMerchant(
   merchantID: string | null | undefined
 ): boolean {
-  return GRAB_PROMO_SALE_LIST_PRICE_MERCHANT_IDS.has(String(merchantID || '').trim())
+  return GRAB_PROMO_RESET_LIST_PRICE_MERCHANT_IDS.has(String(merchantID || '').trim())
 }
 
 /**
@@ -281,11 +283,9 @@ export function resolveGrabPromoMenuItemPriceMinor(params: {
   showCutPrice: boolean
   regularMinor: number
   saleMinor: number
-  /** 매장 단위로 할인가를 item.price에 강제 (캠페인이 손님앱·주문에 안 붙는 매장) */
-  forceSaleListPrice?: boolean
 }): number {
   if (!params.showCutPrice) return params.regularMinor
-  if (params.forceSaleListPrice || isGrabPromoConsumerListPriceAsSaleEnabled()) {
+  if (isGrabPromoConsumerListPriceAsSaleEnabled()) {
     return Math.max(1, Math.round(params.saleMinor))
   }
   return Math.max(1, Math.round(params.regularMinor))
@@ -877,14 +877,13 @@ async function pushGrabMenuRecordForCutTarget(
   const regularMinor = Math.max(1, Math.round(cut.regularPrice * 100))
   const saleMinor = Math.max(1, Math.round(cut.salePrice * 100))
   if (regularMinor <= saleMinor) return false
-  const forceSaleListPrice = shouldUseGrabPromoSaleListPriceForMerchant(merchantID)
   const listMinor = resolveGrabPromoMenuItemPriceMinor({
     showCutPrice: true,
     regularMinor,
     saleMinor,
-    forceSaleListPrice,
   })
-  const pushAdvanced = forceSaleListPrice || shouldSendGrabPromoSaleAdvancedPricing(true)
+  const pushAdvanced = shouldSendGrabPromoSaleAdvancedPricing(true)
+  const resetListPrice = shouldResetGrabPromoListPriceForMerchant(merchantID)
   const payload: {
     merchantID: string
     field: 'ITEM'
@@ -901,6 +900,11 @@ async function pushGrabMenuRecordForCutTarget(
     payload.advancedPricings = GRAB_DELIVERY_ON_APP_PRICING_KEYS.map((key) => ({
       key,
       price: saleMinor,
+    }))
+  } else if (resetListPrice) {
+    payload.advancedPricings = GRAB_DELIVERY_ON_APP_PRICING_KEYS.map((key) => ({
+      key,
+      price: listMinor,
     }))
   }
   await grabUpdateMenuRecord(payload)

@@ -33,6 +33,7 @@ import {
   getNextPosMenuCode,
   savePosDeliveryAppPolicies,
   getGrabPromoCampaigns,
+  syncGrabPromoCampaigns,
   cancelGrabPromoCampaign,
   type GrabErpPromoForCampaignLookup,
   type GrabPromoCampaign,
@@ -563,6 +564,7 @@ export default function PosMenusPage() {
   } | null>(null)
   const [grabCampaignCopiedId, setGrabCampaignCopiedId] = React.useState<string | null>(null)
   const [grabCampaignCancellingId, setGrabCampaignCancellingId] = React.useState<string | null>(null)
+  const [grabCampaignsSyncing, setGrabCampaignsSyncing] = React.useState(false)
 
   const resolveNewOptionChannelPayload = React.useCallback(() => {
     const hall = Number(newOptionModifier) || 0
@@ -4082,6 +4084,86 @@ export default function PosMenusPage() {
     }
   }, [deliveryOpsStoreCode, t])
 
+  const handleSyncGrabCampaigns = React.useCallback(async () => {
+    const storeCode = String(deliveryOpsStoreCode || "").trim()
+    if (!storeCode) {
+      await appAlert(t("posDeliveryOpsStoreRequired") || "매장을 먼저 선택해 주세요.")
+      return
+    }
+    const ok = await appConfirm(
+      t("posGrabCampaignsSyncConfirm") ||
+        "이 매장의 Grab 프로모 캠페인을 만들거나 갱신합니다. 이미 진행 중인 캠페인은 시작 시각을 유지합니다. Grab이 메뉴를 다시 받습니다."
+    )
+    if (!ok) return
+    setGrabCampaignsSyncing(true)
+    try {
+      let merchantIDs = grabCampaignsMeta?.merchantIDs ?? []
+      let suppressed = grabCampaignsMeta?.campaignsSuppressed === true
+      if (merchantIDs.length === 0) {
+        const loaded = await getGrabPromoCampaigns({ storeCode })
+        merchantIDs = loaded.resolvedMerchantIDs ?? []
+        suppressed = loaded.campaignsSuppressed === true
+      }
+      if (suppressed) {
+        await appAlert(
+          t("posGrabCampaignsSuppressedBanner") ||
+            "운영 모드: Grab Campaign API 미사용 — 할인은 메뉴 가격(Menu sync)만 반영. Campaign ID 없음이 정상입니다."
+        )
+        return
+      }
+      if (merchantIDs.length === 0) {
+        await appAlert(
+          t("posGrabCampaignsSyncNoMerchant") || "이 매장에 연결된 Grab 매장이 없습니다."
+        )
+        return
+      }
+      const res = await syncGrabPromoCampaigns({ merchantIDs })
+      if (res?.success === false) {
+        await appAlert(
+          t("posGrabCampaignsSyncFailed") || "캠페인을 반영하지 못했습니다."
+        )
+        return
+      }
+      let created = 0
+      let updated = 0
+      let skipped = 0
+      const errors: string[] = []
+      for (const value of Object.values(res.promoCampaignSyncResults ?? {})) {
+        if (!value || typeof value !== "object") continue
+        if ("error" in value && value.error) {
+          errors.push(String(value.error))
+          continue
+        }
+        if (!("created" in value)) continue
+        created += Number(value.created || 0)
+        updated += Number(value.updated || 0)
+        skipped += Number(value.skipped || 0)
+        for (const err of value.campaignErrors ?? []) {
+          if (err?.error) errors.push(String(err.error))
+        }
+      }
+      if (errors.length > 0 && created + updated === 0) {
+        const detail = errors[0].replace(/\s+/g, " ").slice(0, 180)
+        await appAlert(
+          `${t("posGrabCampaignsSyncFailed") || "캠페인을 반영하지 못했습니다."}\n${detail}`
+        )
+      } else {
+        await appAlert(
+          (t("posGrabCampaignsSyncDone") ||
+            "캠페인을 반영했습니다. 생성 {{created}} · 갱신 {{updated}} · 유지 {{skipped}}")
+            .replace("{{created}}", String(created))
+            .replace("{{updated}}", String(updated))
+            .replace("{{skipped}}", String(skipped))
+        )
+      }
+      await handleLoadGrabCampaigns()
+    } catch (e) {
+      await appAlert(translateApiMessage(String(e ?? "sync_failed"), t))
+    } finally {
+      setGrabCampaignsSyncing(false)
+    }
+  }, [deliveryOpsStoreCode, grabCampaignsMeta, handleLoadGrabCampaigns, t])
+
   const handleCopyGrabCampaignId = React.useCallback(async (id: string) => {
     const value = String(id || "").trim()
     if (!value) return
@@ -4925,6 +5007,8 @@ export default function PosMenusPage() {
                 <PosGrabCampaignsPanel
                   t={t}
                   handleLoadGrabCampaigns={handleLoadGrabCampaigns}
+                  handleSyncGrabCampaigns={handleSyncGrabCampaigns}
+                  grabCampaignsSyncing={grabCampaignsSyncing}
                   grabCampaignsLoading={grabCampaignsLoading}
                   deliveryOpsStoreCode={deliveryOpsStoreCode}
                   grabCampaignsMeta={grabCampaignsMeta}

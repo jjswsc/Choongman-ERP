@@ -9,6 +9,8 @@ import type { GrabErpPromoForCampaignLookup, GrabPromoCampaign } from "@/lib/api
 export interface PosGrabCampaignsPanelProps {
   t: (k: string) => string
   handleLoadGrabCampaigns: () => Promise<void>
+  handleSyncGrabCampaigns: () => Promise<void>
+  grabCampaignsSyncing: boolean
   grabCampaignsLoading: boolean
   deliveryOpsStoreCode: string
   grabCampaignsMeta: { merchantIDs: string[]; hint: string; campaignsSuppressed?: boolean; consumerListPriceMode?: string; erpGrabPromos: GrabErpPromoForCampaignLookup[] } | null
@@ -24,6 +26,8 @@ export interface PosGrabCampaignsPanelProps {
 export function PosGrabCampaignsPanel({
   t,
   handleLoadGrabCampaigns,
+  handleSyncGrabCampaigns,
+  grabCampaignsSyncing,
   grabCampaignsLoading,
   deliveryOpsStoreCode,
   grabCampaignsMeta,
@@ -42,16 +46,34 @@ export function PosGrabCampaignsPanel({
           <Megaphone className="h-4 w-4 text-primary" />
           <h4 className="text-xs font-semibold">{t("posGrabCampaignsTitle") || "Grab 캠페인 현황"}</h4>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-8 text-xs gap-1.5"
-          onClick={() => void handleLoadGrabCampaigns()}
-          disabled={grabCampaignsLoading || !deliveryOpsStoreCode}
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${grabCampaignsLoading ? "animate-spin" : ""}`} />
-          {grabCampaignsLoading ? (t("loading") || "조회 중...") : (t("posGrabCampaignsLoad") || "조회")}
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            className="h-8 text-xs gap-1.5"
+            onClick={() => void handleSyncGrabCampaigns()}
+            disabled={
+              grabCampaignsLoading ||
+              grabCampaignsSyncing ||
+              !deliveryOpsStoreCode ||
+              grabCampaignsMeta?.campaignsSuppressed === true
+            }
+          >
+            <Megaphone className={`h-3.5 w-3.5 ${grabCampaignsSyncing ? "animate-pulse" : ""}`} />
+            {grabCampaignsSyncing
+              ? (t("posGrabCampaignsSyncing") || "반영 중...")
+              : (t("posGrabCampaignsSync") || "캠페인 반영")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-8 text-xs gap-1.5"
+            onClick={() => void handleLoadGrabCampaigns()}
+            disabled={grabCampaignsLoading || grabCampaignsSyncing || !deliveryOpsStoreCode}
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${grabCampaignsLoading ? "animate-spin" : ""}`} />
+            {grabCampaignsLoading ? (t("loading") || "조회 중...") : (t("posGrabCampaignsLoad") || "조회")}
+          </Button>
+        </div>
       </div>
       <p className="text-[11px] text-muted-foreground leading-snug">
         {t("posGrabCampaignsHint") ||

@@ -18,7 +18,7 @@ import {
   resolveGrabCampaignScheduleMs,
   resolveGrabMenuSalePriceMajor,
   resolveGrabPromoMenuItemPriceMinor,
-  shouldUseGrabPromoSaleListPriceForMerchant,
+  shouldResetGrabPromoListPriceForMerchant,
   shouldOmitGrabPromoAdvancedPricingForMenu,
   shouldSendGrabPromoSaleAdvancedPricing,
   shouldSuppressGrabPromoCampaignsForConsumerSale,
@@ -108,21 +108,13 @@ describe('consumer list price mode', () => {
     restoreEnv(snap)
   })
 
-  it('K-Village sends sale list price even when global mode is regular', () => {
+  it('K-Village uses the regular list price so a fixPrice campaign can attach', () => {
     const snap = saveEnv()
     process.env.GRAB_PROMO_CONSUMER_LIST_PRICE = 'regular'
     process.env.GRAB_PROMO_SUPPRESS_CAMPAIGNS_FOR_CONSUMER_SALE = '0'
     process.env.GRAB_PROMO_CAMPAIGN_DISCOUNT_TYPE = 'fixPrice'
-    expect(shouldUseGrabPromoSaleListPriceForMerchant('3-C8MWECLVFECTVX')).toBe(true)
-    expect(shouldUseGrabPromoSaleListPriceForMerchant('3-C6DWPB4VCKK1GT')).toBe(false)
-    expect(
-      resolveGrabPromoMenuItemPriceMinor({
-        showCutPrice: true,
-        regularMinor: 15900,
-        saleMinor: 11100,
-        forceSaleListPrice: true,
-      })
-    ).toBe(11100)
+    expect(shouldResetGrabPromoListPriceForMerchant('3-C8MWECLVFECTVX')).toBe(true)
+    expect(shouldResetGrabPromoListPriceForMerchant('3-C6DWPB4VCKK1GT')).toBe(false)
     expect(
       resolveGrabPromoMenuItemPriceMinor({
         showCutPrice: true,
