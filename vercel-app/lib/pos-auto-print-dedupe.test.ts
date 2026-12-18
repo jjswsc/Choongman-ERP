@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearPosAutoPrintDedupeForTests,
+  expandPosHallAutoprintDedupeKeys,
   posPaymentAutoPrintDedupeKey,
   releasePosAutoPrintKey,
   reservePosAutoPrintKeys,
@@ -71,6 +72,43 @@ describe('reservePosAutoPrintKey', () => {
     ).toBe(true)
     expect(reservePosAutoPrintKey('MBK', 'order:60:hall:auto')).toBe(false)
     expect(reservePosAutoPrintKey('MBK', 'submit:hall:2026060106')).toBe(false)
+  })
+
+  it('links a first-round QR kitchen hall bill with hall:auto so a later poll cannot print a second check', () => {
+    const qrKey = 'order:20261218006:hall:qr-nokitchen:qr-6-a,qr-6-b'
+    const first = expandPosHallAutoprintDedupeKeys(qrKey, {
+      orderNo: '20261218006',
+      linkFirstRoundHallAuto: true,
+    })
+    expect(first).toEqual(
+      expect.arrayContaining([
+        qrKey,
+        'order:20261218006:hall:auto',
+        'submit:hall:20261218006',
+      ])
+    )
+    expect(reservePosAutoPrintKeys('CM Huamak', first)).toBe(true)
+    expect(reservePosAutoPrintKey('CM Huamak', 'order:20261218006:hall:auto')).toBe(false)
+    expect(
+      reservePosAutoPrintKeys(
+        'CM Huamak',
+        expandPosHallAutoprintDedupeKeys('order:20261218006:hall:auto', { orderNo: '20261218006' })
+      )
+    ).toBe(false)
+  })
+
+  it('does not block a later QR round when the first bill was already printed', () => {
+    const round1 = expandPosHallAutoprintDedupeKeys('order:9:hall:qr-nokitchen:qr-old', {
+      orderNo: '20261218009',
+      linkFirstRoundHallAuto: true,
+    })
+    expect(reservePosAutoPrintKeys('CM Huamak', round1)).toBe(true)
+    const round2 = expandPosHallAutoprintDedupeKeys('order:9:hall:qr-nokitchen:qr-new', {
+      orderNo: '20261218009',
+      linkFirstRoundHallAuto: false,
+    })
+    expect(round2).toEqual(['order:9:hall:qr-nokitchen:qr-new'])
+    expect(reservePosAutoPrintKeys('CM Huamak', round2)).toBe(true)
   })
 
   it('release allows kitchen retry after empty-slip abort', () => {

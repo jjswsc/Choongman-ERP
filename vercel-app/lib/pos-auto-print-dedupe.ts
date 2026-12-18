@@ -78,6 +78,31 @@ export function posHallAutoPrintDedupeKey(orderId: number, variant: 'auto' | `ad
   return variant === 'auto' ? `order:${id}:hall:auto` : `order:${id}:hall:${variant}`
 }
 
+/**
+ * 홀 체크빌 자동인쇄 키를 한 예약 그룹으로 묶는다.
+ * QR 테이블 1회차 체크빌은 주방 잡(`hall:qr-nokitchen:…`)과 신규주문 폴링(`hall:auto`)이
+ * 서로 다른 키라 같은 브라우저에서도 두 장 나간다. 1회차(추가분 `isAddon` 없음)만 `hall:auto`와 묶고,
+ * 2회차 이후는 줄 id 키가 달라 그대로 한 장씩 나간다.
+ */
+export function expandPosHallAutoprintDedupeKeys(
+  key: string,
+  opts?: { orderNo?: string; linkFirstRoundHallAuto?: boolean }
+): string[] {
+  const part = String(key ?? '').trim()
+  if (!part) return []
+  const keys = new Set<string>([part])
+  const orderNo = String(opts?.orderNo ?? '').trim()
+  if (/:hall:auto$/u.test(part) && orderNo) keys.add(`submit:hall:${orderNo}`)
+  if (opts?.linkFirstRoundHallAuto) {
+    const qr = part.match(/^order:(\d+):hall:qr-nokitchen:/u)
+    if (qr) {
+      keys.add(`order:${qr[1]}:hall:auto`)
+      if (orderNo) keys.add(`submit:hall:${orderNo}`)
+    }
+  }
+  return [...keys]
+}
+
 /** 결제 영수증 자동 인쇄 — Realtime UPDATE vs payment poll scan 중복 방지 */
 export function posPaymentAutoPrintDedupeKey(
   orderId: number,
