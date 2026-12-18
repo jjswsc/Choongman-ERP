@@ -74,6 +74,8 @@ export async function getWeeklySchedule(params: {
 export async function saveSchedule(params: {
   store: string
   monday: string
+  /** true면 넘긴 날짜·직원만 바꾸고 그 주 나머지는 유지한다 */
+  merge?: boolean
   rows: {
     date: string
     name: string

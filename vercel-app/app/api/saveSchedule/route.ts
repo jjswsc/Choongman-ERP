@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabaseSelectFilter, supabaseSelectFilterAllPages, supabaseDeleteByFilter, supabaseInsertMany } from '@/lib/supabase-server'
+import { supabaseSelectFilter, supabaseSelectFilterAllPages, supabaseDeleteByFilter, supabaseInsertMany, supabaseUpdateByFilter } from '@/lib/supabase-server'
 import { storeRowFilter } from '@/lib/saas-store-conflict'
 import { normalizeEmployeeCodeForMatch } from '@/lib/employee-display-name'
 import {
@@ -8,6 +8,7 @@ import {
   resolveScheduleSavePayloadFromSlot,
   type ScheduleEmployeeRowInput,
 } from '@/lib/schedule-employee-slot'
+import { existingRowPersonDateKey, groupExistingIdsByPersonDate, schedulePersonDateKey } from '@/lib/schedule-batch-apply'
 import { tryVerifyBearerFromRequest } from '@/lib/verify-auth'
 import {
   appendSaasTenantFilter,
@@ -32,6 +33,41 @@ function scheduleRowToSnapshot(row: Record<string, unknown>): ScheduleSlotSnapsh
     breakEnd: String(row.break_end || '').trim(),
     area: String(row.memo || '').trim(),
     planInPrevDay: !!row.plan_in_prev_day,
+  }
+}
+
+function numId(v: unknown): number {
+  const n = Number(v)
+  return Number.isFinite(n) ? Math.floor(n) : 0
+}
+
+async function patchScheduleById(
+  id: number,
+  patch: Record<string, unknown>,
+  tenantScope: Parameters<typeof stampSaasTenantId>[1]
+) {
+  let payload = { ...patch }
+  const filter = appendSaasTenantFilter(`id=eq.${id}`, tenantScope, 'schedules')
+  for (;;) {
+    try {
+      await supabaseUpdateByFilter('schedules', filter, payload)
+      return
+    } catch (e) {
+      const em = e instanceof Error ? e.message : String(e)
+      if (/employee_code|42703|column/i.test(em) && 'employee_code' in payload) {
+        const rest = { ...payload }
+        delete rest.employee_code
+        payload = rest
+        continue
+      }
+      if (/employee_id|42703|column/i.test(em) && 'employee_id' in payload) {
+        const rest = { ...payload }
+        delete rest.employee_id
+        payload = rest
+        continue
+      }
+      throw e
+    }
   }
 }
 
@@ -148,6 +184,17 @@ export async function POST(request: NextRequest) {
 
     const startStr = monday
     const endStr = addDays(monday, 6)
+    const merge = body?.merge === true
+    const writeRows = merge
+      ? rows.filter((s: { date?: string }) => {
+          const d = String(s?.date || '').trim().slice(0, 10)
+          return d >= startStr && d <= endStr
+        })
+      : rows
+
+    if (merge && writeRows.length === 0) {
+      return NextResponse.json({ success: false, message: 'schedule_merge_empty' }, { headers })
+    }
 
     const empSelectCandidates = [
       'id,name,nick,name_title,employee_code',
@@ -175,8 +222,8 @@ export async function POST(request: NextRequest) {
     const roster = buildScheduleEmployeeRoster(employeeRows)
 
     // 반드시 DELETE 전에 검증 — 예전이면 중복 오류 시에도 해당 주 시간표가 먼저 지워짐
-    if (rows.length > 0) {
-      const duplicates = findScheduleSaveDuplicates(rows, roster)
+    if (writeRows.length > 0) {
+      const duplicates = findScheduleSaveDuplicates(writeRows, roster)
       if (duplicates.length > 0) {
         const namesList = [...new Set(duplicates.map((d) => d.name))].join(', ')
         return NextResponse.json(
@@ -196,21 +243,160 @@ export async function POST(request: NextRequest) {
       tenantScope,
       'schedules'
     )
-    let existingSlots: ScheduleSlotSnapshot[] = []
+    let existingRows: Record<string, unknown>[] = []
+    let existingReadOk = true
     try {
-      const existingRows = (await supabaseSelectFilterAllPages('schedules', existingFilter, {
+      existingRows = (await supabaseSelectFilterAllPages('schedules', existingFilter, {
         order: 'schedule_date.asc',
         pageSize: 2000,
         maxRows: 20000,
       })) as Record<string, unknown>[]
-      existingSlots = existingRows.map(scheduleRowToSnapshot)
     } catch (e) {
+      existingReadOk = false
       console.warn('saveSchedule existing read:', e)
     }
+    const existingSlots = existingRows.map(scheduleRowToSnapshot)
+
+    if (merge) {
+      if (!existingReadOk) {
+        return NextResponse.json({ success: false, message: 'schedule_merge_read_failed' }, { headers })
+      }
+      const existingForMerge = existingRows.map((row) => ({
+        id: numId(row.id),
+        date: String(row.schedule_date || '').slice(0, 10),
+        name: String(row.name || '').trim(),
+        employeeCode: String(row.employee_code || '').trim(),
+        employeeId: numId(row.employee_id),
+      }))
+      const idMap = groupExistingIdsByPersonDate(existingForMerge, roster)
+      const covered = new Set<string>()
+      for (const s of writeRows) {
+        const dateStr = String(s.date || '').trim().slice(0, 10)
+        const slotKey = String(s.employeeCode || s.name || '').trim()
+        const personDate = schedulePersonDateKey(dateStr, slotKey, roster)
+        if (personDate) covered.add(personDate)
+      }
+      const remainingInputs = existingForMerge.flatMap((row) => {
+        const personDate = existingRowPersonDateKey(row, roster)
+        if (!personDate || covered.has(personDate)) return []
+        return [{ date: row.date, name: row.name, employeeCode: row.employeeCode }]
+      })
+      const mergedDup = findScheduleSaveDuplicates([...remainingInputs, ...writeRows], roster)
+      if (mergedDup.length > 0) {
+        const namesList = [...new Set(mergedDup.map((d) => d.name))].join(', ')
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'schedule_dup_area',
+            duplicateNames: namesList,
+            duplicateCount: mergedDup.length,
+          },
+          { headers }
+        )
+      }
+      const toInsert: Record<string, unknown>[] = []
+      const incomingSnapshots: ScheduleSlotSnapshot[] = []
+      const touchedIds = new Set<number>()
+      for (const s of writeRows) {
+        const dateStr = String(s.date || '').trim().slice(0, 10)
+        if (!dateStr) continue
+        const slotKey = String(s.employeeCode || s.name || '').trim()
+        if (!slotKey) continue
+        const resolved = resolveScheduleSavePayloadFromSlot(slotKey, roster)
+        const name = resolved.name || slotKey
+        const employeeCode =
+          resolved.employeeCode || normalizeEmployeeCodeForMatch(String(s.employeeCode ?? ''))
+        const fields: Record<string, unknown> = {
+          schedule_date: dateStr,
+          store_name: store,
+          name,
+          employee_id: resolved.employeeId,
+          ...(employeeCode ? { employee_code: employeeCode } : {}),
+          plan_in: String(s.pIn || s.plan_in || '09:00').trim(),
+          plan_out: String(s.pOut || s.plan_out || '18:00').trim(),
+          break_start: String(s.pBS || s.break_start || '').trim(),
+          break_end: String(s.pBE || s.break_end || '').trim(),
+          plan_in_prev_day: !!s.plan_in_prev_day,
+          memo: String(s.remark || s.memo || '').trim() || '스마트스케줄러',
+        }
+        incomingSnapshots.push(scheduleRowToSnapshot(fields))
+        const personDate = schedulePersonDateKey(dateStr, slotKey, roster)
+        const ids = personDate ? idMap.get(personDate) || [] : []
+        if (ids.length === 0) {
+          toInsert.push(fields)
+          continue
+        }
+        await patchScheduleById(ids[0], fields, tenantScope)
+        for (const id of ids) touchedIds.add(id)
+        if (ids.length > 1) {
+          const extraFilter = appendSaasTenantFilter(
+            `id=in.(${ids.slice(1).join(',')})`,
+            tenantScope,
+            'schedules'
+          )
+          await supabaseDeleteByFilter('schedules', extraFilter)
+        }
+      }
+      if (toInsert.length > 0) {
+        const CHUNK = 50
+        for (let k = 0; k < toInsert.length; k += CHUNK) {
+          const chunk = toInsert.slice(k, k + CHUNK).map((r) => stampSaasTenantId(r, tenantScope, 'schedules'))
+          let payload = chunk
+          for (;;) {
+            try {
+              await supabaseInsertMany('schedules', payload)
+              break
+            } catch (e) {
+              if (isMissingSaasTenantColumnError(e) && payload.some((r) => 'tenant_id' in r)) {
+                markSaasTenantColumnMissing('schedules')
+                payload = payload.map((r) => {
+                  const { tenant_id: _t, ...rest } = r
+                  return rest
+                })
+                continue
+              }
+              const em = e instanceof Error ? e.message : String(e)
+              if (/employee_code|42703|column/i.test(em) && payload.some((r) => 'employee_code' in r)) {
+                payload = payload.map((r) => {
+                  const { employee_code: _c, ...rest } = r
+                  return rest
+                })
+                continue
+              }
+              if (/employee_id|42703|column/i.test(em) && payload.some((r) => 'employee_id' in r)) {
+                payload = payload.map((r) => {
+                  const { employee_id: _eid, ...rest } = r
+                  return rest
+                })
+                continue
+              }
+              throw e
+            }
+          }
+        }
+      }
+      const afterSlots = [
+        ...existingRows.filter((row) => !touchedIds.has(numId(row.id))).map(scheduleRowToSnapshot),
+        ...incomingSnapshots,
+      ]
+      await writeScheduleEditLogs({
+        store,
+        monday,
+        before: existingSlots,
+        after: afterSlots,
+        auth,
+        tenantScope,
+      })
+      return NextResponse.json(
+        { success: true, message: `${store} 주간 시간표가 저장되었습니다!` },
+        { headers }
+      )
+    }
+
     await supabaseDeleteByFilter('schedules', existingFilter)
 
     const toInsert: Record<string, unknown>[] = []
-    if (rows.length === 0) {
+    if (writeRows.length === 0) {
       await writeScheduleEditLogs({
         store,
         monday,
@@ -225,7 +411,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    for (const s of rows) {
+    for (const s of writeRows) {
       const dateStr = String(s.date || '').trim().slice(0, 10)
       if (!dateStr) continue
       const slotKey = String(s.employeeCode || s.name || '').trim()

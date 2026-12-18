@@ -27,6 +27,7 @@ import {
 import { getAdminEmployeeList, getWeeklySchedule, saveSchedule, type AdminEmployeeItem } from "@/lib/api-client"
 import { SchedulePersonEditMark, ScheduleWeekEditLine, useScheduleEditChanges } from "@/components/attendance/schedule-edit-log-panel"
 import { getMondayOfWeekBangkok, addDaysSchedule, todayStrBangkok } from "@/lib/attendance-utils"
+import { applyStaffShiftToSlots, sameWeekdayDatesInMonth, shiftDraftFromQuick } from "@/lib/schedule-batch-apply"
 import { cn, displayLabelShort } from "@/lib/utils"
 import { findStaffForScheduleSlotName } from "@/lib/employee-display-name"
 import {
@@ -222,7 +223,8 @@ export function AdminScheduleEdit({
   const [startHour, setStartHour] = React.useState(SCHEDULE_HOUR_DEFAULT_START)
   const [endHour, setEndHour] = React.useState(SCHEDULE_HOUR_DEFAULT_END)
   const [staffList, setStaffList] = React.useState<StaffItem[]>([])
-  const [selectedStaff, setSelectedStaff] = React.useState<StaffItem | null>(null)
+  const [selectedStaffKeys, setSelectedStaffKeys] = React.useState<string[]>([])
+  const [applySpan, setApplySpan] = React.useState<"week" | "month">("week")
   const [slotData, setSlotData] = React.useState<Record<string, string[]>>({})
   const [leaveByDay, setLeaveByDay] = React.useState<Record<number, Set<string>>>({})
   const [leaveDetails, setLeaveDetails] = React.useState<{ name: string; dayIdx: number; dateStr: string; type: string }[]>([])
@@ -274,6 +276,14 @@ export function AdminScheduleEdit({
       }
     })
   }, [store, auth?.store, auth?.role, staffByStore])
+
+  React.useEffect(() => {
+    const allowed = new Set(staffList.map((s) => staffSlotKey(s)))
+    setSelectedStaffKeys((prev) => {
+      const next = prev.filter((k) => allowed.has(k))
+      return next.length === prev.length ? prev : next
+    })
+  }, [staffList])
 
   // 매장·주·직원 목록 준비 시 저장된 시간표 불러오기 (직원코드 매핑용)
   React.useEffect(() => {
@@ -368,21 +378,26 @@ export function AdminScheduleEdit({
     return set
   }, [leaveByDay])
 
+  const selectedStaffList = staffList.filter((s) => selectedStaffKeys.includes(staffSlotKey(s)))
+
   const resetOnePerson = async () => {
-    if (!selectedStaff) {
+    if (selectedStaffList.length === 0) {
       await appAlert(t("att_staff_select") + " " + t("att_select_first"))
       return
     }
-    const slotKey = staffSlotKey(selectedStaff)
-    const brkKey = scheduleBreakSlotKey(slotKey)
-    const isLeaveEntry = (n: string) =>
-      isScheduleLeaveSlot(n) && n.split("_").slice(2).join("_") === selectedStaff.name
     setSlotData((prev) => {
       const next = { ...prev }
-      for (const [key, vals] of Object.entries(prev)) {
-        const filtered = vals.filter((n) => n !== slotKey && n !== brkKey && !isLeaveEntry(n))
-        if (filtered.length === 0) delete next[key]
-        else if (filtered.length !== vals.length) next[key] = filtered
+      for (const s of selectedStaffList) {
+        const slotKey = staffSlotKey(s)
+        const brkKey = scheduleBreakSlotKey(slotKey)
+        const isLeaveEntry = (n: string) =>
+          isScheduleLeaveSlot(n) && n.split("_").slice(2).join("_") === s.name
+        for (const key of Object.keys(next)) {
+          const vals = next[key] || []
+          const filtered = vals.filter((n) => n !== slotKey && n !== brkKey && !isLeaveEntry(n))
+          if (filtered.length === 0) delete next[key]
+          else if (filtered.length !== vals.length) next[key] = filtered
+        }
       }
       return next
     })
@@ -399,68 +414,218 @@ export function AdminScheduleEdit({
     })
   }
 
-  /** 일별 초기화: 직원 선택 시 해당 요일 해당 직원만, 미선택 시 해당 요일 전체 */
+  /** 일별 초기화: 직원 선택 시 해당 요일의 선택한 직원만, 미선택 시 해당 요일 전체 */
   const resetStaffOnDay = (day: number) => {
-    if (!selectedStaff) {
+    if (selectedStaffList.length === 0) {
       resetDay(day)
       return
     }
-    const slotKey = staffSlotKey(selectedStaff)
-    const brkKey = scheduleBreakSlotKey(slotKey)
-    const isLeaveEntry = (n: string) =>
-      isScheduleLeaveSlot(n) && n.split("_").slice(2).join("_") === selectedStaff.name
     setSlotData((prev) => {
       const next = { ...prev }
-      for (const key of Object.keys(prev)) {
-        if (!key.startsWith(`${day}-`)) continue
-        const vals = prev[key] || []
-        const filtered = vals.filter((n) => n !== slotKey && n !== brkKey && !isLeaveEntry(n))
-        if (filtered.length === 0) delete next[key]
-        else if (filtered.length !== vals.length) next[key] = filtered
+      for (const s of selectedStaffList) {
+        const slotKey = staffSlotKey(s)
+        const brkKey = scheduleBreakSlotKey(slotKey)
+        const isLeaveEntry = (n: string) =>
+          isScheduleLeaveSlot(n) && n.split("_").slice(2).join("_") === s.name
+        for (const key of Object.keys(next)) {
+          if (!key.startsWith(`${day}-`)) continue
+          const vals = next[key] || []
+          const filtered = vals.filter((n) => n !== slotKey && n !== brkKey && !isLeaveEntry(n))
+          if (filtered.length === 0) delete next[key]
+          else if (filtered.length !== vals.length) next[key] = filtered
+        }
       }
       return next
     })
   }
 
+  const staffIsOnLeave = (staff: StaffItem, names: Set<string> | undefined) => {
+    if (!names || names.size === 0) return false
+    if (names.has(staff.name)) return true
+    return !!(staff.employeeCode && names.has(staff.employeeCode))
+  }
+
   const applyQuick = async (area: string) => {
-    if (!selectedStaff) {
+    if (selectedStaffList.length === 0) {
       await appAlert(t("att_staff_select") + " " + t("att_select_first"))
       return
     }
-    const namesOnLeave = leaveByDay[quickDay]
-    if (namesOnLeave?.has(selectedStaff.name)) {
-      await appAlert(t("leaveDayCannotSchedule") || "해당 요일은 휴가일이라 스케줄을 넣을 수 없습니다.")
+    const [sh, sm] = quickStart.split(":").map(Number)
+    const endMin = (sh || 0) * 60 + (sm || 0) + (quickWorkHours + quickBreakHours) * 60
+    const gridEndHour = Math.max(endHour, scheduleGridEndHourForExclusiveEndMinutes(endMin))
+
+    const paint = (list: StaffItem[], replaceAllAreas: boolean) => {
+      if (list.length === 0) return
+      if (gridEndHour > endHour) setEndHour(gridEndHour)
+      setSlotData((prev) => {
+        let next = prev
+        for (const s of list) {
+          next = applyStaffShiftToSlots(next, {
+            day: quickDay,
+            area,
+            slotKey: staffSlotKey(s),
+            startHour,
+            gridEndHour,
+            quickStart,
+            workHours: quickWorkHours,
+            breakStart: quickBreakStart,
+            breakHours: quickBreakHours,
+            replaceAllAreas,
+          })
+        }
+        return next
+      })
+    }
+
+    if (applySpan === "week") {
+      const skipped = selectedStaffList.filter((s) => staffIsOnLeave(s, leaveByDay[quickDay]))
+      const applicable = selectedStaffList.filter((s) => !staffIsOnLeave(s, leaveByDay[quickDay]))
+      if (applicable.length === 0) {
+        await appAlert(t("leaveDayCannotSchedule") || "해당 요일은 휴가일이라 스케줄을 넣을 수 없습니다.")
+        return
+      }
+      paint(applicable, false)
+      if (skipped.length > 0) {
+        await appAlert(
+          t("att_month_leave_skipped").replace("{names}", skipped.map((s) => displayLabelShort(s.nick)).join(", "))
+        )
+      }
       return
     }
-    const [sh, sm] = quickStart.split(":").map(Number)
-    const startMin = sh * 60 + sm
-    const endMin = startMin + (quickWorkHours + quickBreakHours) * 60
-    const [bsh, bsm] = quickBreakStart.split(":").map(Number)
-    const bStartMin = bsh * 60 + bsm
-    const bEndMin = bStartMin + quickBreakHours * 60
-    const gridEndHour = Math.max(endHour, scheduleGridEndHourForExclusiveEndMinutes(endMin))
-    if (gridEndHour > endHour) setEndHour(gridEndHour)
 
-    setSlotData((prev) => {
-      const next = { ...prev }
-      const slotKey = staffSlotKey(selectedStaff)
-      const brkKey = scheduleBreakSlotKey(slotKey)
-      for (let h = startHour; h <= gridEndHour; h++) {
-        for (const half of [0, 30]) {
-          const time = `${String(h).padStart(2, "0")}:${String(half).padStart(2, "0")}`
-          const currMin = h * 60 + half
-          const key = getSlotKey(quickDay, area, time)
-          const names = (next[key] || []).filter((n) => n !== slotKey && n !== brkKey)
-          if (currMin >= startMin && currMin < endMin) {
-            const val = currMin >= bStartMin && currMin < bEndMin ? brkKey : slotKey
-            if (!names.includes(val)) names.push(val)
+    const anchor = addDaysSchedule(monday, quickDay)
+    const dates = sameWeekdayDatesInMonth(anchor)
+    if (dates.length === 0) {
+      await appAlert(t("att_month_apply_none"))
+      return
+    }
+    const dateLabel = dates
+      .map((d) => {
+        const [, mm, dd] = d.split("-")
+        return `${parseInt(mm, 10)}/${parseInt(dd, 10)}`
+      })
+      .join(", ")
+    const ok = await appConfirm(
+      t("att_month_apply_confirm")
+        .replace("{month}", anchor.slice(0, 7))
+        .replace("{weekday}", t(DAY_LABELS[quickDay]))
+        .replace("{n}", String(dates.length))
+        .replace("{dates}", dateLabel)
+        .replace("{count}", String(selectedStaffList.length))
+    )
+    if (!ok) return
+
+    setSaving(true)
+    try {
+      const byWeek = new Map<string, string[]>()
+      for (const date of dates) {
+        const mon = getMondayOfWeekBangkok(date)
+        const list = byWeek.get(mon) || []
+        list.push(date)
+        byWeek.set(mon, list)
+      }
+      const leaveByDate = new Map<string, Set<string>>()
+      const addLeave = (date: string, token: string) => {
+        const key = date.slice(0, 10)
+        const name = token.trim()
+        if (!key || !name) return
+        const set = leaveByDate.get(key) || new Set<string>()
+        set.add(name)
+        leaveByDate.set(key, set)
+      }
+      for (const [idx, names] of Object.entries(leaveByDay)) {
+        const date = addDaysSchedule(monday, Number(idx))
+        for (const name of names) addLeave(date, name)
+      }
+      const otherWeeks = [...byWeek.keys()].filter((w) => w !== monday)
+      try {
+        const loaded = await Promise.all(otherWeeks.map((w) => getWeeklySchedule({ store, monday: w })))
+        otherWeeks.forEach((_, i) => {
+          for (const row of loaded[i] || []) {
+            if (!row.leaveType) continue
+            addLeave(String(row.date || ""), row.name)
+            if (row.employeeCode) addLeave(String(row.date || ""), row.employeeCode)
           }
-          if (names.length) next[key] = names
-          else delete next[key]
+        })
+      } catch {
+        await appAlert(t("att_load_failed"))
+        return
+      }
+
+      const skippedNames: string[] = []
+      const jobs: { weekMonday: string; rows: ScheduleSaveRowDraft[] }[] = []
+      const visibleApplicable: StaffItem[] = []
+      for (const [weekMonday, weekDates] of byWeek) {
+        const batchRows: ScheduleSaveRowDraft[] = []
+        for (const date of weekDates) {
+          for (const s of selectedStaffList) {
+            if (staffIsOnLeave(s, leaveByDate.get(date))) {
+              const label = displayLabelShort(s.nick)
+              if (!skippedNames.includes(label)) skippedNames.push(label)
+              continue
+            }
+            if (weekMonday === monday && date === anchor) visibleApplicable.push(s)
+            const draft = shiftDraftFromQuick(quickStart, quickWorkHours, quickBreakStart, quickBreakHours)
+            batchRows.push({
+              date,
+              name: s.name,
+              ...(s.employeeCode ? { employeeCode: s.employeeCode } : {}),
+              pIn: draft.pIn,
+              pOut: draft.pOut,
+              pBS: draft.pBS,
+              pBE: draft.pBE,
+              remark: `[${area}]`,
+              ...(draft.plan_in_prev_day ? { plan_in_prev_day: true } : {}),
+            })
+          }
+        }
+        if (batchRows.length > 0) jobs.push({ weekMonday, rows: batchRows })
+      }
+      if (jobs.length === 0) {
+        await appAlert(t("att_month_apply_none"))
+        return
+      }
+      const roster = staffListToRoster(staffList)
+      for (const job of jobs) {
+        const duplicates = findScheduleSaveDuplicates(job.rows, roster)
+        if (duplicates.length > 0) {
+          const namesList = [...new Set(duplicates.map((d) => d.name))].join(", ")
+          await appAlert(t("schedule_dup_area").replace("{names}", namesList))
+          return
         }
       }
-      return next
-    })
+
+      paint(visibleApplicable, true)
+      const ordered = [
+        ...jobs.filter((j) => j.weekMonday === monday),
+        ...jobs.filter((j) => j.weekMonday !== monday).sort((a, b) => a.weekMonday.localeCompare(b.weekMonday)),
+      ]
+      for (const job of ordered) {
+        const r = await saveSchedule({ store, monday: job.weekMonday, rows: job.rows, merge: true })
+        if (!r.success) {
+          if (job.weekMonday === monday) loadSaved()
+          if (r.message === "schedule_dup_area" && r.duplicateNames) {
+            await appAlert(t("schedule_dup_area").replace("{names}", r.duplicateNames))
+          } else if (r.message === "schedule_merge_empty") {
+            await appAlert(t("att_month_apply_none"))
+          } else {
+            await appAlert((translateApiMessage(r.message, t) || t("att_month_apply_failed")) + (job.weekMonday ? ` (${job.weekMonday})` : ""))
+          }
+          return
+        }
+      }
+      reloadEditLog()
+      const done = t("att_month_apply_done").replace("{n}", String(dates.length))
+      const skip =
+        skippedNames.length > 0
+          ? "\n" + t("att_month_leave_skipped").replace("{names}", skippedNames.join(", "))
+          : ""
+      await appAlert(done + skip)
+    } catch (e) {
+      await appAlert(t("att_month_apply_failed") + ": " + (e instanceof Error ? e.message : String(e)))
+    } finally {
+      setSaving(false)
+    }
   }
 
   const buildRowsFromSlotData = (targetMonday: string): ScheduleSaveRowDraft[] => {
@@ -824,18 +989,30 @@ ${dataRows.map((row) => `<tr>${row.map((c) => `<td>${escapeXml(c)}</td>`).join("
               </SelectContent>
             </Select>
           </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold">{t("att_apply_span")}</label>
+            <Select value={applySpan} onValueChange={(v) => setApplySpan(v === "month" ? "month" : "week")}>
+              <SelectTrigger className="h-8 w-28 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="week">{t("att_apply_span_week")}</SelectItem>
+                <SelectItem value="month">{t("att_apply_span_month")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <div className="flex gap-2">
             {!isOffice && (
               <>
-                <Button size="sm" className="h-8 bg-[#E65100] hover:bg-[#E65100]/90" onClick={() => applyQuick("Service")}>
+                <Button size="sm" className="h-8 bg-[#E65100] hover:bg-[#E65100]/90" onClick={() => applyQuick("Service")} disabled={saving}>
                   Service
                 </Button>
-                <Button size="sm" className="h-8 bg-[#2E7D32] hover:bg-[#2E7D32]/90" onClick={() => applyQuick("Kitchen")}>
+                <Button size="sm" className="h-8 bg-[#2E7D32] hover:bg-[#2E7D32]/90" onClick={() => applyQuick("Kitchen")} disabled={saving}>
                   Kitchen
                 </Button>
               </>
             )}
-            <Button size="sm" className="h-8 bg-[#1976D2] hover:bg-[#1976D2]/90" onClick={() => applyQuick("Office")}>
+            <Button size="sm" className="h-8 bg-[#1976D2] hover:bg-[#1976D2]/90" onClick={() => applyQuick("Office")} disabled={saving}>
               Office
             </Button>
           </div>
@@ -847,6 +1024,30 @@ ${dataRows.map((row) => `<tr>${row.map((c) => `<td>${escapeXml(c)}</td>`).join("
         <div className="lg:col-span-2 rounded-lg border bg-card p-3 max-h-[500px] overflow-auto">
           <div className="mb-2 space-y-2 border-b pb-2">
             <h6 className="font-bold">{t("att_staff_select")}</h6>
+            <p className="text-[10px] leading-snug text-muted-foreground">{t("att_staff_multi_hint")}</p>
+            <div className="flex flex-wrap items-center gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={`${ADMIN_BTN_XS_CN} text-xs`}
+                onClick={() => setSelectedStaffKeys(staffList.map((s) => staffSlotKey(s)))}
+              >
+                {t("att_staff_select_all")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={`${ADMIN_BTN_XS_CN} text-xs`}
+                onClick={() => setSelectedStaffKeys([])}
+              >
+                {t("att_staff_select_none")}
+              </Button>
+              <span className="text-[10px] text-muted-foreground">
+                {t("att_staff_selected_n").replace("{n}", String(selectedStaffKeys.length))}
+              </span>
+            </div>
             <Dialog open={leaveModalOpen} onOpenChange={setLeaveModalOpen}>
               <DialogTrigger asChild>
                 <Button variant="outline" size="sm" className={`${ADMIN_BTN_XS_CN} text-xs`}>
@@ -887,21 +1088,23 @@ ${dataRows.map((row) => `<tr>${row.map((c) => `<td>${escapeXml(c)}</td>`).join("
           <div className="space-y-1">
             {staffList.map((s) => {
               const slotKey = staffSlotKey(s)
+              const picked = selectedStaffKeys.includes(slotKey)
               return (
               <button
                 key={slotKey}
                 type="button"
+                aria-pressed={picked}
                 onClick={() =>
-                  setSelectedStaff((prev) =>
-                    prev && staffSlotKey(prev) === slotKey ? null : s
+                  setSelectedStaffKeys((prev) =>
+                    prev.includes(slotKey) ? prev.filter((k) => k !== slotKey) : [...prev, slotKey]
                   )
                 }
                 className={cn(
                   "w-full text-left rounded px-2 py-1.5 text-xs",
-                  selectedStaff && staffSlotKey(selectedStaff) === slotKey ? "bg-primary text-primary-foreground" : staffWithLeave.has(s.name) ? "bg-pink-100 dark:bg-pink-950/40 hover:bg-pink-200 dark:hover:bg-pink-950/60" : "hover:bg-muted"
+                  picked ? "bg-primary text-primary-foreground" : staffWithLeave.has(s.name) ? "bg-pink-100 dark:bg-pink-950/40 hover:bg-pink-200 dark:hover:bg-pink-950/60" : "hover:bg-muted"
                 )}
               >
-                <span className="font-medium">{displayLabelShort(s.nick)}</span>
+                <span className="font-medium">{picked ? "✓ " : ""}{displayLabelShort(s.nick)}</span>
                 {s.employeeCode ? (
                   <span className="ml-1 text-[10px] opacity-80">{s.employeeCode}</span>
                 ) : null}
@@ -911,7 +1114,7 @@ ${dataRows.map((row) => `<tr>${row.map((c) => `<td>${escapeXml(c)}</td>`).join("
                   employeeCode={s.employeeCode}
                   names={[s.nick, s.name]}
                   store={store}
-                  className={selectedStaff && staffSlotKey(selectedStaff) === slotKey ? "text-primary-foreground/90" : undefined}
+                  className={picked ? "text-primary-foreground/90" : undefined}
                 />
               </button>
             )})}
@@ -992,7 +1195,7 @@ ${dataRows.map((row) => `<tr>${row.map((c) => `<td>${escapeXml(c)}</td>`).join("
               <RotateCcw className="mr-1 h-3.5 w-3.5" />
               {t("att_reset")}
             </Button>
-            <Button size="sm" variant="outline" className="h-9" onClick={resetOnePerson} disabled={!selectedStaff} title={selectedStaff ? t("att_reset_one") : t("att_staff_select")}>
+            <Button size="sm" variant="outline" className="h-9" onClick={resetOnePerson} disabled={selectedStaffKeys.length === 0} title={selectedStaffKeys.length > 0 ? t("att_reset_one") : t("att_staff_select")}>
               <RotateCcw className="mr-1 h-3.5 w-3.5" />
               {t("att_reset_one")}
             </Button>
@@ -1075,7 +1278,13 @@ ${dataRows.map((row) => `<tr>${row.map((c) => `<td>${escapeXml(c)}</td>`).join("
                           size="sm"
                           variant="ghost"
                           className="h-6 w-6 p-0 rounded hover:bg-destructive/20"
-                          title={selectedStaff ? t("att_reset_staff_on_day").replace("{name}", displayLabelShort(selectedStaff.nick)) : t("att_reset_day")}
+                          title={
+                            selectedStaffList.length === 0
+                              ? t("att_reset_day")
+                              : selectedStaffList.length === 1
+                                ? t("att_reset_staff_on_day").replace("{name}", displayLabelShort(selectedStaffList[0].nick))
+                                : t("att_reset_selected_on_day").replace("{n}", String(selectedStaffList.length))
+                          }
                           onClick={(e) => {
                             e.stopPropagation()
                             resetStaffOnDay(i)

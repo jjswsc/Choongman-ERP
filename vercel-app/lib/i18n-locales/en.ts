@@ -1961,7 +1961,7 @@ Only matters the employee must handle personally on a working day:
   helpSum_admin_attendance:
     'Review and approve clock-in/out, adjust late/early/OT, view today’s live status, and browse or edit weekly schedules in one place. Sidebar badges show only unapproved GPS/forced items.',
   helpHow_admin_attendance:
-    '① Records & approval: filter by period, store, employee, and status, then approve or adjust. Overnight (22:00–08:00) clock-out until 08:59 next morning stays on the clock-in date.\n② Today live: pick a store, then tap Search to see hour-by-hour work/break dots. On a phone, swipe the table up, down, or sideways.\n③ Schedule view / edit: review or edit weekly rosters. Batch break start follows the grid (default 06:00–31:00; after midnight use 24:00+, and 07:00 next morning is 31:00). Save validates same-day duplicate staff first and does not clear the week on validation errors.\n④ Sidebar counts are GPS/forced unapproved only; late/OT/early adjustments are handled here by date filter.\n⑤ Help tab: read approval, adjustment, and OT rules.\n⑥ Next to break minutes, planned vs actual break (start–end) is shown. A start outside the planned window is red. Schedule view and edit show each person’s last editor and time; open that line to see what changed that week.',
+    '① Records & approval: filter by period, store, employee, and status, then approve or adjust. Overnight (22:00–08:00) clock-out until 08:59 next morning stays on the clock-in date.\n② Today live: pick a store, then tap Search to see hour-by-hour work/break dots. On a phone, swipe the table up, down, or sideways.\n③ Schedule view / edit: review or edit weekly rosters. Batch break start follows the grid (default 06:00–31:00; after midnight use 24:00+, and 07:00 next morning is 31:00). Save validates same-day duplicate staff first and does not clear the week on validation errors. Select more than one name at once. Set Apply to “This month” to save that weekday on every matching day of the month; only those people and dates change.\n④ Sidebar counts are GPS/forced unapproved only; late/OT/early adjustments are handled here by date filter.\n⑤ Help tab: read approval, adjustment, and OT rules.\n⑥ Next to break minutes, planned vs actual break (start–end) is shown. A start outside the planned window is red. Schedule view and edit show each person’s last editor and time; open that line to see what changed that week.',
   helpSum_admin_leave:
     'Approve or reject leave requests and review annual/sick/unpaid usage and balances by period. Use the Approvers tab for global and per-store approvers. Stats default to current staff. Sidebar badges count only recent unapproved leave dates.',
   helpHow_admin_leave:
@@ -6625,6 +6625,20 @@ Only matters the employee must handle personally on a working day:
   att_apply_day: 'Apply Day',
   att_mon: 'Mon', att_tue: 'Tue', att_wed: 'Wed', att_thu: 'Thu', att_fri: 'Fri', att_sat: 'Sat', att_sun: 'Sun',
   att_staff_select: 'Select Staff',
+  att_staff_multi_hint: 'Tap more than one name to fill them together.',
+  att_staff_select_all: 'All',
+  att_staff_select_none: 'Clear',
+  att_staff_selected_n: '{n} selected',
+  att_apply_span: 'Apply to',
+  att_apply_span_week: 'This week',
+  att_apply_span_month: 'This month',
+  att_month_apply_confirm:
+    'Save the same shift for {count} selected staff on {n} {weekday}s in {month} ({dates}). Only those people on those dates change. Other staff and other days stay as they are.',
+  att_month_apply_done: 'Saved {n} days this month.',
+  att_month_leave_skipped: 'Skipped leave dates: {names}',
+  att_month_apply_none: 'No dates to fill. Everyone selected may be on leave.',
+  att_month_apply_failed: 'Could not save this month.',
+  att_reset_selected_on_day: 'Reset {n} selected staff on this day',
   att_display_time: 'Display Time',
   att_reset: 'Reset',
   att_reset_one: 'Reset Staff',
