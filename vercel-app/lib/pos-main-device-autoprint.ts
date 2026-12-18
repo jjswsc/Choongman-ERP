@@ -45,6 +45,7 @@ import {
   posTaxInvoiceReceiptFingerprint,
 } from '@/lib/pos-tax-invoice'
 import {
+  expandPosHallAutoprintDedupeKeys,
   posPaymentAutoPrintDedupeKey,
   reservePosAutoPrintKey,
   reservePosAutoPrintKeys,
@@ -433,11 +434,14 @@ export async function printHallReceiptPayload(
   const autoPrintDedupeKey = String(payload._autoPrintDedupeKey ?? '').trim()
   if (autoPrintDedupeKey) {
     const storeForDedupe = String(ctx.storeCode || payload.storeCode || '').trim()
-    const dedupeKeys = [autoPrintDedupeKey]
     const orderNo = String(payload.orderNo ?? '').trim()
-    if (/:hall:auto$/u.test(autoPrintDedupeKey) && orderNo) {
-      dedupeKeys.push(`submit:hall:${orderNo}`)
-    }
+    const firstRoundQrKitchenHall =
+      /:hall:qr-nokitchen:/u.test(autoPrintDedupeKey) &&
+      !(payload.items || []).some((it) => Boolean((it as { isAddon?: boolean }).isAddon))
+    const dedupeKeys = expandPosHallAutoprintDedupeKeys(autoPrintDedupeKey, {
+      orderNo,
+      linkFirstRoundHallAuto: firstRoundQrKitchenHall,
+    })
     if (!reservePosAutoPrintKeys(storeForDedupe, dedupeKeys)) {
       ctx.logPosPrintDebug?.('hall_autoprint_skip_dedupe', {
         orderNo: payload.orderNo,
