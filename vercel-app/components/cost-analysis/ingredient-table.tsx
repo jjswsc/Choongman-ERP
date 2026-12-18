@@ -539,9 +539,6 @@ export function IngredientTable({
               <TableHead className="text-center text-xs font-medium text-muted-foreground min-w-[200px]">
                 {t("posCostIngredient")}
               </TableHead>
-              <TableHead className="text-center text-xs font-medium text-muted-foreground w-28">
-                {t("itemsCategory")}
-              </TableHead>
               <TableHead className="text-center text-xs font-medium text-muted-foreground">
                 {t("posCostBahtPerUnit")}
               </TableHead>
@@ -596,9 +593,6 @@ export function IngredientTable({
                         displayNameOverride={recipeIngredientDisplayName(item)}
                       />
                     )}
-                  </TableCell>
-                  <TableCell className="text-center text-xs text-muted-foreground">
-                    {getRuntimeApiItems().find((i) => i.code === item.ingredientCode)?.categoryRaw ?? "—"}
                   </TableCell>
                   <TableCell className={cn("text-right font-mono text-sm", costTextDark ? "text-foreground" : "text-muted-foreground")}>
                     {(() => {
