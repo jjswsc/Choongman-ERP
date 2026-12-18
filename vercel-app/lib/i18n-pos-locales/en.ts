@@ -4001,9 +4001,12 @@ export const I18N_POS_EN: Record<string, string> = {
     posDeliveryGrabMerchantSelect: 'Select Grab store',
     posDeliveryGrabMerchantEmpty: 'No linked Grab stores',
     posDeliveryGrabCheckStoreStatus: 'Check status',
+    posDeliveryGrabCheckStoreHours: 'View store hours',
+    posDeliveryGrabStoreHoursEmpty: 'Grab store hours response was empty.',
     posDeliveryGrabMenuRefresh: 'Request menu refresh',
     posDeliveryGrabSelectedPartner: 'Selected partner store',
-    posDeliveryGrabOpsHint: 'Select a linked Grab store, then check its status or request a menu refresh.',
+    posDeliveryGrabOpsHint:
+      'Select a linked Grab store, then check status, view store hours, or request a menu refresh.',
     posDeliveryGlobalRowHint: 'You are editing the global delivery app list. To copy from another store, select a store above first.',
     posScreenConfigCookingCopyDone: 'Cooking time and color rules were copied and saved.',
     posScreenConfigPaymentCopyDone: 'The manual payment method list was copied.',

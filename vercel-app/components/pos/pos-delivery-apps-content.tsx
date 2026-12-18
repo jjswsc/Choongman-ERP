@@ -51,7 +51,7 @@ export function PosDeliveryAppsContent() {
   /** 비우면 드롭다운 선택 매장만 메뉴 갱신; 채우면 쉼표·줄바꿈 등으로 여러 merchant ID 일괄 갱신 */
   const [grabMenuNotificationBulk, setGrabMenuNotificationBulk] = React.useState('')
   const [grabLastActionLog, setGrabLastActionLog] = React.useState<{
-    action: 'status' | 'menu_refresh'
+    action: 'status' | 'hours' | 'menu_refresh'
     ok: boolean
     message: string
     at: string
@@ -259,6 +259,51 @@ export function PosDeliveryAppsContent() {
     }
   }, [selectedGrabMerchantID, tr])
 
+  const handleGrabStoreHours = React.useCallback(async () => {
+    const merchantID = String(selectedGrabMerchantID || '').trim()
+    if (!merchantID) {
+      await appAlert(tr('posDeliveryGrabMerchantRequired', 'Grab 매장을 먼저 선택해 주세요.'))
+      return
+    }
+    setGrabActionLoading(true)
+    try {
+      const res = await fetch(
+        `/api/grab/get-store-hours?merchantID=${encodeURIComponent(merchantID)}&includeStatus=1`,
+        { method: 'GET' }
+      )
+      const json = (await res.json()) as {
+        success?: boolean
+        summary?: string
+        status?: { isOpen?: boolean; closeReason?: string; isInSpecialOpeningHourRange?: boolean }
+        message?: string
+      }
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.message || `HTTP ${res.status}`)
+      }
+      const statusLine = json.status
+        ? `\nstatus: open=${Boolean(json.status.isOpen)} reason=${String(json.status.closeReason || '-')} specialRange=${Boolean(json.status.isInSpecialOpeningHourRange)}`
+        : ''
+      const message = `${String(json.summary || '').trim()}${statusLine}`.trim()
+      setGrabLastActionLog({
+        action: 'hours',
+        ok: true,
+        message,
+        at: new Date().toLocaleString('en-CA', { timeZone: 'Asia/Bangkok', hour12: false }),
+      })
+      await appAlert(message || tr('posDeliveryGrabStoreHoursEmpty', 'Grab 영업시간 응답이 비어 있습니다.'))
+    } catch (e) {
+      setGrabLastActionLog({
+        action: 'hours',
+        ok: false,
+        message: String(e),
+        at: new Date().toLocaleString('en-CA', { timeZone: 'Asia/Bangkok', hour12: false }),
+      })
+      await appAlert(String(e))
+    } finally {
+      setGrabActionLoading(false)
+    }
+  }, [selectedGrabMerchantID, tr])
+
   const handleGrabMenuRefresh = React.useCallback(async () => {
     const bulkIds = parseGrabMenuNotificationMerchantBulkInput(grabMenuNotificationBulk)
     const fallbackId = String(selectedGrabMerchantID || '').trim()
@@ -431,6 +476,15 @@ export function PosDeliveryAppsContent() {
             {tr('posDeliveryGrabCheckStoreStatus', '상태 확인')}
           </Button>
           <Button
+            variant="outline"
+            size="sm"
+            className="h-9"
+            onClick={() => void handleGrabStoreHours()}
+            disabled={grabActionLoading || !selectedGrabMerchantID}
+          >
+            {tr('posDeliveryGrabCheckStoreHours', '영업시간 조회')}
+          </Button>
+          <Button
             size="sm"
             className="h-9"
             onClick={() => void handleGrabMenuRefresh()}
@@ -469,7 +523,10 @@ export function PosDeliveryAppsContent() {
         <p className="text-xs text-muted-foreground">
           {selectedGrabIntegration
             ? `${tr('posDeliveryGrabSelectedPartner', '선택 파트너 매장')}: ${selectedGrabIntegration.partnerMerchantID || '-'}`
-            : tr('posDeliveryGrabOpsHint', '연동된 Grab 매장을 선택한 뒤 상태 확인 또는 메뉴 갱신 요청을 실행하세요.')}
+            : tr(
+                'posDeliveryGrabOpsHint',
+                '연동된 Grab 매장을 선택한 뒤 상태 확인·영업시간 조회 또는 메뉴 갱신 요청을 실행하세요.'
+              )}
         </p>
         {grabLastActionLog ? (
           <div
@@ -483,7 +540,9 @@ export function PosDeliveryAppsContent() {
             [{grabLastActionLog.at}]{' '}
             {grabLastActionLog.action === 'status'
               ? tr('posDeliveryGrabCheckStoreStatus', '상태 확인')
-              : tr('posDeliveryGrabMenuRefreshShort', '메뉴 갱신')}{' '}
+              : grabLastActionLog.action === 'hours'
+                ? tr('posDeliveryGrabCheckStoreHours', '영업시간 조회')
+                : tr('posDeliveryGrabMenuRefreshShort', '메뉴 갱신')}{' '}
             · {grabLastActionLog.ok ? tr('posActionOk', '성공') : tr('posActionFail', '실패')} ·{' '}
             {grabLastActionLog.message}
           </div>

@@ -3997,9 +3997,12 @@ export const I18N_POS_KO: Record<string, string> = {
     posDeliveryGrabMerchantSelect: 'Grab 매장 선택',
     posDeliveryGrabMerchantEmpty: '연동된 Grab 매장 없음',
     posDeliveryGrabCheckStoreStatus: '상태 확인',
+    posDeliveryGrabCheckStoreHours: '영업시간 조회',
+    posDeliveryGrabStoreHoursEmpty: 'Grab 영업시간 응답이 비어 있습니다.',
     posDeliveryGrabMenuRefresh: '메뉴 갱신 요청',
     posDeliveryGrabSelectedPartner: '선택 파트너 매장',
-    posDeliveryGrabOpsHint: '연동된 Grab 매장을 선택한 뒤 상태 확인 또는 메뉴 갱신 요청을 실행하세요.',
+    posDeliveryGrabOpsHint:
+      '연동된 Grab 매장을 선택한 뒤 상태 확인·영업시간 조회 또는 메뉴 갱신 요청을 실행하세요.',
     posDeliveryGlobalRowHint: '전역 배달앱 목록을 편집 중입니다. 매장별로 다른 매장에서 복사하려면 위에서 매장을 먼저 선택하세요.',
     posScreenConfigCookingCopyDone: '조리 시간·색상 규칙을 복사해 저장했습니다.',
     posScreenConfigPaymentCopyDone: '결제 수단(수기입력) 목록을 복사했습니다.',

@@ -185,6 +185,7 @@
   - `vercel-app/app/api/grab/cancelOrder/route.ts`
   - `vercel-app/app/api/grab/markOrderReady/route.ts`
   - `vercel-app/app/api/grab/getStoreStatus/route.ts`
+  - `vercel-app/app/api/grab/get-store-hours/route.ts`
   - `vercel-app/app/api/grab/pauseStore/route.ts`
 - Get menu 웹훅(Grab -> POS 메뉴 반환):
   - `vercel-app/app/api/webhooks/grab/merchant/menu/route.ts`

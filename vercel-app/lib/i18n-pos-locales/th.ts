@@ -3852,9 +3852,12 @@ export const I18N_POS_TH: Record<string, string> = {
     posDeliveryGrabMerchantSelect: 'เลือกร้าน Grab',
     posDeliveryGrabMerchantEmpty: 'ไม่มีร้าน Grab ที่เชื่อมต่อ',
     posDeliveryGrabCheckStoreStatus: 'ตรวจสอบสถานะ',
+    posDeliveryGrabCheckStoreHours: 'ดูเวลาทำการ',
+    posDeliveryGrabStoreHoursEmpty: 'ไม่มีข้อมูลเวลาทำการจาก Grab',
     posDeliveryGrabMenuRefresh: 'ขออัปเดตเมนู',
     posDeliveryGrabSelectedPartner: 'ร้านพาร์ทเนอร์ที่เลือก',
-    posDeliveryGrabOpsHint: 'เลือกร้าน Grab ที่เชื่อมต่อ แล้วตรวจสอบสถานะหรือขออัปเดตเมนู',
+    posDeliveryGrabOpsHint:
+      'เลือกร้าน Grab ที่เชื่อมต่อ แล้วตรวจสอบสถานะ ดูเวลาทำการ หรือขออัปเดตเมนู',
     posDeliveryGlobalRowHint: 'กำลังแก้ไขรายการแอปเดลิเวอรีส่วนกลาง หากต้องการคัดลอกจากสาขาอื่น กรุณาเลือกสาขาด้านบนก่อนครับ',
     posScreenConfigCookingCopyDone: 'คัดลอกและบันทึกกฎเวลาและสีการปรุงแล้วครับ',
     posScreenConfigPaymentCopyDone: 'คัดลอกรายการวิธีชำระเงิน (กรอกเอง) แล้วครับ',

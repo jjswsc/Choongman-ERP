@@ -201,6 +201,42 @@ export async function grabGetStoreStatus(merchantID: string) {
   })
 }
 
+/** Grab Get Store Hours — 요일별 배달/매장 시간 + 특별 영업시간 */
+export type GrabDayPeriod = {
+  startTime?: string
+  endTime?: string
+}
+
+export type GrabWeeklyHours = Partial<
+  Record<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun', GrabDayPeriod[]>
+>
+
+export type GrabSpecialOpeningHour = {
+  startDate?: string
+  endDate?: string
+  metadata?: { description?: string }
+  openingHours?: {
+    /** Period | OpenAllDay | CloseAllDay */
+    openPeriodType?: string
+    periods?: GrabDayPeriod[]
+  }
+}
+
+export type GrabStoreHoursResponse = {
+  /** 배달 영업시간 */
+  openingHour?: GrabWeeklyHours
+  dineInHour?: GrabWeeklyHours
+  specialOpeningHours?: GrabSpecialOpeningHour[]
+}
+
+export async function grabGetStoreHours(merchantID: string) {
+  const safeMerchantID = encodeURIComponent(merchantID)
+  return grabJsonRequest<GrabStoreHoursResponse>({
+    path: `/partner/v2/merchants/${safeMerchantID}/store/hours`,
+    method: 'GET',
+  })
+}
+
 export type GrabPauseStorePayload = {
   merchantID: string
   isPause: boolean

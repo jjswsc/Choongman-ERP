@@ -3,7 +3,7 @@
 > 이 파일은 `npm run api:inventory`로 생성합니다. 직접 수정하지 마세요.
 > 신규 라우트 규칙: [`.cursor/rules/api-route-conventions.mdc`](../../.cursor/rules/api-route-conventions.mdc) · 검사: `npm run api:check`
 
-- 라우트 수: **935**
+- 라우트 수: **937**
 - 도메인 그룹 수: **178** (평면 camelCase 라우트는 이름에서 동사를 뗀 첫 단어로 추정)
 - 외부 호출(웹훅·크론): **23** — 경로 변경 금지
 
@@ -37,7 +37,7 @@
 
 ## 도메인별
 
-- [pos](#pos) (138)
+- [pos](#pos) (139)
 - [member-portal](#member-portal) (56)
 - [interior](#interior) (41)
 - [store](#store) (33)
@@ -45,9 +45,9 @@
 - [qr-table](#qr-table) (24)
 - [accounting](#accounting) (20)
 - [bank](#bank) (20)
+- [grab](#grab) (17)
 - [members](#members) (17)
 - [crm](#crm) (16)
-- [grab](#grab) (16)
 - [lineOa](#lineoa) (15)
 - [saas](#saas) (15)
 - [expense](#expense) (14)
@@ -277,6 +277,7 @@
 | `/api/markPosOrderItemServed` | POST |  |
 | `/api/pos/banban-flavor-sold-out` | GET, POST |  |
 | `/api/pos/cash-order-drill-down` | GET |  |
+| `/api/pos/grab-menu-sold-out` | GET, POST |  |
 | `/api/pos/kbank/cancel-qr` | OPTIONS, POST |  |
 | `/api/pos/kbank/check-status` | OPTIONS, POST |  |
 | `/api/pos/kbank/finalize-counter-order` | OPTIONS, POST |  |
@@ -613,6 +614,28 @@
 | `/api/updateBankTransaction` | POST |  |
 | `/api/updateBankTransactionInvoice` | POST |  |
 
+### grab
+
+| 경로 | 메서드 | 비고 |
+|---|---|---|
+| `/api/getGrabStoreIntegrations` | GET |  |
+| `/api/grab/cancelOrder` | PUT |  |
+| `/api/grab/cancelOrderByStore` | PUT |  |
+| `/api/grab/cancelPromoCampaign` | POST |  |
+| `/api/grab/createSelfServeJourney` | POST |  |
+| `/api/grab/debugEnvConfig` | GET |  |
+| `/api/grab/debugMenuPromoPricing` | GET |  |
+| `/api/grab/debugMenuSyncState` | GET |  |
+| `/api/grab/debugPromoCampaigns` | GET |  |
+| `/api/grab/editOrder` | PUT |  |
+| `/api/grab/get-store-hours` | GET |  |
+| `/api/grab/getStoreStatus` | GET |  |
+| `/api/grab/listOrders` | GET |  |
+| `/api/grab/markOrderReady` | POST |  |
+| `/api/grab/pauseStore` | PUT |  |
+| `/api/grab/updateMenuNotification` | POST |  |
+| `/api/grab/updateMenuRecord` | PUT |  |
+
 ### members
 
 | 경로 | 메서드 | 비고 |
@@ -655,27 +678,6 @@
 | `/api/crm/segments` | GET |  |
 | `/api/crm/store-stats` | GET |  |
 | `/api/crm/summary` | GET |  |
-
-### grab
-
-| 경로 | 메서드 | 비고 |
-|---|---|---|
-| `/api/getGrabStoreIntegrations` | GET |  |
-| `/api/grab/cancelOrder` | PUT |  |
-| `/api/grab/cancelOrderByStore` | PUT |  |
-| `/api/grab/cancelPromoCampaign` | POST |  |
-| `/api/grab/createSelfServeJourney` | POST |  |
-| `/api/grab/debugEnvConfig` | GET |  |
-| `/api/grab/debugMenuPromoPricing` | GET |  |
-| `/api/grab/debugMenuSyncState` | GET |  |
-| `/api/grab/debugPromoCampaigns` | GET |  |
-| `/api/grab/editOrder` | PUT |  |
-| `/api/grab/getStoreStatus` | GET |  |
-| `/api/grab/listOrders` | GET |  |
-| `/api/grab/markOrderReady` | POST |  |
-| `/api/grab/pauseStore` | PUT |  |
-| `/api/grab/updateMenuNotification` | POST |  |
-| `/api/grab/updateMenuRecord` | PUT |  |
 
 ### lineOa
 
