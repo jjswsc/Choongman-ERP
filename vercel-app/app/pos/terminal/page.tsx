@@ -105,6 +105,7 @@ import {
   registerLocallyPrintedQueuedOrderNo,
 } from '@/lib/offline/pos-queued-sync-print-suppress'
 import {
+  expandPosHallAutoprintDedupeKeys,
   posPaymentAutoPrintDedupeKey,
   reservePosAutoPrintKey,
   reservePosAutoPrintKeys,
@@ -4390,12 +4391,15 @@ export default function PosTerminalPage() {
     const autoPrintDedupeKey = String(payload._autoPrintDedupeKey ?? '').trim()
     if (directPrint && autoPrintDedupeKey) {
       const storeForDedupe = String(currentStoreId || payload.storeCode || '').trim()
-      const dedupeKeys = [autoPrintDedupeKey]
       const orderNo = String(payload.orderNo ?? '').trim()
-      /** 저장 직후(orderNo 기반)와 리얼타임(orderId 기반) 키를 같은 예약 그룹으로 묶어 2장 인쇄 방지 */
-      if (/:hall:auto$/u.test(autoPrintDedupeKey) && orderNo) {
-        dedupeKeys.push(`submit:hall:${orderNo}`)
-      }
+      /** 저장 직후(orderNo)와 리얼타임(orderId), QR 주방잡 1회차 홀을 한 그룹으로 묶어 2장 방지 */
+      const firstRoundQrKitchenHall =
+        /:hall:qr-nokitchen:/u.test(autoPrintDedupeKey) &&
+        !(payload.items || []).some((it) => Boolean(it.isAddon))
+      const dedupeKeys = expandPosHallAutoprintDedupeKeys(autoPrintDedupeKey, {
+        orderNo,
+        linkFirstRoundHallAuto: firstRoundQrKitchenHall,
+      })
       if (!reservePosAutoPrintKeys(storeForDedupe, dedupeKeys)) {
         logPosPrintDebug('hall_autoprint_skip_dedupe', {
           orderNo: payload.orderNo,
