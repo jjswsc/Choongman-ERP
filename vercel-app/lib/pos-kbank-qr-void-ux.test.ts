@@ -5,8 +5,11 @@ import {
   kbankPaymentOutcomeDismissLocked,
   kbankQrPanelVoidConfirmMessage,
   kbankQrPanelVoidNetworkUncertainMessage,
+  kbankTxnWasVoided,
   kbankVoidTypedConfirmMatches,
   runGuardedKbankQrPanelVoid,
+  shouldPresentKbankApprovalAfterVoid,
+  shouldReopenKbankSuccessAfterVoidedInquiry,
 } from '@/lib/pos-kbank-qr-void-ux'
 
 const noAlert = async () => {}
@@ -16,6 +19,56 @@ describe('kbank qr panel void ux', () => {
     expect(kbankPaymentOutcomeDismissLocked('success')).toBe(true)
     expect(kbankPaymentOutcomeDismissLocked('voided')).toBe(true)
     expect(kbankPaymentOutcomeDismissLocked('cancelled')).toBe(false)
+  })
+
+  it('ignores a stale approved callback after Void, but lets live Inquiry PAID win', () => {
+    const txn = 'POSQR1797692880687g5zs7v'
+    expect(kbankTxnWasVoided(txn, txn)).toBe(true)
+    expect(
+      shouldPresentKbankApprovalAfterVoid({
+        refId: txn,
+        voidedTxnUid: txn,
+        source: 'callback',
+      })
+    ).toBe(false)
+    expect(
+      shouldPresentKbankApprovalAfterVoid({
+        refId: txn,
+        voidedTxnUid: txn,
+        source: 'inquiry',
+      })
+    ).toBe(true)
+    expect(
+      shouldPresentKbankApprovalAfterVoid({
+        refId: txn,
+        voidedTxnUid: '',
+        source: 'callback',
+      })
+    ).toBe(true)
+  })
+
+  it('reopens Success when Inquiry says PAID while the Voided modal is still locked open', () => {
+    expect(
+      shouldReopenKbankSuccessAfterVoidedInquiry({
+        alreadyNotified: true,
+        outcomeKind: 'voided',
+        source: 'inquiry',
+      })
+    ).toBe(true)
+    expect(
+      shouldReopenKbankSuccessAfterVoidedInquiry({
+        alreadyNotified: true,
+        outcomeKind: 'voided',
+        source: 'callback',
+      })
+    ).toBe(false)
+    expect(
+      shouldReopenKbankSuccessAfterVoidedInquiry({
+        alreadyNotified: true,
+        outcomeKind: 'success',
+        source: 'inquiry',
+      })
+    ).toBe(false)
   })
 
   it('does not call the bank when staff declines the confirm', async () => {
