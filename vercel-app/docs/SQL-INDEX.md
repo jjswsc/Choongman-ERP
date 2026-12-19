@@ -72,7 +72,7 @@
 > `npm run sql:index`로 갱신합니다. 이 구역은 직접 수정하지 마세요.
 > 유형은 파일명으로 추정: preview·verify·diagnose(읽기) / apply·backfill·bundle·rpc·rls(변경). `log` = 끝에 `sql_applied_log` 기록 블록 있음.
 
-- `sql/` 최상위: **963**개 · 접두어 그룹 **109**개
+- `sql/` 최상위: **967**개 · 접두어 그룹 **109**개
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
 - `sql/archive/` (진단 전용 등 보관): **79**개
 
@@ -510,7 +510,7 @@
 
 </details>
 
-<details><summary><code>pl_*</code> (32)</summary>
+<details><summary><code>pl_*</code> (33)</summary>
 
 - [`pl_purchase_recon_01_store_monthly.sql`](../sql/pl_purchase_recon_01_store_monthly.sql)
 - [`pl_purchase_recon_02_store_orphan_payments.sql`](../sql/pl_purchase_recon_02_store_orphan_payments.sql)
@@ -538,6 +538,7 @@
 - [`pl_purchase_recon_24_after_merge_summary.sql`](../sql/pl_purchase_recon_24_after_merge_summary.sql)
 - [`pl_purchase_recon_25_with_payment_lag.sql`](../sql/pl_purchase_recon_25_with_payment_lag.sql)
 - [`pl_purchase_recon_26_no_inbound_vendor_memos.sql`](../sql/pl_purchase_recon_26_no_inbound_vendor_memos.sql)
+- [`pl_purchase_recon_27_futurepark_thestreet_combined.sql`](../sql/pl_purchase_recon_27_futurepark_thestreet_combined.sql)
 - [`pl_reclass_ice_churros_shopee_01_rows.sql`](../sql/pl_reclass_ice_churros_shopee_01_rows.sql)
 - [`pl_reclass_ice_churros_shopee_02_subjects.sql`](../sql/pl_reclass_ice_churros_shopee_02_subjects.sql)
 - [`pl_reclass_ice_churros_shopee_03_apply.sql`](../sql/pl_reclass_ice_churros_shopee_03_apply.sql) — apply, log
@@ -707,6 +708,27 @@
 
 </details>
 
+<details><summary><code>kbank_*</code> (16)</summary>
+
+- [`kbank_k_village_01_preview.sql`](../sql/kbank_k_village_01_preview.sql) — preview
+- [`kbank_k_village_02_update.sql`](../sql/kbank_k_village_02_update.sql) — apply, log
+- [`kbank_k_village_03_verify.sql`](../sql/kbank_k_village_03_verify.sql) — verify
+- [`kbank_mbk_true_digital_01_preview.sql`](../sql/kbank_mbk_true_digital_01_preview.sql) — preview
+- [`kbank_mbk_true_digital_02_update.sql`](../sql/kbank_mbk_true_digital_02_update.sql) — apply
+- [`kbank_mbk_true_digital_03_verify.sql`](../sql/kbank_mbk_true_digital_03_verify.sql) — verify
+- [`kbank_oauth_token_cache.sql`](../sql/kbank_oauth_token_cache.sql)
+- [`kbank_the_street_qr_cashier_01_preview.sql`](../sql/kbank_the_street_qr_cashier_01_preview.sql) — preview
+- [`kbank_the_street_qr_cashier_02_update.sql`](../sql/kbank_the_street_qr_cashier_02_update.sql) — apply
+- [`kbank_the_street_qr_cashier_03_verify.sql`](../sql/kbank_the_street_qr_cashier_03_verify.sql) — verify
+- [`kbank_the_street_union_mall_01_preview.sql`](../sql/kbank_the_street_union_mall_01_preview.sql) — preview
+- [`kbank_the_street_union_mall_02_update.sql`](../sql/kbank_the_street_union_mall_02_update.sql) — apply
+- [`kbank_the_street_union_mall_03_verify.sql`](../sql/kbank_the_street_union_mall_03_verify.sql) — verify
+- [`kbank_true_digital_mid_01_preview.sql`](../sql/kbank_true_digital_mid_01_preview.sql) — preview
+- [`kbank_true_digital_mid_02_update.sql`](../sql/kbank_true_digital_mid_02_update.sql) — apply
+- [`kbank_true_digital_mid_03_verify.sql`](../sql/kbank_true_digital_mid_03_verify.sql) — verify
+
+</details>
+
 <details><summary><code>saas_*</code> (14)</summary>
 
 - [`saas_admin_control_plane.sql`](../sql/saas_admin_control_plane.sql)
@@ -778,24 +800,6 @@
 - [`attendance_schedule_match_diagnostic.sql`](../sql/attendance_schedule_match_diagnostic.sql) — diagnose
 - [`attendance_unresolved_csv2_lookup.sql`](../sql/attendance_unresolved_csv2_lookup.sql) — diagnose
 - [`attendance_unresolved_fuzzy_lookup.sql`](../sql/attendance_unresolved_fuzzy_lookup.sql) — diagnose
-
-</details>
-
-<details><summary><code>kbank_*</code> (13)</summary>
-
-- [`kbank_mbk_true_digital_01_preview.sql`](../sql/kbank_mbk_true_digital_01_preview.sql) — preview
-- [`kbank_mbk_true_digital_02_update.sql`](../sql/kbank_mbk_true_digital_02_update.sql) — apply
-- [`kbank_mbk_true_digital_03_verify.sql`](../sql/kbank_mbk_true_digital_03_verify.sql) — verify
-- [`kbank_oauth_token_cache.sql`](../sql/kbank_oauth_token_cache.sql)
-- [`kbank_the_street_qr_cashier_01_preview.sql`](../sql/kbank_the_street_qr_cashier_01_preview.sql) — preview
-- [`kbank_the_street_qr_cashier_02_update.sql`](../sql/kbank_the_street_qr_cashier_02_update.sql) — apply
-- [`kbank_the_street_qr_cashier_03_verify.sql`](../sql/kbank_the_street_qr_cashier_03_verify.sql) — verify
-- [`kbank_the_street_union_mall_01_preview.sql`](../sql/kbank_the_street_union_mall_01_preview.sql) — preview
-- [`kbank_the_street_union_mall_02_update.sql`](../sql/kbank_the_street_union_mall_02_update.sql) — apply
-- [`kbank_the_street_union_mall_03_verify.sql`](../sql/kbank_the_street_union_mall_03_verify.sql) — verify
-- [`kbank_true_digital_mid_01_preview.sql`](../sql/kbank_true_digital_mid_01_preview.sql) — preview
-- [`kbank_true_digital_mid_02_update.sql`](../sql/kbank_true_digital_mid_02_update.sql) — apply
-- [`kbank_true_digital_mid_03_verify.sql`](../sql/kbank_true_digital_mid_03_verify.sql) — verify
 
 </details>
 

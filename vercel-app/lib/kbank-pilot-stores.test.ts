@@ -20,7 +20,7 @@ describe('isKbankQrEnabledForStore', () => {
     expect(isKbankQrEnabledForStore({ storeName: 'cm_office' })).toBe(true)
   })
 
-  it('allows Huamak / Seacon / Future Park / Ekkamai / Silom / MBK / True Digital / The Street / Union Mall', () => {
+  it('allows Huamak / Seacon / Future Park / Ekkamai / Silom / MBK / True Digital / The Street / Union Mall / K-Village', () => {
     expect(isKbankQrEnabledForStore({ storeId: 'CM Huamak' })).toBe(true)
     expect(isKbankQrEnabledForStore({ storeLabel: 'CHOONGMAN HUAMAK' })).toBe(true)
     expect(isKbankQrEnabledForStore({ storeId: 'CM Seacon Square' })).toBe(true)
@@ -36,6 +36,9 @@ describe('isKbankQrEnabledForStore', () => {
     expect(isKbankQrEnabledForStore({ storeId: '1050', storeLabel: 'The Street Ratchada' })).toBe(true)
     expect(isKbankQrEnabledForStore({ storeId: 'CM Union Mall' })).toBe(true)
     expect(isKbankQrEnabledForStore({ storeId: '1047', storeName: 'Union Mall' })).toBe(true)
+    expect(isKbankQrEnabledForStore({ storeId: 'CM K-Village' })).toBe(true)
+    expect(isKbankQrEnabledForStore({ storeId: '1089', storeName: 'K-Village' })).toBe(true)
+    expect(isKbankQrEnabledForStore({ storeLabel: 'CHOONGMAN K-VILLAGE' })).toBe(true)
   })
 
   it('rejects unrelated stores', () => {
@@ -44,11 +47,12 @@ describe('isKbankQrEnabledForStore', () => {
     expect(isKbankQrPilotStoreLabel('huama')).toBe(false)
     expect(isKbankQrPilotStoreLabel('street')).toBe(false)
     expect(isKbankQrPilotStoreLabel('union')).toBe(false)
+    expect(isKbankQrPilotStoreLabel('village')).toBe(false)
   })
 })
 
 describe('choongman kbank store MID defaults', () => {
-  it('maps Huamak / Seacon / Future Park / Ekkamai / Silom / MBK / True Digital / The Street / Union Mall codes to bank MIDs', () => {
+  it('maps Huamak / Seacon / Future Park / Ekkamai / Silom / MBK / True Digital / The Street / Union Mall / K-Village codes to bank MIDs', () => {
     expect(lookupChoongmanKbankStoreDefaults('CM Huamak')?.merchantId).toBe('KB000002340300')
     expect(lookupChoongmanKbankStoreDefaults('CM Huamak')?.partnerShopId).toBe('SJGLB00007')
     expect(lookupChoongmanKbankStoreDefaults('CM Seacon Srinakarin')?.merchantId).toBe(
@@ -81,6 +85,13 @@ describe('choongman kbank store MID defaults', () => {
     expect(lookupChoongmanKbankStoreDefaults('1047')?.merchantId).toBe('KB000002350372')
     expect(choongmanKbankPrinterStoreCodeCandidates('CM Union Mall')).toEqual(
       expect.arrayContaining(['CM Union Mall', '1047'])
+    )
+    expect(lookupChoongmanKbankStoreDefaults('CM K-Village')?.merchantId).toBe('KB000002387942')
+    expect(lookupChoongmanKbankStoreDefaults('CM K-Village')?.partnerShopId).toBe('SJGLB00013')
+    expect(lookupChoongmanKbankStoreDefaults('1089')?.merchantId).toBe('KB000002387942')
+    expect(lookupChoongmanKbankStoreDefaults('K Village')?.partnerShopId).toBe('SJGLB00013')
+    expect(choongmanKbankPrinterStoreCodeCandidates('CM K-Village')).toEqual(
+      expect.arrayContaining(['CM K-Village', '1089'])
     )
   })
 
@@ -117,6 +128,15 @@ describe('choongman kbank store MID defaults', () => {
     ).toBe(false)
     expect(
       credentialsBelongToOtherChoongmanStore('CM Union Mall', 'KB000002350209', 'SJGLB00012')
+    ).toBe(true)
+    expect(
+      credentialsBelongToOtherChoongmanStore('CM K-Village', 'KB000002387942', 'SJGLB00013')
+    ).toBe(false)
+    expect(
+      credentialsBelongToOtherChoongmanStore('CM K-Village', 'KB000002350372', 'SJGLB00008')
+    ).toBe(true)
+    expect(
+      credentialsBelongToOtherChoongmanStore('CM Union Mall', 'KB000002387942', 'SJGLB00013')
     ).toBe(true)
   })
 

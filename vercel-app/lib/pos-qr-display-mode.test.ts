@@ -39,6 +39,8 @@ describe('pos-qr-display-mode', () => {
     expect(resolvePosQrDisplayModeForStore('CM Union Mall', '')).toBe('edc_mirror')
     expect(resolvePosQrDisplayModeForStore('1047', null)).toBe('edc_mirror')
     expect(resolvePosQrDisplayModeForStore('CM The Street', '')).toBe('cashier')
+    expect(resolvePosQrDisplayModeForStore('CM K-Village', '')).toBe('cashier')
+    expect(resolvePosQrDisplayModeForStore('1089', null)).toBe('cashier')
     expect(resolvePosQrDisplayModeForStore('CM True Digital', 'cashier')).toBe('cashier')
     expect(resolvePosQrDisplayModeForStore('CM MBK', '')).toBe('cashier')
   })

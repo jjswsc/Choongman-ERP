@@ -15,6 +15,7 @@ describe('resolveKbankSkipApiForQrSetting', () => {
     expect(resolveKbankSkipApiForQrSetting('CM True Digital', undefined)).toBe(false)
     expect(resolveKbankSkipApiForQrSetting('CM The Street', null)).toBe(false)
     expect(resolveKbankSkipApiForQrSetting('CM Union Mall', null)).toBe(false)
+    expect(resolveKbankSkipApiForQrSetting('CM K-Village', null)).toBe(false)
     expect(resolveKbankSkipApiForQrSetting('CM Huamak', null)).toBe(false)
   })
 
