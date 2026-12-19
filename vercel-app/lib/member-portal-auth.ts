@@ -15,6 +15,7 @@ import {
   markMembersTenantIdColumnMissing,
   type MembersTenantScope,
 } from '@/lib/members-tenant-scope'
+import { buildMemberPortalProfileUpdate, linePhoneOnlySaveDecision } from '@/lib/member-portal-profile-update'
 import { resolveMemberPortalTenantScope } from '@/lib/member-portal-tenant-scope'
 import {
   supabaseInsert,
@@ -583,11 +584,13 @@ export function readMemberTokenFromRequest(req: NextRequest): string {
 
 export type LinkLinePhoneBirthErrorCode =
   | 'missing_phone'
+  | 'invalid_phone'
   | 'missing_birth'
   | 'rate_limited'
   | 'not_found'
   | 'inactive'
   | 'exists_other_birth'
+  | 'need_birth_to_link'
   | 'no_line_identity'
   | 'already_linked'
 
@@ -615,11 +618,18 @@ export async function linkLineMemberToPhoneBirth(params: {
   merged: boolean
 }> {
   const lineMemberId = Number(params.lineMemberId || 0)
-  const phone = normalizeMemberPhone(params.phone)
+  const rawPhone = normalizeMemberPhone(params.phone)
   const birthDate = normalizeBirthDateInput(params.birthDate)
   if (!lineMemberId) throw new LinkLinePhoneBirthError('not_found', '회원 정보를 찾을 수 없습니다.')
-  if (!phone) throw new LinkLinePhoneBirthError('missing_phone', '전화번호를 입력해 주세요.')
-  if (!birthDate) throw new LinkLinePhoneBirthError('missing_birth', '생년월일을 입력해 주세요.')
+  if (!rawPhone) throw new LinkLinePhoneBirthError('missing_phone', '전화번호를 입력해 주세요.')
+  const phoneCheck = buildMemberPortalProfileUpdate(
+    { name: 'member', phone: '' },
+    { name: 'member', phone: rawPhone }
+  )
+  if (!phoneCheck.ok || !phoneCheck.patch.phone) {
+    throw new LinkLinePhoneBirthError('invalid_phone', '휴대폰 번호 형식을 확인해 주세요.')
+  }
+  const phone = phoneCheck.patch.phone
 
   let lineMember = await getMemberSummaryById(lineMemberId)
   if (!lineMember) throw new LinkLinePhoneBirthError('not_found', '회원 정보를 찾을 수 없습니다.')
@@ -639,13 +649,33 @@ export async function linkLineMemberToPhoneBirth(params: {
     throw new LinkLinePhoneBirthError('already_linked', '이미 전화번호가 연결된 회원입니다.')
   }
 
+  const tenantScope = await resolveMemberPortalTenantScope({ memberId: lineMemberId })
+  const rows = await findMembersByPhoneVariants(phone, tenantScope)
+
+  if (!birthDate) {
+    if (linePhoneOnlySaveDecision(rows || [], lineMemberId) === 'need_birth') {
+      throw new LinkLinePhoneBirthError(
+        'need_birth_to_link',
+        '이 번호는 이미 회원입니다. 생년월일을 입력해야 연결됩니다.'
+      )
+    }
+    const member = await updateMember({
+      id: lineMemberId,
+      phone,
+    })
+    const session = await createMemberPortalSession({
+      memberId: lineMemberId,
+      deviceLabel: params.deviceLabel || 'line-phone-link',
+      userAgent: params.userAgent,
+      ip: params.ip,
+    })
+    return { member, sessionToken: session.sessionToken, expiresAt: session.expiresAt, merged: false }
+  }
+
   const failCount = await countRecentBirthLoginFailures(phone)
   if (failCount >= BIRTH_LOGIN_MAX_TRIES) {
     throw new LinkLinePhoneBirthError('rate_limited', '시도 횟수를 초과했습니다. 잠시 후 다시 시도해 주세요.')
   }
-
-  const tenantScope = await resolveMemberPortalTenantScope({ memberId: lineMemberId })
-  const rows = await findMembersByPhoneVariants(phone, tenantScope)
   let matched =
     (rows || []).find((row) => birthDatesMatch(toText(row.birth_date), birthDate)) || null
   if (!matched && rows.length === 1 && !toText(rows[0]?.birth_date)) {

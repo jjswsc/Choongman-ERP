@@ -1187,7 +1187,7 @@ export function MemberPortalApp() {
   const activeDashboard = dashboard ?? buildFallbackDashboard(member)
   const tier = tierVisual(activeDashboard.tierProgress.currentTierCode)
   const needsPhoneLink =
-    Boolean(member.lineUserId) && (!member.phone || !member.birthDate) && !phoneLinkSkipped
+    Boolean(member.lineUserId) && !String(member.phone || "").trim() && !phoneLinkSkipped
   const needsJoinStore = !needsPhoneLink && !member.joinStoreCode
   const hideBottomNavForOnboarding = needsPhoneLink || needsJoinStore
   const navItems = [
@@ -1459,6 +1459,7 @@ export function MemberPortalApp() {
                     placeholder="0812345678"
                     className={mpInputClass}
                   />
+                  <p className={`text-[11px] leading-relaxed ${MP_CARD_TEXT_SECONDARY}`}>{t("profilePhoneHint")}</p>
                 </div>
                 <div className="space-y-1.5">
                   <Label className={MP_CARD_TEXT_SECONDARY}>{t("birthDateLabel")}</Label>
