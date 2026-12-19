@@ -16,6 +16,36 @@ export function kbankPaymentOutcomeDismissLocked(kind: string): boolean {
   return kind === 'success' || kind === 'voided'
 }
 
+export function kbankTxnWasVoided(refId: string, voidedTxnUid: string): boolean {
+  const id = String(refId || '').trim()
+  const voided = String(voidedTxnUid || '').trim()
+  return Boolean(id && voided && id === voided)
+}
+
+/**
+ * Void inserts a separate attempt row and leaves the original QR row `approved`.
+ * Callback polling that stale row must not flip the POS back to paid/Success.
+ * A live Inquiry `PAID` is bank truth and may replace the Voided modal.
+ */
+export function shouldPresentKbankApprovalAfterVoid(opts: {
+  refId: string
+  voidedTxnUid: string
+  source: 'callback' | 'inquiry'
+}): boolean {
+  if (!kbankTxnWasVoided(opts.refId, opts.voidedTxnUid)) return true
+  return opts.source === 'inquiry'
+}
+
+/** After Void, a later Inquiry PAID must reopen Success even if this txn was already notified. */
+export function shouldReopenKbankSuccessAfterVoidedInquiry(opts: {
+  alreadyNotified: boolean
+  outcomeKind?: string | null
+  source: 'callback' | 'inquiry'
+}): boolean {
+  if (!opts.alreadyNotified) return true
+  return opts.source === 'inquiry' && String(opts.outcomeKind || '') === 'voided'
+}
+
 export function kbankQrPanelVoidConfirmMessage(t: (key: string) => string, amount: number): string {
   const shown = positiveBahtAmount(amount).toFixed(2)
   const template = translatedOrFallback(t, 'posKbankQrVoidConfirm', VOID_CONFIRM_FALLBACK)
