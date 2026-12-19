@@ -41,6 +41,22 @@ describe('isKbankQrEnabledForStore', () => {
     expect(isKbankQrEnabledForStore({ storeLabel: 'CHOONGMAN K-VILLAGE' })).toBe(true)
   })
 
+  it('allows a new store once Merchant ID and Partner Shop ID are saved', () => {
+    expect(
+      isKbankQrEnabledForStore({
+        storeId: 'CM Asoke',
+        merchantId: 'KB000002399999',
+        partnerShopId: 'SJGLB00099',
+      })
+    ).toBe(true)
+    expect(
+      isKbankQrEnabledForStore({
+        storeId: 'CM Asoke',
+        merchantId: 'KB000002399999',
+      })
+    ).toBe(false)
+  })
+
   it('rejects unrelated stores', () => {
     expect(isKbankQrEnabledForStore({ storeId: 'CM Asoke' })).toBe(false)
     expect(isKbankQrPilotStoreLabel('jayle')).toBe(false)

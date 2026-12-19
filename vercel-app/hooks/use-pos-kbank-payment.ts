@@ -78,6 +78,8 @@ export interface UsePosKbankPaymentParams {
   customerDisplayPaymentDraft: { paymentQrType?: string } | null
   /** true면 generate-qr 생략(수기). 미설정 시 수기 기본 */
   kbankSkipApiForQr?: boolean | null
+  kbankMerchantId?: string | null
+  kbankPartnerShopId?: string | null
   t: (key: string) => string
   lang: LangCode
   setCustomerDisplayPaymentMessage: (msg: string) => void
@@ -177,6 +179,8 @@ export function usePosKbankPayment(params: UsePosKbankPaymentParams): UsePosKban
     customerDisplayQrPayload,
     customerDisplayPaymentDraft,
     kbankSkipApiForQr,
+    kbankMerchantId,
+    kbankPartnerShopId,
     t,
     lang,
     setCustomerDisplayPaymentMessage,
@@ -253,8 +257,10 @@ export function usePosKbankPayment(params: UsePosKbankPaymentParams): UsePosKban
       storeId: currentStoreId,
       storeName: currentStoreName,
       storeLabel: formatStoreLabel(currentStoreId || ''),
+      merchantId: kbankMerchantId,
+      partnerShopId: kbankPartnerShopId,
     })
-  }, [currentStoreId, currentStoreName, formatStoreLabel])
+  }, [currentStoreId, currentStoreName, formatStoreLabel, kbankMerchantId, kbankPartnerShopId])
 
   // Reset kbank state when switching away from pilot store
   useEffect(() => {

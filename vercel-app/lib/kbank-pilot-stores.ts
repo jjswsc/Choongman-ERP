@@ -2,6 +2,7 @@
  * KBank Partner QR를 POS에서 쓰는 매장 판정 (클라이언트·서버 공통).
  * - CM Office 파일럿
  * - CHOONGMAN HUAMAK / SEACON / FUTURE PARK / EKKAMAI / SILOM / MBK / TRUE DIGITAL PARK / THE STREET / UNION MALL / K-VILLAGE (은행 MID 개통)
+ * - 신규 매장은 관리자에 Merchant ID·Partner Shop ID를 저장하면 허용 목록 없이 API 사용
  * - 필요 시 KBANK_QR_TEST_STORE_CODES(서버)와 별도로 UI 허용 목록 확장
  */
 
@@ -62,12 +63,18 @@ export function isKbankQrPilotStoreLabel(normalized: string): boolean {
 /**
  * POS 현재 매장이 KBank QR(API) 대상인지.
  * storeId / name / label 중 하나라도 매칭되면 true.
+ * 신규 매장은 저장된 Merchant ID·Partner Shop ID가 있으면 true.
  */
 export function isKbankQrEnabledForStore(input: {
   storeId?: string | null
   storeName?: string | null
   storeLabel?: string | null
+  merchantId?: string | null
+  partnerShopId?: string | null
 }): boolean {
   const labels = collectNormalizedStoreLabels([input.storeId, input.storeName, input.storeLabel])
-  return labels.some(isKbankQrPilotStoreLabel)
+  if (labels.some(isKbankQrPilotStoreLabel)) return true
+  const merchantId = String(input.merchantId || '').trim()
+  const partnerShopId = String(input.partnerShopId || '').trim()
+  return Boolean(merchantId && partnerShopId)
 }

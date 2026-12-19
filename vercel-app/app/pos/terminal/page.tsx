@@ -1890,6 +1890,8 @@ export default function PosTerminalPage() {
   const [storeQrDisplayMode, setStoreQrDisplayMode] = useState<
     'cashier' | 'edc_mirror' | 'edc_native'
   >('cashier')
+  const [storeKbankMerchantId, setStoreKbankMerchantId] = useState('')
+  const [storeKbankPartnerShopId, setStoreKbankPartnerShopId] = useState('')
   const saasModules = useSaasEnabledModules()
 
   const defaultQrPayTypeForCart = useMemo(
@@ -1927,6 +1929,8 @@ export default function PosTerminalPage() {
       .then((settings) => {
         posPrinterSettingsRef.current = settings
         posPrinterSettingsStoreCodeRef.current = normalizedStoreCode
+        setStoreKbankMerchantId(String(settings.kbankMerchantId ?? '').trim())
+        setStoreKbankPartnerShopId(String(settings.kbankPartnerShopId ?? '').trim())
         if (isPosPrintDebugEnabledInBrowser()) {
           console.info('[POS_PRINT_DEBUG] printer_settings_loaded', {
             requestedStoreCode: normalizedStoreCode,
@@ -2175,12 +2179,18 @@ export default function PosTerminalPage() {
     if (!requestStoreCode) return
     const seq = ++storeSettingsLoadSeqRef.current
     setDualMonitorConfigReady(false)
+    if (String(posPrinterSettingsStoreCodeRef.current || '').trim() !== requestStoreCode) {
+      setStoreKbankMerchantId('')
+      setStoreKbankPartnerShopId('')
+    }
     getPrinterSettingsForStore(requestStoreCode)
       .then((s) => {
         if (seq !== storeSettingsLoadSeqRef.current) return
         posPrinterSettingsRef.current = s
         posPrinterSettingsStoreCodeRef.current = requestStoreCode
         setStoreQrDisplayMode(normalizePosQrDisplayMode(s.posQrDisplayMode))
+        setStoreKbankMerchantId(String(s.kbankMerchantId ?? '').trim())
+        setStoreKbankPartnerShopId(String(s.kbankPartnerShopId ?? '').trim())
         const fresh = Math.max(1, Number(s.cookingFreshMaxMin ?? 10))
         const warning = Math.max(fresh + 1, Number(s.cookingWarningMaxMin ?? 15))
         const warnDiff = Math.max(0, Number(s.cookingRecipeWarningDiffMin ?? 0))
@@ -2307,6 +2317,8 @@ export default function PosTerminalPage() {
         if (hasUsableCachedSettings) return
         posPrinterSettingsRef.current = null
         posPrinterSettingsStoreCodeRef.current = ""
+        setStoreKbankMerchantId('')
+        setStoreKbankPartnerShopId('')
         setCookingRules({
           freshMaxMin: 10,
           warningMaxMin: 15,
@@ -3791,8 +3803,16 @@ export default function PosTerminalPage() {
       storeId: currentStoreId,
       storeName: currentStore?.name,
       storeLabel: formatStoreLabel(currentStoreId || ''),
+      merchantId: storeKbankMerchantId,
+      partnerShopId: storeKbankPartnerShopId,
     })
-  }, [currentStoreId, currentStore?.name, formatStoreLabel])
+  }, [
+    currentStoreId,
+    currentStore?.name,
+    formatStoreLabel,
+    storeKbankMerchantId,
+    storeKbankPartnerShopId,
+  ])
 
   useEffect(() => {
     if (isKbankPilotStore) return

@@ -307,7 +307,10 @@ export async function GET(request: NextRequest) {
       kbankTerminalId: '',
     })
   )
-  defaultRes.kbankSkipApiForQr = resolveKbankSkipApiForQrSetting(storeCode, null)
+  defaultRes.kbankSkipApiForQr = resolveKbankSkipApiForQrSetting(storeCode, null, {
+    merchantId: defaultRes.kbankMerchantId,
+    partnerShopId: defaultRes.kbankPartnerShopId,
+  })
   defaultRes.posQrDisplayMode = resolvePosQrDisplayModeForStore(storeCode, '')
 
   try {
@@ -510,19 +513,28 @@ export async function GET(request: NextRequest) {
           ? raw.linkpos_skip_terminal_for_card
           : null
       ),
-      kbankSkipApiForQr: resolveKbankSkipApiForQrSetting(
-        storeCode,
-        typeof raw?.kbank_skip_api_for_qr === 'boolean' ? raw.kbank_skip_api_for_qr : null
-      ),
-      posQrDisplayMode: resolvePosQrDisplayModeForStore(
-        storeCode,
-        (raw as Record<string, unknown> | null | undefined)?.pos_qr_display_mode
-      ),
-      ...fillKbankMidFromChoongmanDefaults(storeCode, {
-        kbankMerchantId: String(raw?.kbank_merchant_id ?? '').trim(),
-        kbankPartnerShopId: String(raw?.kbank_partner_shop_id ?? '').trim(),
-        kbankTerminalId: String(raw?.kbank_terminal_id ?? '').trim(),
-      }),
+      ...(() => {
+        const kbankFilled = fillKbankMidFromChoongmanDefaults(storeCode, {
+          kbankMerchantId: String(raw?.kbank_merchant_id ?? '').trim(),
+          kbankPartnerShopId: String(raw?.kbank_partner_shop_id ?? '').trim(),
+          kbankTerminalId: String(raw?.kbank_terminal_id ?? '').trim(),
+        })
+        return {
+          kbankSkipApiForQr: resolveKbankSkipApiForQrSetting(
+            storeCode,
+            typeof raw?.kbank_skip_api_for_qr === 'boolean' ? raw.kbank_skip_api_for_qr : null,
+            {
+              merchantId: kbankFilled.kbankMerchantId,
+              partnerShopId: kbankFilled.kbankPartnerShopId,
+            }
+          ),
+          posQrDisplayMode: resolvePosQrDisplayModeForStore(
+            storeCode,
+            (raw as Record<string, unknown> | null | undefined)?.pos_qr_display_mode
+          ),
+          ...kbankFilled,
+        }
+      })(),
       drawerOpenOption: String(raw?.drawer_open_option || 'reason_only') === 'password_and_reason'
         ? 'password_and_reason'
         : String(raw?.drawer_open_option || 'reason_only') === 'force'

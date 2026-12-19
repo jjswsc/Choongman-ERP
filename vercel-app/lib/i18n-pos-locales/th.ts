@@ -1838,10 +1838,10 @@ export const I18N_POS_TH: Record<string, string> = {
       'ขณะนี้ทุกสาขาใช้โหมดกรอกยอดบัตรเอง ไม่เรียกเครื่อง EDC/relay อนุมัติ เมื่อ bridge พร้อมแล้วค่อยปิด flag ในโค้ดเพื่อเปิดเชื่อมเครื่องรายสาขาได้ครับ',
     posKbankMidTitle: 'KBank QR (MID สาขา)',
     posKbankMidHint:
-      'Merchant ID และ Partner Shop ID ต่อสาขาจากธนาคาร ครับ สำหรับ Choongman ให้ตรวจและบันทึกที่หน้านี้ ไม่ใช่ SaaS',
+      'Merchant ID และ Partner Shop ID ต่อสาขาจากธนาคาร ครับ ใส่ครบแล้วบันทึก จะเปิด QR API ให้เอง สำหรับ Choongman ให้ตรวจและบันทึกที่หน้านี้ ไม่ใช่ SaaS',
     posKbankSkipApiForQrLabel: 'บันทึกยอด QR ใน POS เท่านั้น (ไม่เรียก KBank API)',
     posKbankSkipApiForQrHint:
-      'เปิด (กรอกมือ) = ไม่เรียก Generate QR บันทึกยอดอย่างเดียว ครับ ปิดหลังธนาคารเปิด MID แล้ว = ใช้ API และ callback',
+      'เปิด (กรอกมือ) = ไม่เรียก Generate QR บันทึกยอดอย่างเดียว ครับ บันทึก Merchant ID และ Partner Shop ID แล้วระบบจะปิดสวิตช์นี้ให้อัตโนมัติ เปิดใหม่เฉพาะเมื่อต้องการกลับไปกรอกมือ',
     posQrDisplayModeTitle: 'แสดง Thai QR (ตามสาขา)',
     posQrDisplayModeHint:
       'สาขาที่ไม่มีจอลูกค้า แนะนำ「แสดง QR บนเครื่องรูด」ครับ POS จะสอบถาม (Inquiry) อัตโนมัติ — ไม่ต้องกด ตรวจสอบรายการ ที่เครื่อง EDC',

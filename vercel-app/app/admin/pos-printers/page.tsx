@@ -2747,7 +2747,13 @@ export default function PosPrintersPage() {
                     <Input
                       className="mt-1 font-mono text-sm"
                       value={kbankMerchantId}
-                      onChange={(e) => setKbankMerchantId(e.target.value)}
+                      onChange={(e) => {
+                        const next = e.target.value
+                        setKbankMerchantId(next)
+                        if (String(next || '').trim() && String(kbankPartnerShopId || '').trim()) {
+                          setKbankSkipApiForQr(false)
+                        }
+                      }}
                       placeholder="KB000002340299"
                       autoComplete="off"
                     />
@@ -2757,7 +2763,13 @@ export default function PosPrintersPage() {
                     <Input
                       className="mt-1 font-mono text-sm"
                       value={kbankPartnerShopId}
-                      onChange={(e) => setKbankPartnerShopId(e.target.value)}
+                      onChange={(e) => {
+                        const next = e.target.value
+                        setKbankPartnerShopId(next)
+                        if (String(kbankMerchantId || '').trim() && String(next || '').trim()) {
+                          setKbankSkipApiForQr(false)
+                        }
+                      }}
                       placeholder="SJGLB00006"
                       autoComplete="off"
                     />

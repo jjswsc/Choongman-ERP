@@ -433,10 +433,10 @@ export const I18N_POS_EN: Record<string, string> = {
       'All stores are in manual card mode for now. Card amounts are entered in POS only; terminal/relay approval is not called. After the bridge is ready, turn off the code flag to enable per-store terminal linking.',
     posKbankMidTitle: 'KBank QR (store MID)',
     posKbankMidHint:
-      'Per-store Merchant ID and Partner Shop ID from the bank. For Choongman, confirm and save here (not in SaaS).',
+      'Per-store Merchant ID and Partner Shop ID from the bank. Saving both turns on QR API. For Choongman, confirm and save here (not in SaaS).',
     posKbankSkipApiForQrLabel: 'Record QR amount only (no KBank API)',
     posKbankSkipApiForQrHint:
-      'On (manual): do not call Generate QR — amount only. Off after bank MID is live: use API and callbacks.',
+      'On (manual): do not call Generate QR — amount only. Saving Merchant ID and Partner Shop ID turns this off automatically. Turn it back on only to return to manual.',
     posQrDisplayModeTitle: 'Thai QR display (per store)',
     posQrDisplayModeHint:
       'Stores without a customer display should use “Show QR on EDC”. POS auto-Inquiry confirms payment — no need to tap ตรวจสอบรายการ on the terminal.',

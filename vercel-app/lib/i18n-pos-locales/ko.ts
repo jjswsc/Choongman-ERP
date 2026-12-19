@@ -760,10 +760,10 @@ export const I18N_POS_KO: Record<string, string> = {
       '현재 전 매장 수기 모드입니다. 카드 금액만 POS에 입력하며 단말/릴레이 승인을 호출하지 않습니다. 브리지 준비 후 코드 플래그를 해제하면 매장별로 단말 연동을 켤 수 있습니다.',
     posKbankMidTitle: 'KBank QR (매장 MID)',
     posKbankMidHint:
-      '은행에서 개통한 매장별 Merchant ID·Partner Shop ID입니다. 충만은 SaaS가 아니라 이 화면에서 확인·저장합니다.',
+      '은행에서 개통한 매장별 Merchant ID·Partner Shop ID입니다. 둘 다 넣고 저장하면 QR API가 켜집니다. 충만은 SaaS가 아니라 이 화면에서 확인·저장합니다.',
     posKbankSkipApiForQrLabel: 'KBank API 없이 QR 금액만 반영',
     posKbankSkipApiForQrHint:
-      '켜면(수기) Generate QR을 호출하지 않고 금액만 반영합니다. 은행 MID 개통 후 끄면 API·콜백을 사용합니다.',
+      '켜면(수기) Generate QR을 호출하지 않고 금액만 반영합니다. Merchant ID와 Partner Shop ID를 저장하면 자동으로 꺼집니다. 수기로 되돌릴 때만 다시 켜세요.',
     posQrDisplayModeTitle: 'Thai QR 표시 (매장별)',
     posQrDisplayModeHint:
       '고객 모니터가 없는 매장은 「EDC에 QR 표시」를 권장합니다. POS에서 자동 조회(Inquiry)로 승인 확인 — EDC에서 ตรวจสอบรายการ 를 누를 필요 없습니다.',

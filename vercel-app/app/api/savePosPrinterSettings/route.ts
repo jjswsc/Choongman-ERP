@@ -19,6 +19,7 @@ import {
 import { LINKPOS_FORCE_MANUAL_CARD, isLinkposCardApiEnabled } from '@/lib/linkpos-card-api-enabled'
 import { normalizePosQrDisplayMode } from '@/lib/pos-qr-display-mode'
 import { sanitizeChoongmanStoreKbankOverride } from '@/lib/kbank-store-merchant-defaults'
+import { resolveKbankSkipApiForQrOnSave } from '@/lib/kbank-qr-api-enabled'
 import { resolveSaasTenantScope } from '@/lib/saas-tenant-scope'
 import { storeRowFilter, upsertMergeTenantStore } from '@/lib/saas-store-conflict'
 
@@ -256,7 +257,7 @@ export async function POST(req: NextRequest) {
     const kbankMerchantId = String(kbankSanitized.merchantId ?? '').trim()
     const kbankPartnerShopId = String(kbankSanitized.partnerShopId ?? '').trim()
     const kbankTerminalId = String(kbankSanitized.terminalId ?? '').trim()
-    const kbankSkipApiForQr = parseBoolParam(body?.kbankSkipApiForQr, true)
+    const kbankSkipApiForQrRequested = parseBoolParam(body?.kbankSkipApiForQr, true)
     const posQrDisplayMode = normalizePosQrDisplayMode(body?.posQrDisplayMode)
     const drawerOpt = String(body?.drawerOpenOption || 'reason_only')
     const drawerOpenOption = ['password_and_reason', 'reason_only', 'force'].includes(drawerOpt) ? drawerOpt : 'reason_only'
@@ -420,6 +421,13 @@ export async function POST(req: NextRequest) {
       { limit: 1 }
     )) as Record<string, unknown>[] | null
     const previous = previousRows?.[0] || {}
+    const kbankSkipApiForQr = resolveKbankSkipApiForQrOnSave({
+      previousMerchantId: String(previous.kbank_merchant_id ?? '').trim(),
+      previousPartnerShopId: String(previous.kbank_partner_shop_id ?? '').trim(),
+      merchantId: kbankMerchantId,
+      partnerShopId: kbankPartnerShopId,
+      requestedSkip: kbankSkipApiForQrRequested,
+    })
 
     /**
      * 자동인쇄 스위치는 본문에 boolean이 있을 때만 바꾼다.

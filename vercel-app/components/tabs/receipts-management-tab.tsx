@@ -1286,7 +1286,7 @@ export function ReceiptsManagementTab({ offlineAware = false, readOnly: _readOnl
       setPcKbankVoidLoading(false)
       return
     }
-    if (!isKbankQrEnabledForStore({ storeId: order.storeCode })) {
+    if (Number(order.paymentQr ?? 0) <= 0.005 && !isKbankQrEnabledForStore({ storeId: order.storeCode })) {
       setPcKbankVoidRefs(null)
       setPcKbankAllowVoid('')
       setPcKbankVoidLoading(false)
@@ -1808,7 +1808,7 @@ export function ReceiptsManagementTab({ offlineAware = false, readOnly: _readOnl
 
   const showPayCorrectKbankVoid = Boolean(
     payCorrectOrder &&
-      isKbankQrEnabledForStore({ storeId: payCorrectOrder.storeCode }) &&
+      (isKbankQrEnabledForStore({ storeId: payCorrectOrder.storeCode }) || Boolean(pcKbankVoidRefs)) &&
       (Number(payCorrectOrder.paymentQr ?? 0) > 0.005 || pcKbankVoidRefs)
   )
 
