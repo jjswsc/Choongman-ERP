@@ -115,6 +115,8 @@ export async function requestLeave(params: {
   type: string
   date: string
   reason: string
+  /** 대체휴무: 출근한 주말·휴일 */
+  workedDate?: string
   employeeId?: number
 }) {
   const res = await apiFetchWithOffline('/api/requestLeave', {

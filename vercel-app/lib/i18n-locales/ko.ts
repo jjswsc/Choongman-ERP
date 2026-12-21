@@ -319,6 +319,14 @@ export const I18N_BASE_KO = {
   half: '반차',
   sick: '병가',
   unpaid: '무급휴가',
+  substituteHoliday: '대체휴무 (주말·휴일 근무)',
+  leaveSubstituteHint:
+    '주말·휴일에 출근한 대신 평일에 쉬는 날입니다. 출근한 날짜와 쉬는 날짜를 모두 선택해 주세요. 연차·ลากิจ·병가 일수는 차감되지 않습니다.',
+  leaveSubstituteWorkedDateLabel: '출근한 주말·휴일 날짜',
+  leaveSubstituteOffDateLabel: '대신 쉬는 날짜',
+  leaveSubstituteWorkedDateRequired: '대체휴무는 주말·휴일에 출근한 날짜를 선택해 주세요.',
+  leaveSubstituteWorkedDateSame: '출근한 날짜와 쉬는 날짜가 같습니다.',
+  leaveSubstituteWorkedDateUsed: '이 근무일로 이미 대체휴무를 신청했습니다.',
   leaveSickHint: '병가는 먼저 신청 후, 병원 진단서를 촬영해 아래 "신청 내역"에서 업로드해 주세요.',
   leaveLakijHint:
     '휴가는 회사 ERP에 기록·승인된 경우만 유효합니다(구두·Line·카카오 등 무효). 최소 3영업일 전 신청, 매회 증빙, 업무 인수인계·대행자 지정 후 매니저 확인 필수. 신청 후 아래 "신청 내역"에서 증빙을 업로드하세요.',

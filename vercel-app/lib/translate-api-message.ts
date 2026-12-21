@@ -12,6 +12,9 @@ const API_MESSAGE_TO_KEY: Record<string, string> = {
   // 휴가
   "✅ 신청 완료": "leaveRequestSuccess",
   "이미 해당 날짜에 휴가 신청이 있습니다. 신청 내역을 확인해 주세요.": "leaveRequestDuplicate",
+  "대체휴무는 주말·휴일에 출근한 날짜를 선택해 주세요.": "leaveSubstituteWorkedDateRequired",
+  "출근한 날짜와 쉬는 날짜가 같습니다.": "leaveSubstituteWorkedDateSame",
+  "이 근무일로 이미 대체휴무를 신청했습니다.": "leaveSubstituteWorkedDateUsed",
   "증명서가 업로드되었습니다.": "leaveCertUploaded",
   "진단서가 업로드되었습니다.": "leaveCertUploaded",
   "증빙 서류가 업로드되었습니다.": "leaveCertUploaded",

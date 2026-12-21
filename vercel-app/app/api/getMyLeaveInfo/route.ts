@@ -9,6 +9,7 @@ import {
   isApprovedLeaveStatus,
   getLeaveDayValueFromType,
   isAnnualLeaveFamilyType,
+  isSubstituteHolidayLeaveType,
   bareNameFuzzySameForLeaveStats,
   leavePersonKeyForLeaveStats,
   normalizeLeaveMatchKey,
@@ -168,7 +169,12 @@ export async function GET(request: NextRequest) {
       const isAnnualType = isAnnualLeaveFamilyType(type)
       const underOneYear = !!(dateStr && isAnnualType && !hasOneYearTenureAsOf(emp, dateStr))
 
-      if (isApprovedLeaveStatus(status) && dateStr && parseInt(dateStr.slice(0, 4), 10) === thisYear) {
+      if (
+        isApprovedLeaveStatus(status) &&
+        !isSubstituteHolidayLeaveType(type) &&
+        dateStr &&
+        parseInt(dateStr.slice(0, 4), 10) === thisYear
+      ) {
         const val = getLeaveDayValueFromType(type)
         if (type.indexOf('무급휴가') !== -1 || type.toLowerCase().indexOf('unpaid') !== -1 || underOneYear) {
           usedUnpaid += val

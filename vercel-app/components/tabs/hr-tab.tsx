@@ -99,6 +99,7 @@ export function HrTab() {
   const [leaveType, setLeaveType] = useState("연차")
   const [leaveDate, setLeaveDate] = useState(() => todayStrBangkok())
   const [leaveReason, setLeaveReason] = useState("")
+  const [leaveWorkedDate, setLeaveWorkedDate] = useState("")
   const [leaveSubmitting, setLeaveSubmitting] = useState(false)
   const [certUploadingId, setCertUploadingId] = useState<number | null>(null)
   const [certPreviewUrl, setCertPreviewUrl] = useState<string | null>(null)
@@ -326,6 +327,15 @@ export function HrTab() {
       await appAlert(t("msg_select_date"))
       return
     }
+    const isSubstitute = leaveType === "대체휴무"
+    if (isSubstitute && !leaveWorkedDate.trim()) {
+      await appAlert(t("leaveSubstituteWorkedDateRequired"))
+      return
+    }
+    if (isSubstitute && leaveWorkedDate === leaveDate) {
+      await appAlert(t("leaveSubstituteWorkedDateSame"))
+      return
+    }
     setLeaveSubmitting(true)
     try {
       const res = await requestLeave({
@@ -334,6 +344,7 @@ export function HrTab() {
         type: leaveType,
         date: leaveDate,
         reason: leaveReason,
+        ...(isSubstitute ? { workedDate: leaveWorkedDate } : {}),
         ...(auth.employeeId != null && auth.employeeId > 0 ? { employeeId: auth.employeeId } : {}),
       })
       setLeaveSubmitting(false)
@@ -341,6 +352,7 @@ export function HrTab() {
       if (res.success) {
         await appAlert(translateApiMessage(res.message, t) || t("leaveRequestSuccess"))
         setLeaveReason("")
+        setLeaveWorkedDate("")
       } else {
         await appAlert(translateApiMessage(res.message, t) || t("leaveRequestFail"))
       }
@@ -688,18 +700,40 @@ ${payrollData.pay_date ? `<dt>${t("pay_pay_date_label")}</dt><dd>${payrollData.p
             <option value="반차">{t("half")}</option>
             <option value="병가">{t("sick")}</option>
             <option value="무급휴가">{t("unpaid")}</option>
+            <option value="대체휴무">{t("substituteHoliday")}</option>
           </select>
           {(leaveType.indexOf("병가") !== -1 || leaveType.indexOf("ลากิจ") !== -1) && (
             <p className="text-xs text-amber-600 bg-amber-50 dark:bg-amber-950/30 dark:text-amber-400 rounded-lg px-3 py-2">
               {leaveType.indexOf("병가") !== -1 ? t("leaveSickHint") : t("leaveLakijHint")}
             </p>
           )}
-          <Input
-            type="date"
-            value={leaveDate}
-            onChange={(e) => setLeaveDate(e.target.value)}
-            className="h-10"
-          />
+          {leaveType === "대체휴무" && (
+            <>
+              <p className="text-xs text-sky-700 bg-sky-50 dark:bg-sky-950/30 dark:text-sky-300 rounded-lg px-3 py-2">
+                {t("leaveSubstituteHint")}
+              </p>
+              <label className="block space-y-1">
+                <span className="text-xs font-medium text-muted-foreground">{t("leaveSubstituteWorkedDateLabel")}</span>
+                <Input
+                  type="date"
+                  value={leaveWorkedDate}
+                  onChange={(e) => setLeaveWorkedDate(e.target.value)}
+                  className="h-10"
+                />
+              </label>
+            </>
+          )}
+          <label className="block space-y-1">
+            {leaveType === "대체휴무" && (
+              <span className="text-xs font-medium text-muted-foreground">{t("leaveSubstituteOffDateLabel")}</span>
+            )}
+            <Input
+              type="date"
+              value={leaveDate}
+              onChange={(e) => setLeaveDate(e.target.value)}
+              className="h-10"
+            />
+          </label>
           <Input
             placeholder={t("reasonPh")}
             value={leaveReason}

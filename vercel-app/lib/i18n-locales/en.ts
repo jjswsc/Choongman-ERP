@@ -315,6 +315,14 @@ export const I18N_BASE_EN = {
   half: 'Half Day',
   sick: 'Sick',
   unpaid: 'Unpaid Leave',
+  substituteHoliday: 'Substitute day off (worked weekend/holiday)',
+  leaveSubstituteHint:
+    'A weekday off in exchange for working on a weekend or holiday. Select both the day you worked and the day you take off. Annual, ลากิจ and sick leave balances are not reduced.',
+  leaveSubstituteWorkedDateLabel: 'Weekend/holiday you worked',
+  leaveSubstituteOffDateLabel: 'Day you take off instead',
+  leaveSubstituteWorkedDateRequired: 'Please select the weekend/holiday date you worked.',
+  leaveSubstituteWorkedDateSame: 'The worked date and the day off are the same.',
+  leaveSubstituteWorkedDateUsed: 'A substitute day off has already been requested for this worked date.',
   leaveSickHint: 'Apply first, then take a photo of the medical certificate and upload it in "Request History" below.',
   leaveLakijHint:
     'Leave is valid only if recorded and approved in company ERP (verbal notice or Line/Kakao etc. is void). At least 3 business days ahead, proof every time, handover and acting person with manager confirmation. Upload proof in "Request History" below.',

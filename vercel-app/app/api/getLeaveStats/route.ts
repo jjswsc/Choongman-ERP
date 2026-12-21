@@ -7,6 +7,7 @@ import {
   isApprovedLeaveStatus,
   getLeaveDayValueFromType,
   isAnnualLeaveFamilyType,
+  isSubstituteHolidayLeaveType,
   leaveDateInYmdRange,
   assignLeaveRowToEmployeeForStats,
   isEmployeeIncludedInLeaveStats,
@@ -226,6 +227,7 @@ export async function GET(request: NextRequest) {
         if (!isApprovedLeaveStatus(lStatus)) continue
 
         const lType = String(l.type || '').trim()
+        if (isSubstituteHolidayLeaveType(lType)) continue
         const dateStr = toLeaveDateStrBangkok(l.leave_date)
         if (!dateStr) continue
         const days = getLeaveDayValueFromType(lType)

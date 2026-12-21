@@ -67,6 +67,31 @@ export function getLeaveDayValueFromType(type: string): number {
   return 1
 }
 
+/** 주말·휴일 근무 대신 평일에 쉬는 대체휴무 — 유급, 연차·ลากิจ·병가 한도와 근면수당에 영향 없음 */
+export const SUBSTITUTE_HOLIDAY_LEAVE_TYPE = '대체휴무'
+
+export function isSubstituteHolidayLeaveType(type: string): boolean {
+  const t = String(type || '').trim()
+  if (t.indexOf(SUBSTITUTE_HOLIDAY_LEAVE_TYPE) !== -1) return true
+  return /\bsubstitute\b/i.test(t)
+}
+
+const SUBSTITUTE_WORKED_DATE_LABEL = '대체 근무일'
+
+/** 대체휴무 사유 앞에 붙는 근무일 표기 — 같은 근무일 중복 사용 검사에도 사용 */
+export function substituteWorkedDateReasonPrefix(workedYmd: string): string {
+  return `[${SUBSTITUTE_WORKED_DATE_LABEL} ${workedYmd}]`
+}
+
+export const SUBSTITUTE_WORKED_DATE_REQUIRED_KO = '대체휴무는 주말·휴일에 출근한 날짜를 선택해 주세요.'
+export const SUBSTITUTE_WORKED_DATE_SAME_AS_LEAVE_KO = '출근한 날짜와 쉬는 날짜가 같습니다.'
+export const SUBSTITUTE_WORKED_DATE_ALREADY_USED_KO = '이 근무일로 이미 대체휴무를 신청했습니다.'
+
+export function buildSubstituteLeaveReason(workedYmd: string, reason: string): string {
+  const r = String(reason || '').trim()
+  return r ? `${substituteWorkedDateReasonPrefix(workedYmd)} ${r}` : substituteWorkedDateReasonPrefix(workedYmd)
+}
+
 /** 입사 1년 미만 시 유급 연차 → 무급 처리 대상 타입 (연차·반차·태국 연차·영문) */
 export function isAnnualLeaveFamilyType(type: string): boolean {
   const t = String(type || '').trim()

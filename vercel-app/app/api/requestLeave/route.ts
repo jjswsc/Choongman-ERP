@@ -4,12 +4,20 @@ import { parseOr400, requestLeaveSchema } from '@/lib/api-validate'
 import { hasOneYearTenureAsOf } from '@/lib/annual-leave'
 import {
   bareNameFuzzySameForLeaveStats,
+  buildSubstituteLeaveReason,
   canReapplyLeaveOnSameDate,
   isAnnualLeaveFamilyType,
   isLeaveDuplicateConstraintError,
+  isRejectedLeaveStatus,
+  isSubstituteHolidayLeaveType,
   LEAVE_REQUEST_ALREADY_EXISTS_KO,
   leavePersonKeyForLeaveStats,
   normalizeLeaveMatchKey,
+  SUBSTITUTE_HOLIDAY_LEAVE_TYPE,
+  SUBSTITUTE_WORKED_DATE_ALREADY_USED_KO,
+  SUBSTITUTE_WORKED_DATE_REQUIRED_KO,
+  SUBSTITUTE_WORKED_DATE_SAME_AS_LEAVE_KO,
+  substituteWorkedDateReasonPrefix,
 } from '@/lib/leave-request-utils'
 import { tryVerifyBearerFromRequest } from '@/lib/verify-auth'
 import {
@@ -37,11 +45,12 @@ export async function POST(request: NextRequest) {
       type: d.type || '',
       date: (d.date || d.leave_date || '').slice(0, 10),
       reason: d.reason,
+      workedDate: d.workedDate ?? d.worked_date,
       employeeId: d.employeeId ?? d.employee_id,
     }
     const validated = parseOr400(requestLeaveSchema, bodyForValidation, headers)
     if (validated.errorResponse) return validated.errorResponse
-    const { store, name, type, date: leaveDate, reason, employeeId } = validated.parsed
+    const { store, name, type, date: leaveDate, reason, workedDate, employeeId } = validated.parsed
 
     const auth = await tryVerifyBearerFromRequest(request)
     const tenantScope = await resolveSaasTenantScope({
@@ -124,7 +133,42 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const leaveReason = String(reason || '').trim()
+    let leaveReason = String(reason || '').trim()
+
+    if (isSubstituteHolidayLeaveType(effectiveType)) {
+      effectiveType = SUBSTITUTE_HOLIDAY_LEAVE_TYPE
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(workedDate)) {
+        return NextResponse.json({ success: false, message: SUBSTITUTE_WORKED_DATE_REQUIRED_KO }, { headers })
+      }
+      if (workedDate === leaveDate) {
+        return NextResponse.json({ success: false, message: SUBSTITUTE_WORKED_DATE_SAME_AS_LEAVE_KO }, { headers })
+      }
+      const usedFilter =
+        `store=eq.${encodeURIComponent(store)}&name=eq.${encodeURIComponent(name)}` +
+        `&type=eq.${encodeURIComponent(SUBSTITUTE_HOLIDAY_LEAVE_TYPE)}` +
+        `&reason=like.${encodeURIComponent(substituteWorkedDateReasonPrefix(workedDate))}*` +
+        `&leave_date=neq.${leaveDate}`
+      let usedRows: { id?: number; status?: string }[] = []
+      try {
+        usedRows = (await supabaseSelectFilter(
+          'leave_requests',
+          appendSaasTenantFilter(usedFilter, tenantScope, 'leave_requests'),
+          { limit: 20, select: 'id,status' }
+        )) as typeof usedRows
+      } catch (selErr) {
+        if (!isMissingSaasTenantColumnError(selErr)) throw selErr
+        markSaasTenantColumnMissing('leave_requests')
+        usedRows = (await supabaseSelectFilter('leave_requests', usedFilter, {
+          limit: 20,
+          select: 'id,status',
+        })) as typeof usedRows
+      }
+      if ((usedRows || []).some((r) => !isRejectedLeaveStatus(String(r.status || '')))) {
+        return NextResponse.json({ success: false, message: SUBSTITUTE_WORKED_DATE_ALREADY_USED_KO }, { headers })
+      }
+      leaveReason = buildSubstituteLeaveReason(workedDate, leaveReason)
+    }
+
     const leaveRow: Record<string, unknown> = stampSaasTenantId(
       {
         store,

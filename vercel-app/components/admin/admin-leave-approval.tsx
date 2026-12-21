@@ -278,6 +278,7 @@ export function AdminLeaveApproval() {
               <SelectItem value="반차">{t("half")}</SelectItem>
               <SelectItem value="병가">{t("sick")}</SelectItem>
               <SelectItem value="무급휴가">{t("unpaid")}</SelectItem>
+              <SelectItem value="대체휴무">{t("substituteHoliday")}</SelectItem>
             </SelectContent>
           </Select>
           <Select value={leaveStatusFilter} onValueChange={setLeaveStatusFilter}>

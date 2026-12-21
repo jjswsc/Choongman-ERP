@@ -28,6 +28,7 @@ import {
   resolveEarlyExplicitForPayroll,
 } from '@/lib/attendance-adjustment-utils'
 import { hasOneYearTenureAsOf } from '@/lib/annual-leave'
+import { isSubstituteHolidayLeaveType } from '@/lib/leave-request-utils'
 import { isAccountingRole, isOfficeRole, isOfficeStore } from '@/lib/permissions'
 import { isOfficePayrollStoreFilter } from '@/lib/office-payroll-access'
 import { resolveCanManageOfficePayrollAuth } from '@/lib/office-payroll-auth-server'
@@ -1173,7 +1174,14 @@ export async function GET(request: NextRequest) {
     }
     const unpaidLeaveDaysMap: Record<string, number> = {}
     const paidLeaveDaysMap: Record<string, number> = {}
-    type LeaveEvt = { date: string; type: string; days: number; note: string; kind: 'paid' | 'unpaid' }
+    type LeaveEvt = {
+      date: string
+      type: string
+      days: number
+      note: string
+      kind: 'paid' | 'unpaid'
+      substitute: boolean
+    }
     const leaveEventsByKey: Record<string, LeaveEvt[]> = {}
     for (const lr of leaveRows || []) {
       if (String(lr.status || '').trim() !== '승인') continue
@@ -1196,7 +1204,14 @@ export async function GET(request: NextRequest) {
 
       const note = underOneYear ? '입사 1년 미만 연차·반차 → 무급 처리' : ''
       const isUnpaid = /무급|unpaid/i.test(type) || underOneYear
-      const evt: LeaveEvt = { date: dateStr, type, days, note, kind: isUnpaid ? 'unpaid' : 'paid' }
+      const evt: LeaveEvt = {
+        date: dateStr,
+        type,
+        days,
+        note,
+        kind: isUnpaid ? 'unpaid' : 'paid',
+        substitute: isSubstituteHolidayLeaveType(type),
+      }
       const leaveKeys = new Set<string>([key, `${store}_${name}`])
       if (leaveEmpId > 0) leaveKeys.add(`${store}_#${leaveEmpId}`)
       const nameNorm = normalizeNameForSchedule(name)
@@ -1208,7 +1223,7 @@ export async function GET(request: NextRequest) {
 
       if (isUnpaid) {
         unpaidLeaveDaysMap[key] = (unpaidLeaveDaysMap[key] || 0) + days
-      } else if (/연차|반차|병가|annual|half|sick|ลากิจ|lakij/i.test(type)) {
+      } else if (/연차|반차|병가|대체휴무|annual|half|sick|substitute|ลากิจ|lakij/i.test(type)) {
         paidLeaveDaysMap[key] = (paidLeaveDaysMap[key] || 0) + days
       }
     }
@@ -1586,11 +1601,12 @@ export async function GET(request: NextRequest) {
         rawDiligenceCfg == null || rawDiligenceCfg === ''
           ? 500
           : Math.max(0, Math.floor(Number(rawDiligenceCfg)))
+      const diligenceBlockingLeaveCount = leaveEvents.filter((x) => !x.substitute).length
       const diligentEligible =
         !isDirectorRole &&
         diligenceCfg > 0 &&
         workDays > 0 &&
-        leaveEvents.length === 0 &&
+        diligenceBlockingLeaveCount === 0 &&
         absenceDays === 0 &&
         unpaidLeaveDays === 0 &&
         lateMin === 0 &&
@@ -1795,7 +1811,7 @@ export async function GET(request: NextRequest) {
           amount: diligenceAllowRaw,
         })
       } else if (diligenceCfg > 0 && !isDirectorRole && workDays > 0) {
-        const missReason = leaveEvents.length > 0
+        const missReason = diligenceBlockingLeaveCount > 0
           ? '승인 휴가 사용(유급·무급 포함)'
           : unpaidLeaveDays > 0 || absenceDays > 0
             ? '무급휴가 또는 결석'

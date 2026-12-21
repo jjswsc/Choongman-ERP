@@ -3,13 +3,14 @@
  * (직원 앱 hr-tab은 value로 한국어·ลากิจ 를 저장함 — getPayrollCalc 동일 소스)
  */
 
-/** DB에 저장되는 휴가 유형 → i18n 키 (annual, half, sick, unpaid, lakij) */
+/** DB에 저장되는 휴가 유형 → i18n 키 (annual, half, sick, unpaid, lakij, substituteHoliday) */
 export const LEAVE_TYPE_DB_TO_KEY: Record<string, string> = {
   연차: "annual",
   반차: "half",
   병가: "sick",
   무급휴가: "unpaid",
   ลากิจ: "lakij",
+  대체휴무: "substituteHoliday",
   /** 스케줄 편집 등 레거시/영문 값 */
   Annual: "annual",
   Half: "half",

@@ -216,6 +216,10 @@ describe('isSalesBonusExcusedLeaveType', () => {
     expect(isSalesBonusPenaltyLeaveType('무급휴가')).toBe(true)
     expect(isSalesBonusPenaltyLeaveType('')).toBe(false)
   })
+
+  it('does not count 대체휴무 (weekend work swap) as absence', () => {
+    expect(isSalesBonusPenaltyLeaveType('대체휴무')).toBe(false)
+  })
 })
 
 describe('countSalesBonusAbsenceDays', () => {

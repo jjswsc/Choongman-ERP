@@ -125,6 +125,11 @@ export const requestLeaveSchema = z.object({
   type: z.string().trim().min(1, '휴가 유형을 선택해 주세요.'),
   date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, '날짜(yyyy-MM-dd) 형식이어야 합니다.'),
   reason: z.string().optional(),
+  /** 대체휴무 전용 — 실제 출근한 주말·휴일 (yyyy-MM-dd) */
+  workedDate: z
+    .string()
+    .optional()
+    .transform((v) => String(v || '').trim().slice(0, 10)),
   /** employees.id — 있으면 서버에서 매장·이름 검증 후 leave_requests에 저장 */
   employeeId: z
     .any()
