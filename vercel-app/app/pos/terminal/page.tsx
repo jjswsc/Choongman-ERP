@@ -133,7 +133,11 @@ import { useAuth } from '@/lib/auth-context'
 import { useAppBrandConfig } from '@/components/app-brand-provider'
 import { isLangCode, useLang, type LangCode } from '@/lib/lang-context'
 import { tr, useT } from '@/lib/i18n'
-import { runGuardedKbankQrPanelVoid } from '@/lib/pos-kbank-qr-void-ux'
+import {
+  runGuardedKbankQrPanelVoid,
+  shouldPresentKbankApprovalAfterVoid,
+  shouldReopenKbankSuccessAfterVoidedInquiry,
+} from '@/lib/pos-kbank-qr-void-ux'
 import { localizeApiMessage, translateApiMessage } from '@/lib/translate-api-message'
 import type { Order, OrderItem, Table } from '@/lib/pos-types'
 import { getPosCartSessionKey } from '@/lib/pos-cart-session'
@@ -1367,6 +1371,9 @@ export default function PosTerminalPage() {
   const [kbankQrSessionStartedAtMs, setKbankQrSessionStartedAtMs] = useState(0)
   const kbankQrSessionStartedAtRef = useRef(0)
   const kbankCallbackNotifiedTxRef = useRef('')
+  const kbankVoidedTxnRef = useRef('')
+  const kbankVoidReconcileTxnRef = useRef('')
+  const kbankOutcomeStateRef = useRef<KbankOutcomeState | null>(null)
   const kbankOutcomeLastKeyRef = useRef('')
   const kbankManualCancelPendingRef = useRef(false)
   const kbankGenerateLastAtRef = useRef(0)
@@ -3825,6 +3832,9 @@ export default function PosTerminalPage() {
     setKbankOpsLastResult('')
     setKbankCallbackState('idle')
     kbankCallbackNotifiedTxRef.current = ''
+    kbankVoidedTxnRef.current = ''
+    kbankVoidReconcileTxnRef.current = ''
+    kbankOutcomeStateRef.current = null
     kbankCcInquiryTriggeredRef.current = ''
     pendingKbankFinalizeRef.current = {}
     deferredKbankApprovalRef.current = {}
@@ -7199,6 +7209,7 @@ export default function PosTerminalPage() {
       const key = String(dedupeKey || `${next.kind}:${next.refId}:${next.amount}`).trim()
       if (key && kbankOutcomeLastKeyRef.current === key) return
       if (key) kbankOutcomeLastKeyRef.current = key
+      kbankOutcomeStateRef.current = next
       setKbankOutcomeState(next)
     },
     []
@@ -7365,9 +7376,23 @@ export default function PosTerminalPage() {
       cardBrands?: string[]
       tableLabel?: string
       orderLabel?: string
+      source?: 'callback' | 'inquiry'
     }) => {
       const refId = String(input.refId || '').trim()
       if (!refId) return
+      const source = input.source === 'inquiry' ? 'inquiry' : 'callback'
+      if (
+        !shouldPresentKbankApprovalAfterVoid({
+          refId,
+          voidedTxnUid: kbankVoidedTxnRef.current,
+          source,
+        })
+      ) {
+        return
+      }
+      if (source === 'inquiry') {
+        kbankVoidedTxnRef.current = ''
+      }
       const brands = input.cardBrands ?? kbankOpsCardBrands
       const approval = { txnNo: input.approvalCode, cardBrands: brands }
       const alreadyNotified = kbankCallbackNotifiedTxRef.current === refId
@@ -7433,7 +7458,15 @@ export default function PosTerminalPage() {
         qrType: liveKbankQrType,
         amount: paidAmount,
       }))
-      if (alreadyNotified) return
+      if (
+        !shouldReopenKbankSuccessAfterVoidedInquiry({
+          alreadyNotified,
+          outcomeKind: kbankOutcomeStateRef.current?.kind,
+          source,
+        })
+      ) {
+        return
+      }
       const placeLabel = String(
         input.tableLabel ||
           input.orderLabel ||
@@ -7512,6 +7545,7 @@ export default function PosTerminalPage() {
         approvalCode: stTxnNo || undefined,
         cardBrands: brands,
         dedupeKey: `${dedupePrefix}:${partnerTxnUid}:${stTxnNo || st.status || ''}`,
+        source: 'inquiry',
       })
       return true
     },
@@ -7538,6 +7572,8 @@ export default function PosTerminalPage() {
     setCustomerDisplayPaymentMessage('')
     setKbankCallbackState('idle')
     setKbankQrSessionStartedAtMs(0)
+    kbankVoidedTxnRef.current = ''
+    kbankVoidReconcileTxnRef.current = ''
     kbankManualCancelPendingRef.current = false
     kbankCcInquiryTriggeredRef.current = ''
     kbankActiveOrderIdRef.current = 0
@@ -8235,6 +8271,7 @@ export default function PosTerminalPage() {
             setLiveKbankQrPayload('')
             setKbankCallbackState('failed')
             setKbankPaidVoidSnapshot(null)
+            kbankVoidedTxnRef.current = origPartnerTxnUid || partnerTxnUid
             openKbankOutcomeModal(
               {
                 kind: 'voided',
@@ -8417,6 +8454,46 @@ export default function PosTerminalPage() {
           })}`
         )
         const methodFromText = lowerText.includes('credit') || lowerText.includes('card')
+        if (
+          !shouldPresentKbankApprovalAfterVoid({
+            refId: localTxId,
+            voidedTxnUid: kbankVoidedTxnRef.current,
+            source: 'callback',
+          })
+        ) {
+          if (kbankVoidReconcileTxnRef.current !== localTxId) {
+            kbankVoidReconcileTxnRef.current = localTxId
+            const origPartnerTxnUid = kbankOrigPartnerTxnUidForFollowup(localTxId)
+            const terminalId = String(kbankOpsTerminalId || '').trim()
+            void executeKbankCheckStatus({
+              storeCode: currentStoreId,
+              partnerTransactionId: localTxId,
+              originalTransactionId: origPartnerTxnUid || undefined,
+              terminalId: terminalId || undefined,
+              payload: {
+                ...(origPartnerTxnUid ? { origPartnerTxnUid } : {}),
+                ...(terminalId ? { terminalId } : {}),
+                qrType: liveKbankQrType,
+              },
+            })
+              .then((st) => {
+                if (!st.success) {
+                  kbankVoidReconcileTxnRef.current = ''
+                  return
+                }
+                presentKbankApprovedFromInquiry(localTxId, st, 'void-reconcile', {
+                  paymentMethod:
+                    liveKbankQrType === 'CREDIT_CARD' || methodFromText
+                      ? 'Credit Card QR'
+                      : 'PromptPay QR',
+                })
+              })
+              .catch(() => {
+                kbankVoidReconcileTxnRef.current = ''
+              })
+          }
+          return
+        }
         presentKbankPaymentApproved({
           refId: localTxId,
           amount: Math.max(0, Number(hit.approvedAmount || hit.requestAmount || liveKbankQrAmount || 0)),
@@ -8428,6 +8505,7 @@ export default function PosTerminalPage() {
             String(hit.approvalCode || paymentTxnNo || kbankOpsTxnNo || '').trim() || undefined,
           timeLabel: formatPosDateTimeMedium(hit.createdAt ? new Date(hit.createdAt) : new Date(), lang),
           dedupeKey: `callback:${localTxId}:${hit.createdAt || ''}:${hit.responseCode || ''}`,
+          source: 'callback',
         })
         return
       }
@@ -8453,7 +8531,9 @@ export default function PosTerminalPage() {
     liveKbankQrAmount,
     liveKbankQrType,
     kbankOpsCardBrands,
+    kbankOpsTerminalId,
     presentKbankPaymentApproved,
+    presentKbankApprovedFromInquiry,
     lang,
   ])
 
@@ -13499,7 +13579,10 @@ export default function PosTerminalPage() {
         kbankOutcome={{
           state: kbankOutcomeState,
           onOpenChange: (open) => {
-            if (!open) setKbankOutcomeState(null)
+            if (!open) {
+              kbankOutcomeStateRef.current = null
+              setKbankOutcomeState(null)
+            }
           },
           onViewAllOrders: () => {
             setActiveTab('tables')
