@@ -11,7 +11,10 @@ import {
 import { integrationScopeFromAuth } from '@/lib/integration-scope-from-auth'
 import { resolveKbankRuntime } from '@/lib/tenant-integration-resolve'
 import { loadKbankVoidOrderContext } from '@/lib/payments/kbank-void-for-order-server'
+import { findKbankQrLinkedOrder, type KbankQrLinkedOrder } from '@/lib/payments/kbank-qr-order-link-server'
 import { authCanAccessPosStoreWrite } from '@/lib/pos-store-access-server'
+import { canVoidKbankQrPayment } from '@/lib/permissions'
+import { writePosOrderAuditTrail } from '@/lib/pos-order-audit'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,6 +41,19 @@ export async function OPTIONS() {
 export async function POST(req: NextRequest) {
   const authResult = await requireAuth(req, 'any')
   if (authResult.errorResponse) return withCorsHeaders(authResult.errorResponse)
+  // Void refunds the customer — same manager gate as the bill-bound Void.
+  if (!canVoidKbankQrPayment(String(authResult.auth.role || ''))) {
+    return withCorsHeaders(
+      NextResponse.json(
+        {
+          success: false,
+          statusCode: 'KBANK_VOID_NEED_MANAGER',
+          message: 'Manager permission is required to void KBank payments.',
+        },
+        { status: 403 }
+      )
+    )
+  }
 
   try {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
@@ -109,6 +125,27 @@ export async function POST(req: NextRequest) {
       }
       txnNo = boundTxnNo || clientTxnNo
     }
+    let linkedOrder: KbankQrLinkedOrder | null = null
+    if (orderId <= 0 && origPartnerTxnUid) {
+      linkedOrder = await findKbankQrLinkedOrder(origPartnerTxnUid)
+      if (
+        linkedOrder?.storeCode &&
+        linkedOrder.storeCode !== storeCode &&
+        !(await authCanAccessPosStoreWrite(authResult.auth, linkedOrder.storeCode))
+      ) {
+        return withCorsHeaders(
+          NextResponse.json(
+            {
+              success: false,
+              statusCode: 'KBANK_VOID_STORE_DENIED',
+              message: 'You cannot void a payment for this store.',
+            },
+            { status: 403 }
+          )
+        )
+      }
+    }
+    const logOrderId = orderId > 0 ? orderId : linkedOrder?.orderId || 0
     const scope = integrationScopeFromAuth(authResult.auth, storeCode)
     const kbankRuntime = await resolveKbankRuntime(scope)
     const terminalId = String(
@@ -170,9 +207,10 @@ export async function POST(req: NextRequest) {
     const responseTxnNo = String(responseData.txnNo || resolvedTxnNo || '').trim()
     const voidLogAmounts = kbankVoidAttemptAmounts(body.amount, result.ok)
 
+    const voidSource = orderId > 0 ? 'order' : 'qr_panel'
     try {
       await supabaseInsert('pos_payment_attempts', {
-        order_id: orderId > 0 ? orderId : null,
+        order_id: logOrderId > 0 ? logOrderId : null,
         local_tx_id: `${String(result.requestId || voidPartnerTxnUid).slice(0, 33)}:VOID`,
         provider: 'kbank_qr_api',
         mode: 'openapi',
@@ -182,12 +220,51 @@ export async function POST(req: NextRequest) {
         approved_amount: voidLogAmounts.approved_amount,
         response_code: result.statusCode || null,
         response_text: result.statusMessage || null,
+        request_raw: JSON.stringify({
+          origPartnerTxnUid,
+          txnNo: resolvedTxnNo,
+          storeCode: storeCode || null,
+          source: voidSource,
+          actor: authResult.auth.name || null,
+          actorRole: authResult.auth.role || null,
+        }),
+        response_raw: JSON.stringify(result.response || {}),
+        ...(terminalId ? { terminal_id: terminalId } : {}),
         status: result.ok ? 'approved' : 'failed',
         error_reason: result.ok ? null : result.statusMessage || 'void_payment_failed',
         created_at: new Date().toISOString(),
       })
     } catch (e) {
       console.error('pos/kbank/void-payment attempt insert:', e)
+    }
+    if (linkedOrder) {
+      try {
+        await writePosOrderAuditTrail({
+          orderId: linkedOrder.orderId,
+          orderNo: linkedOrder.orderNo,
+          storeCode: linkedOrder.storeCode || storeCode,
+          actionType: 'kbank_qr_void',
+          idempotencyKey: `kbank-void:${linkedOrder.orderId}:${origPartnerTxnUid}:${voidPartnerTxnUid}`,
+          actor: {
+            name: authResult.auth.name,
+            role: authResult.auth.role,
+            store: authResult.auth.store,
+            employeeCode: authResult.auth.employeeCode,
+            employeeId: authResult.auth.employeeId,
+          },
+          source: 'pos_kbank_qr_panel_void',
+          reason: result.ok ? 'void_ok' : 'void_failed',
+          before: { origPartnerTxnUid, txnNo: resolvedTxnNo, amount: voidLogAmounts.request_amount },
+          after: {
+            ok: result.ok,
+            statusCode: result.statusCode || null,
+            statusMessage: result.statusMessage || null,
+            voidPartnerTxnUid,
+          },
+        })
+      } catch (e) {
+        console.error('pos/kbank/void-payment audit:', e)
+      }
     }
 
     return withCorsHeaders(
@@ -198,7 +275,7 @@ export async function POST(req: NextRequest) {
           partnerTransactionId: voidPartnerTxnUid,
           origPartnerTxnUid,
           txnNo: responseTxnNo || null,
-          orderId: orderId > 0 ? orderId : null,
+          orderId: logOrderId > 0 ? logOrderId : null,
           storeCode: storeCode || null,
           statusCode: result.statusCode || null,
           statusMessage: result.statusMessage || null,

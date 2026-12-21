@@ -742,12 +742,22 @@ export const I18N_POS_TH: Record<string, string> = {
       'ยกเลิก QR นี้ที่ POS ไหมครับ? จอเครื่องรูดจะปิดด้วย ใช้เมื่อลูกค้ายังไม่ได้จ่ายเท่านั้นครับ',
     posKbankStaffInquiryCancelHint:
       'ลูกค้าสแกนแล้ว: กด Inquiry ที่ POS เพื่อยืนยัน · อยากหยุด QR กด ยกเลิก ที่ POS (ไม่ต้องกดที่เครื่อง)',
-    posKbankVoid: 'Void',
+    posKbankVoid: 'Void (คืนเงินลูกค้า)',
     posKbankCloseSession: 'ปิด (เคลียร์)',
     posKbankStatusPaid: 'ชำระแล้ว',
     posKbankStatusCancelled: 'ยกเลิกแล้ว',
+    posKbankStatusTimeout: 'หมดเวลา',
+    posKbankTimeoutInquiryHint:
+      'ครบ 10 นาทียังไม่ได้รับการยืนยันการชำระเงินครับ กด สอบถาม (Inquiry) เพื่อเช็กว่าลูกค้าจ่ายแล้วหรือยังครับ',
     posKbankAlreadyPaidNoVoid:
-      'รายการนี้ชำระเงินแล้วครับ Cancel ใช้ไม่ได้ — ให้กด Void แทน หากปิดแผง QR ไปแล้ว ให้ Void จากหน้าต่างพิมพ์ใบเสร็จชำระเงินครับ',
+      'ลูกค้าจ่ายเงินแล้วครับ ไม่ต้องกด Cancel — ปิดบิลตามปกติได้เลย\n\nห้ามกด Void เพราะ Void = คืนเงินให้ลูกค้าทันทีครับ (ใช้ Void เฉพาะตอนต้องการคืนเงินจริง และต้องให้ผู้จัดการอนุมัติครับ)',
+    posKbankCancelBlockedPaid:
+      'ลูกค้าจ่าย QR นี้แล้วครับ ระบบจึงไม่ยกเลิก และบันทึกการชำระเงินให้แล้ว — ปิดบิลตามปกติได้เลย ห้ามกด Void ครับ',
+    posKbankVoidTypeAmountPrompt:
+      'ลูกค้าจะได้รับเงินคืน {amount} บาทครับ\nถ้าลูกค้าจ่ายแล้วและแค่ต้องการปิดบิล ให้กดปุ่มยกเลิกในหน้าต่างนี้ (ไม่ต้อง Void)\n\nถ้าต้องการคืนเงินจริง พิมพ์ยอด {amount} เพื่อยืนยันครับ',
+    posKbankVoidTypeWordPrompt:
+      'ลูกค้าจะได้รับเงินคืนครับ\nถ้าลูกค้าจ่ายแล้วและแค่ต้องการปิดบิล ให้กดปุ่มยกเลิกในหน้าต่างนี้ (ไม่ต้อง Void)\n\nถ้าต้องการคืนเงินจริง พิมพ์ VOID เพื่อยืนยันครับ',
+    posKbankVoidTypeMismatch: 'ยอดที่พิมพ์ไม่ตรงครับ ยังไม่ได้ส่ง Void (ไม่มีการคืนเงิน)',
     posKbankCancelClearPaymentFail:
       'ยกเลิก QR แล้ว แต่ล้างยอดชำระในออเดอร์ไม่สำเร็จครับ รีเฟรชแล้วลองชำระใหม่ครับ',
     posKbankRateLimitAlert:
@@ -2076,7 +2086,7 @@ export const I18N_POS_TH: Record<string, string> = {
       'ไม่พบรายการ KBank QR ของบิลนี้ ปุ่ม Void ใช้ได้เฉพาะชำระด้วย KBank QR ครับ',
     posReceiptPayCorrectKbankVoidAlready: 'รายการ KBank นี้ Void ไปแล้วครับ',
     posKbankVoidForOrderConfirm:
-      'เลขบิล: {orderNo}\nยอดเงิน: {amount} ฿\nประเภท QR: {qrType}\nTransaction reference: {txnRef}\n\nVoid ที่ธนาคารไม่เท่ากับยกเลิกบิล POS ครับ ดำเนินการต่อไหมครับ?',
+      'เลขบิล: {orderNo}\nยอดเงิน: {amount} ฿\nประเภท QR: {qrType}\nTransaction reference: {txnRef}\n\nVoid = ธนาคารจะคืนเงินให้ลูกค้าทันทีครับ และไม่ได้ยกเลิกบิล POS ให้ ดำเนินการต่อไหมครับ?',
     posKbankQrVoidConfirm:
       'Void จะยกเลิกการชำระ QR ที่ธนาคาร (KBank) และคืนเงินให้ลูกค้าครับ บิลใน POS ยังเป็นชำระแล้ว หากต้องการเอายอดออกจากยอดขาย ให้กด「ยกเลิกบิล」แยกต่างหากครับ\n\nยอด: {amount} บาท\nดำเนินการ Void ต่อไหมครับ?',
     posKbankVoidNoPaymentTxnNo:

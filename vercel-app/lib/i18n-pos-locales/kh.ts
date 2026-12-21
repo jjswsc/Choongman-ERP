@@ -1844,7 +1844,7 @@ export const I18N_POS_KH: Record<string, string> = {
     posQrDisplayModeEdcMirror: 'Show QR on EDC — no customer display (recommended)',
     posQrDisplayModeEdcNative: 'EDC native QR (legacy — tap ตรวจสอบรายการ on the terminal)',
     posKbankCancel: 'Cancel',
-    posKbankVoid: 'Void',
+    posKbankVoid: 'Void (refund)',
     posKbankSettlement: 'Settlement',
     posStaffQrMonitor: 'Staff monitor',
     posCostExclVat: 'Excl. VAT',
@@ -2528,7 +2528,7 @@ export const I18N_POS_KH: Record<string, string> = {
       'No KBank QR transaction was found for this bill. Void is only for payments made with KBank QR API.',
     posReceiptPayCorrectKbankVoidAlready: 'This KBank payment was already voided.',
     posKbankVoidForOrderConfirm:
-      'Bill: {orderNo}\nAmount: {amount} ฿\nQR type: {qrType}\nTransaction reference: {txnRef}\n\nBank Void is not the same as cancelling the POS bill. Continue?',
+      'Bill: {orderNo}\nAmount: {amount} ฿\nQR type: {qrType}\nTransaction reference: {txnRef}\n\nVoid = the bank refunds the customer immediately. It does not cancel the POS bill. Continue?',
     posKbankQrVoidConfirm:
       'Void cancels the KBank QR payment and refunds the customer. The POS bill stays paid. To remove it from sales, cancel the bill (ยกเลิกบิล) separately.\n\nAmount: {amount} THB\nContinue with Void?',
     posKbankVoidNoPaymentTxnNo:
@@ -2973,7 +2973,8 @@ export const I18N_POS_KH: Record<string, string> = {
     posDeliveryOpsStorePendingQuery: 'Store changed. Click [Search] to load that store\'s settings.',
     posFilterMemberPortal: 'Member app',
     posGrabManualDeliveryHint: 'Grab: pick auto-received orders from the delivery list. GF numbers can repeat — check the list before creating a manual order.',
-    posKbankAlreadyPaidNoVoid: 'This transaction is already paid. Cancel is not available — use Void. After closing the panel, use Void on the payment receipt print dialog.',
+    posKbankAlreadyPaidNoVoid:
+      'The customer already paid. Cancel is not needed — close the bill as usual.\n\nDo not tap Void: Void refunds the customer immediately. Use Void only for a real refund, with manager approval.',
     posOrderListSearchHint: 'Select period, store, and status, then click [Search].',
     posScreenConfigStoreQueryHint: 'Search by store name or code, then click Query to load that store’s settings. Refresh re-reads the current store.',
     posCostMarginDelivery: 'Margin(Delivery)',
@@ -3439,4 +3440,13 @@ export const I18N_POS_KH: Record<string, string> = {
     posMenuSoldOutOwnStoreForbidden: 'អាចប្តូរបានតែម៉ឺនុយហាងនេះ។',
     posMenuSoldOutAdminStoreHint: 'ការបិទលក់អនុវត្តតែហាងដែលបានជ្រើសខាងលើ។ មានតែម៉ឺនុយដែលបានប្តូរទេដែលផ្ញើទៅ Grab។',
     posMenuSoldOutPickStore: 'សូមជ្រើសហាងដែលត្រូវប្តូរការបិទលក់។',
+    posGrabCampaignsSync: 'Sync campaigns',
+    posGrabCampaignsSyncConfirm: 'Create or update Grab promo campaigns for this store. Ongoing campaigns keep their start time. Grab will reload the menu.',
+    posGrabCampaignsSyncDone: 'Campaigns synced. Created {{created}} · Updated {{updated}} · Unchanged {{skipped}}',
+    posGrabCampaignsSyncFailed: 'Could not sync campaigns.',
+    posGrabCampaignsSyncNoMerchant: 'This store has no linked Grab merchant.',
+    posGrabCampaignsSyncing: 'Syncing...',
+    posKbankCancelBlockedPaid: 'The customer already paid this QR, so it was not cancelled. Payment is recorded — close the bill as usual. Do not tap Void.',
+    posKbankStatusTimeout: 'TIMEOUT',
+    posKbankTimeoutInquiryHint: 'No payment confirmation after 10 minutes. Tap Inquiry to check whether the customer paid.',
 }

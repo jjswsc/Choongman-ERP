@@ -1043,18 +1043,18 @@ async function callKbankActionApi(
     }
 
     const statusCode = readKbankResponseStatusCode(json, res.status)
-    const statusMessage = extractKbankErrorMessage(
-      json,
-      String(json.statusMessage || json.message || '').trim() || 'kbank_action_failed',
-      res.status
-    )
+    const rawStatusMessage = String(json.statusMessage || json.message || '').trim()
     const businessOk = isKbankBusinessSuccess(statusCode)
     if (!res.ok || !businessOk) {
       return {
         ok: false,
         requestId,
         statusCode,
-        statusMessage,
+        statusMessage: extractKbankErrorMessage(
+          json,
+          rawStatusMessage || 'kbank_action_failed',
+          res.status
+        ),
         response: json,
       }
     }
@@ -1062,7 +1062,7 @@ async function callKbankActionApi(
       ok: true,
       requestId,
       statusCode,
-      statusMessage: statusMessage || 'ok',
+      statusMessage: rawStatusMessage || 'ok',
       response: json,
     }
   } catch (err) {

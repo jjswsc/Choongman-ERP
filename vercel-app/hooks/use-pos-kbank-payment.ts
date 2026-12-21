@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
-import { appAlert, appConfirm } from '@/lib/app-message'
+import { appAlert, appConfirm, appPrompt } from '@/lib/app-message'
 import { runGuardedKbankQrPanelVoid } from '@/lib/pos-kbank-qr-void-ux'
 import type { KbankOutcomeState } from '@/components/pos/terminal/pos-terminal-dialogs'
 import {
@@ -1214,11 +1214,10 @@ export function usePosKbankPayment(params: UsePosKbankPaymentParams): UsePosKban
         Boolean(snap && snap.partnerTxnUid === partnerTxnUid) ||
         kbankCallbackNotifiedTxRef.current === partnerTxnUid ||
         kbankCallbackNotifiedTxRef.current === origPartnerTxnUid
-      // Cancel is for unpaid QR only. Void is for paid — do not block Void here.
       if (txnAlreadyPaid && action === 'cancel') {
         await appAlert(
           t('posKbankAlreadyPaidNoVoid') ||
-            'This transaction is already paid. Use Void instead of Cancel.'
+            'The customer already paid. Cancel is not needed — close the bill as usual. Do not tap Void unless you are refunding the customer.'
         )
         return
       }
@@ -1367,6 +1366,8 @@ export function usePosKbankPayment(params: UsePosKbankPaymentParams): UsePosKban
             t,
             amount: followupAmount,
             confirm: appConfirm,
+            prompt: (message) => appPrompt(message),
+            alert: appAlert,
             request: () =>
               executeKbankVoidPayment({
                 storeCode: currentStoreId,

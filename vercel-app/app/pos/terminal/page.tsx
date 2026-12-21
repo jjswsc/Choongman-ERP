@@ -1,5 +1,5 @@
 'use client'
-import { appAlert, appConfirm } from "@/lib/app-message"
+import { appAlert, appConfirm, appPrompt } from "@/lib/app-message"
 
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type ComponentProps } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -1354,7 +1354,9 @@ export default function PosTerminalPage() {
   const [kbankOpsTerminalId, setKbankOpsTerminalId] = useState('')
   const [kbankOpsLastResult, setKbankOpsLastResult] = useState('')
   const [kbankOpsCardBrands, setKbankOpsCardBrands] = useState<string[]>([])
-  const [kbankCallbackState, setKbankCallbackState] = useState<'idle' | 'waiting' | 'received' | 'failed'>('idle')
+  const [kbankCallbackState, setKbankCallbackState] = useState<
+    'idle' | 'waiting' | 'received' | 'failed' | 'timeout'
+  >('idle')
   /** After paid: keep ids for Void even if staff closes the QR panel (receipt Void). Cleared on new Generate / Void success. */
   const [kbankPaidVoidSnapshot, setKbankPaidVoidSnapshot] = useState<{
     partnerTxnUid: string
@@ -8043,12 +8045,15 @@ export default function PosTerminalPage() {
         Boolean(snap && snap.partnerTxnUid === partnerTxnUid) ||
         kbankCallbackNotifiedTxRef.current === partnerTxnUid ||
         kbankCallbackNotifiedTxRef.current === origPartnerTxnUid
-      // Cancel is for unpaid QR only. Void is for paid — do not block Void here.
       if (txnAlreadyPaid && action === 'cancel') {
         await appAlert(
           t('posKbankAlreadyPaidNoVoid') ||
-            'This transaction is already paid. Use Void instead of Cancel.'
+            'The customer already paid. Cancel is not needed — close the bill as usual. Do not tap Void unless you are refunding the customer.'
         )
+        return
+      }
+      if (action === 'void' && !canVoidKbankQrPayment(String(auth?.role || ''))) {
+        await appAlert(t('posKbankVoidNeedManager') || 'A manager must Void this KBank payment.')
         return
       }
       const inquiryTxnNo = resolveKbankInquiryTxnNoForRequest(txnNoRaw, {
@@ -8106,6 +8111,35 @@ export default function PosTerminalPage() {
               'Cancel this QR on POS? The EDC screen will clear. Use this only if the customer has not paid yet.'
           )
           if (!okCancel) return
+          // The bank rejects Cancel on a paid QR; check first so staff finalize instead of reaching for Void.
+          kbankInquiryLastAtRef.current = Date.now()
+          const preCancelInquiry = await executeKbankCheckStatus({
+            storeCode: currentStoreId,
+            partnerTransactionId: partnerTxnUid,
+            originalTransactionId: origPartnerTxnUid || undefined,
+            terminalId: terminalId || undefined,
+            txnNo: inquiryTxnNo,
+            payload: {
+              ...(origPartnerTxnUid ? { origPartnerTxnUid } : {}),
+              ...(terminalId ? { terminalId } : {}),
+              qrType: liveKbankQrType,
+              ...(inquiryTxnNo ? { txnNo: inquiryTxnNo } : {}),
+            },
+          }).catch(() => null)
+          if (
+            preCancelInquiry &&
+            presentKbankApprovedFromInquiry(partnerTxnUid, preCancelInquiry, 'pre-cancel', {
+              paymentMethod:
+                liveKbankQrType === 'CREDIT_CARD' ? 'Credit Card QR' : 'PromptPay QR',
+            })
+          ) {
+            setKbankOpsLastResult(`[CANCEL-BLOCKED-PAID] ${JSON.stringify(preCancelInquiry)}`)
+            await appAlert(
+              t('posKbankCancelBlockedPaid') ||
+                'The customer already paid this QR, so it was not cancelled. Payment is recorded — close the bill as usual. Do not tap Void.'
+            )
+            return
+          }
           const cancelPartnerTxnUid = `CCH${Date.now()}${Math.random().toString(36).slice(2, 8)}`.slice(0, 32)
           const out = await executeKbankCancelQr({
             storeCode: currentStoreId,
@@ -8201,6 +8235,8 @@ export default function PosTerminalPage() {
             t,
             amount: followupAmount,
             confirm: appConfirm,
+            prompt: (message) => appPrompt(message),
+            alert: appAlert,
             request: () =>
               executeKbankVoidPayment({
                 storeCode: currentStoreId,
@@ -8472,7 +8508,7 @@ export default function PosTerminalPage() {
       return
     }
     if (isKbankQrSessionExpired(kbankQrSessionStartedAtRef.current)) {
-      setKbankCallbackState('failed')
+      setKbankCallbackState('timeout')
       setCustomerDisplayPaymentMessage('')
       releaseKbankInquiryLoop(currentStoreId, kbankInquiryTabIdRef.current, partnerTxnUid)
       return
@@ -8494,7 +8530,7 @@ export default function PosTerminalPage() {
         return
       }
       if (isKbankQrSessionExpired(kbankQrSessionStartedAtRef.current)) {
-        setKbankCallbackState('failed')
+        setKbankCallbackState('timeout')
         setCustomerDisplayPaymentMessage('')
         releaseKbankInquiryLoop(currentStoreId, kbankInquiryTabIdRef.current, partnerTxnUid)
         return
@@ -8577,7 +8613,7 @@ export default function PosTerminalPage() {
     if (!isKbankPilotStore || kbankCallbackState !== 'waiting') return
     const remaining = msUntilKbankQrSessionExpiry(kbankQrSessionStartedAtRef.current)
     if (remaining <= 0) {
-      setKbankCallbackState('failed')
+      setKbankCallbackState('timeout')
       setCustomerDisplayPaymentMessage('')
       if (currentStoreId) {
         releaseKbankInquiryLoop(
@@ -8589,7 +8625,7 @@ export default function PosTerminalPage() {
       return
     }
     const timerId = window.setTimeout(() => {
-      setKbankCallbackState('failed')
+      setKbankCallbackState('timeout')
       setCustomerDisplayPaymentMessage('')
       if (currentStoreId) {
         releaseKbankInquiryLoop(

@@ -655,7 +655,7 @@ export const I18N_POS_EN: Record<string, string> = {
       'No KBank QR transaction was found for this bill. Void is only for payments made with KBank QR API.',
     posReceiptPayCorrectKbankVoidAlready: 'This KBank payment was already voided.',
     posKbankVoidForOrderConfirm:
-      'Bill: {orderNo}\nAmount: {amount} ฿\nQR type: {qrType}\nTransaction reference: {txnRef}\n\nBank Void is not the same as cancelling the POS bill. Continue?',
+      'Bill: {orderNo}\nAmount: {amount} ฿\nQR type: {qrType}\nTransaction reference: {txnRef}\n\nVoid = the bank refunds the customer immediately. It does not cancel the POS bill. Continue?',
     posKbankQrVoidConfirm:
       'Void cancels the KBank QR payment and refunds the customer. The POS bill stays paid. To remove it from sales, cancel the bill (ยกเลิกบิล) separately.\n\nAmount: {amount} THB\nContinue with Void?',
     posKbankVoidNoPaymentTxnNo:
@@ -2186,15 +2186,25 @@ export const I18N_POS_EN: Record<string, string> = {
       'Cancel this QR on POS? The EDC screen will clear. Use only if the customer has not paid yet.',
     posKbankStaffInquiryCancelHint:
       'After scan: Inquiry on POS to confirm. Cancel on POS to stop this QR (not the EDC check button).',
-    posKbankVoid: 'Void',
+    posKbankVoid: 'Void (refund)',
     posKbankCloseSession: 'Close',
     posLinkposQrDisplayOk: 'QR shown on EDC terminal',
     posLinkposQrDisplayFailed:
       'EDC QR not shown — use cashier or customer display QR. (Check LinkPOS bridge and terminal support)',
     posKbankStatusPaid: 'PAID',
     posKbankStatusCancelled: 'CANCELLED',
+    posKbankStatusTimeout: 'TIMEOUT',
+    posKbankTimeoutInquiryHint:
+      'No payment confirmation after 10 minutes. Tap Inquiry to check whether the customer paid.',
     posKbankAlreadyPaidNoVoid:
-      'This transaction is already paid. Cancel is not available — use Void. After closing the panel, use Void on the payment receipt print dialog.',
+      'The customer already paid. Cancel is not needed — close the bill as usual.\n\nDo not tap Void: Void refunds the customer immediately. Use Void only for a real refund, with manager approval.',
+    posKbankCancelBlockedPaid:
+      'The customer already paid this QR, so it was not cancelled. Payment is recorded — close the bill as usual. Do not tap Void.',
+    posKbankVoidTypeAmountPrompt:
+      'The customer will get {amount} THB back.\nIf the customer already paid and you only want to close the bill, tap Cancel in this window (no Void).\n\nTo refund, type the amount {amount}:',
+    posKbankVoidTypeWordPrompt:
+      'The customer will get the money back.\nIf the customer already paid and you only want to close the bill, tap Cancel in this window (no Void).\n\nTo refund, type VOID:',
+    posKbankVoidTypeMismatch: 'The amount did not match. Void was not sent (no refund).',
     posKbankCancelClearPaymentFail:
       'QR was cancelled but clearing payment amounts on the order failed. Refresh and try payment again.',
     posKbankVoidFailedAlert:

@@ -1,8 +1,9 @@
 'use client'
 
-import { appAlert, appConfirm } from '@/lib/app-message'
+import { appAlert, appConfirm, appPrompt } from '@/lib/app-message'
 import { executeKbankVoidForOrder, type KbankVoidForOrderPreview } from '@/lib/api-client'
 import { tr as i18nTr, tOr } from '@/lib/i18n'
+import { confirmKbankVoidRefundTyped } from '@/lib/pos-kbank-qr-void-ux'
 
 function formatVoidAmount(amount: number): string {
   const n = Number(amount)
@@ -83,6 +84,13 @@ export async function runKbankVoidBoundToOrder(params: {
 
   const ok = await appConfirm(confirmText(t, preview))
   if (!ok) return 'cancelled'
+  const typed = await confirmKbankVoidRefundTyped({
+    t,
+    amount: preview.amount,
+    prompt: (message) => appPrompt(message),
+    alert: appAlert,
+  })
+  if (!typed) return 'cancelled'
 
   const confirmed = await executeKbankVoidForOrder({ orderId, confirm: true })
   if (confirmed.alreadyVoided && confirmed.success) {

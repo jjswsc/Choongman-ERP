@@ -82,7 +82,7 @@ type KbankStaffMonitorProps = {
   visible: boolean
   tourAttr?: string
   liveQrPayload: string
-  callbackState: 'idle' | 'waiting' | 'received' | 'failed'
+  callbackState: 'idle' | 'waiting' | 'received' | 'failed' | 'timeout'
   effectiveQrAmount: number
   effectiveQrType: 'THAI_QR' | 'CREDIT_CARD'
   qrTypeLabel: string
@@ -405,6 +405,13 @@ export function PosTerminalDialogs({
                   </div>
                 )
               }
+              if (km.callbackState === 'timeout') {
+                return (
+                  <div className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-900">
+                    {t('posKbankStatusTimeout') || 'TIMEOUT'}
+                  </div>
+                )
+              }
               if (km.callbackState === 'failed') {
                 return (
                   <div className="rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-medium text-rose-700">
@@ -474,11 +481,12 @@ export function PosTerminalDialogs({
               ) : String(km.opsTxnUid || '').trim() ? (
                 <div className="flex min-h-[120px] flex-col items-center justify-center gap-2 p-4 text-center text-xs text-muted-foreground">
                   <span>
-                    {km.callbackState === 'failed'
-                      ? t('posKbankStatusCancelled') || 'CANCELLED'
-                      : t('posPending') || 'Pending'}
-                    {' · '}
-                    {t('posKbankInquiry') || 'Inquiry'}
+                    {km.callbackState === 'timeout'
+                      ? t('posKbankTimeoutInquiryHint') ||
+                        'No payment confirmation after 10 minutes. Tap Inquiry to check whether the customer paid.'
+                      : km.callbackState === 'failed'
+                        ? `${t('posKbankStatusCancelled') || 'CANCELLED'} · ${t('posKbankInquiry') || 'Inquiry'}`
+                        : `${t('posPending') || 'Pending'} · ${t('posKbankInquiry') || 'Inquiry'}`}
                   </span>
                 </div>
               ) : (
@@ -501,8 +509,8 @@ export function PosTerminalDialogs({
               </Button>
               <Button
                 type="button"
-                variant="destructive"
-                className="h-11 text-sm font-semibold"
+                variant="outline"
+                className="h-11 border-rose-300 text-sm font-semibold text-rose-700"
                 disabled={km.opsBusy}
                 onClick={() => void km.onFollowupAction('cancel')}
               >
@@ -528,7 +536,9 @@ export function PosTerminalDialogs({
                     ? 'received'
                     : km.callbackState === 'failed'
                       ? 'failed'
-                      : km.callbackState === 'waiting'
+                      : km.callbackState === 'timeout'
+                        ? 'timeout'
+                        : km.callbackState === 'waiting'
                         ? 'waiting'
                         : 'idle'
                 }`}
@@ -611,7 +621,7 @@ export function PosTerminalDialogs({
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-8 text-xs"
+                  className="h-8 border-rose-300 text-xs text-rose-700"
                   disabled={km.opsBusy}
                   title={
                     !String(km.opsTxnNo || '').trim()

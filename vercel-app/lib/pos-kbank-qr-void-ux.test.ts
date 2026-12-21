@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import { i18n } from '@/lib/i18n'
 import {
+  confirmKbankVoidRefundTyped,
   kbankPaymentOutcomeDismissLocked,
   kbankQrPanelVoidConfirmMessage,
   kbankQrPanelVoidNetworkUncertainMessage,
+  kbankVoidTypedConfirmMatches,
   runGuardedKbankQrPanelVoid,
 } from '@/lib/pos-kbank-qr-void-ux'
+
+const noAlert = async () => {}
 
 describe('kbank qr panel void ux', () => {
   it('locks dismiss for payment success and Void success, and leaves cancel dismissible', () => {
@@ -17,16 +21,57 @@ describe('kbank qr panel void ux', () => {
   it('does not call the bank when staff declines the confirm', async () => {
     const request = vi.fn(async () => ({ success: true }))
     const confirm = vi.fn(async () => false)
+    const prompt = vi.fn(async () => '477')
     const outcome = await runGuardedKbankQrPanelVoid({
       t: (key) => key,
       amount: 477,
       confirm,
+      prompt,
+      alert: noAlert,
       request,
     })
     expect(outcome.outcome).toBe('cancelled')
     expect(request).not.toHaveBeenCalled()
+    expect(prompt).not.toHaveBeenCalled()
     expect(confirm.mock.calls[0][0]).toContain('477.00')
     expect(confirm.mock.calls[0][0]).toContain('ยกเลิกบิล')
+  })
+
+  it('does not call the bank when the typed amount is wrong or the prompt is dismissed', async () => {
+    for (const typed of ['47', null, '']) {
+      const request = vi.fn(async () => ({ success: true }))
+      const alert = vi.fn(async () => {})
+      const outcome = await runGuardedKbankQrPanelVoid({
+        t: (key) => key,
+        amount: 477,
+        confirm: async () => true,
+        prompt: async () => typed,
+        alert,
+        request,
+      })
+      expect(outcome.outcome).toBe('cancelled')
+      expect(request).not.toHaveBeenCalled()
+    }
+  })
+
+  it('accepts the refund amount typed with commas, baht sign, or decimals', () => {
+    expect(kbankVoidTypedConfirmMatches('1,169', 1169)).toBe(true)
+    expect(kbankVoidTypedConfirmMatches('169.00', 169)).toBe(true)
+    expect(kbankVoidTypedConfirmMatches('฿169', 169)).toBe(true)
+    expect(kbankVoidTypedConfirmMatches('169 บาท', 169)).toBe(true)
+    expect(kbankVoidTypedConfirmMatches('170', 169)).toBe(false)
+    expect(kbankVoidTypedConfirmMatches('VOID', 169)).toBe(false)
+    expect(kbankVoidTypedConfirmMatches('void', 0)).toBe(true)
+    expect(kbankVoidTypedConfirmMatches('0', 0)).toBe(false)
+  })
+
+  it('asks for the amount in the typed step and alerts on mismatch', async () => {
+    const prompt = vi.fn(async () => '1')
+    const alert = vi.fn(async () => {})
+    const ok = await confirmKbankVoidRefundTyped({ t: (key) => key, amount: 612, prompt, alert })
+    expect(ok).toBe(false)
+    expect(prompt.mock.calls[0][0]).toContain('612.00')
+    expect(alert).toHaveBeenCalledTimes(1)
   })
 
   it('warns staff to verify KBank when the void request throws', async () => {
@@ -35,6 +80,8 @@ describe('kbank qr panel void ux', () => {
       t: (key) => key,
       amount: 477,
       confirm: async () => true,
+      prompt: async () => '477',
+      alert: noAlert,
       request: async () => {
         throw new Error('Failed to fetch')
       },
@@ -48,11 +95,13 @@ describe('kbank qr panel void ux', () => {
     errorSpy.mockRestore()
   })
 
-  it('returns the bank result only after confirm', async () => {
+  it('returns the bank result only after confirm and the typed amount', async () => {
     const outcome = await runGuardedKbankQrPanelVoid({
       t: (key) => key,
       amount: 477,
       confirm: async () => true,
+      prompt: async () => '477',
+      alert: noAlert,
       request: async () => ({ success: true, statusCode: '00' }),
     })
     expect(outcome).toEqual({ outcome: 'result', result: { success: true, statusCode: '00' } })
@@ -75,5 +124,25 @@ describe('kbank qr panel void ux', () => {
     expect(th).toContain('477.00')
     expect(th).not.toContain('{amount}')
     expect(kbankQrPanelVoidNetworkUncertainMessage((key) => dict.ko[key] || key)).toContain('Inquiry')
+  })
+
+  it('never tells staff to press Void when a paid QR blocks Cancel', () => {
+    const dict = i18n as Record<string, Record<string, string>>
+    for (const locale of Object.keys(dict)) {
+      const text = String(dict[locale].posKbankAlreadyPaidNoVoid || '')
+      expect(text, locale).not.toMatch(/use Void|ให้กด Void แทน|Void로 무효 처리하세요/)
+    }
+    for (const key of [
+      'posKbankAlreadyPaidNoVoid',
+      'posKbankCancelBlockedPaid',
+      'posKbankVoidTypeAmountPrompt',
+      'posKbankVoidTypeWordPrompt',
+      'posKbankTimeoutInquiryHint',
+    ]) {
+      expect(dict.th[key], key).toContain('ครับ')
+      expect(dict.th[key], key).not.toMatch(/ค่ะ|คะ/)
+    }
+    expect(dict.th.posKbankVoidTypeAmountPrompt).toContain('{amount}')
+    expect(dict.th.posKbankVoidTypeAmountPrompt).toContain('คืนเงิน')
   })
 })

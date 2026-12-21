@@ -619,7 +619,7 @@ export const I18N_POS_KO: Record<string, string> = {
       '이 빌에 KBank QR 거래가 없습니다. Void는 KBank QR API로 결제한 건만 가능합니다.',
     posReceiptPayCorrectKbankVoidAlready: '이미 Void된 KBank 결제입니다.',
     posKbankVoidForOrderConfirm:
-      '빌 번호: {orderNo}\n금액: {amount} ฿\nQR 유형: {qrType}\n거래 참조: {txnRef}\n\n은행 Void는 POS 주문 취소와 다릅니다. 계속할까요?',
+      '빌 번호: {orderNo}\n금액: {amount} ฿\nQR 유형: {qrType}\n거래 참조: {txnRef}\n\nVoid = 은행이 고객에게 즉시 환불합니다. POS 빌은 취소되지 않습니다. 계속할까요?',
     posKbankQrVoidConfirm:
       'Void는 은행(KBank) QR 결제만 취소하고 고객에게 환불합니다. POS 빌은 결제완료로 남습니다. 매출에서 빼려면 나중에 「ยกเลิกบิล」(빌 취소)을 따로 눌러야 합니다.\n\n금액: {amount} THB\nVoid를 진행할까요?',
     posKbankVoidNoPaymentTxnNo:
@@ -2178,15 +2178,25 @@ export const I18N_POS_KO: Record<string, string> = {
       '이 QR을 POS에서 취소할까요? EDC 화면도 꺼집니다. 고객이 아직 결제하지 않았을 때만 누르세요.',
     posKbankStaffInquiryCancelHint:
       '스캔 후 성공 확인은 POS 「조회」, QR 중단은 POS 「취소」입니다. (EDC에서 ตรวจสอบรายการ 불필요)',
-    posKbankVoid: '무효 (Void)',
+    posKbankVoid: '환불 (Void)',
     posKbankCloseSession: '닫기 (세션 정리)',
     posLinkposQrDisplayOk: 'EDC 단말에 QR 표시됨',
     posLinkposQrDisplayFailed:
       'EDC QR 표시 실패 — 캐셔·고객 화면 QR을 이용하세요. (LinkPOS 브리지·단말 지원 확인)',
     posKbankStatusPaid: '결제완료',
     posKbankStatusCancelled: '취소됨',
+    posKbankStatusTimeout: '시간 초과',
+    posKbankTimeoutInquiryHint:
+      '10분 동안 결제 확인이 오지 않았습니다. 「조회」를 눌러 고객이 결제했는지 확인하세요.',
     posKbankAlreadyPaidNoVoid:
-      '이미 결제 승인된 건입니다. Cancel은 불가 — Void로 무효 처리하세요. 패널을 닫은 뒤에는 결제 영수증 인쇄 창의 Void를 사용하세요.',
+      '고객이 이미 결제했습니다. Cancel할 필요 없이 빌을 평소대로 마감하세요.\n\nVoid는 누르지 마세요 — Void는 고객에게 즉시 환불됩니다. 실제 환불할 때만 매니저 승인 후 사용하세요.',
+    posKbankCancelBlockedPaid:
+      '고객이 이 QR을 이미 결제해서 취소하지 않았습니다. 결제는 기록됐으니 빌을 평소대로 마감하세요. Void는 누르지 마세요.',
+    posKbankVoidTypeAmountPrompt:
+      '고객에게 {amount} THB가 환불됩니다.\n고객이 이미 결제했고 빌만 마감하려면 이 창에서 취소를 누르세요(Void 불필요).\n\n정말 환불하려면 금액 {amount}을 입력하세요:',
+    posKbankVoidTypeWordPrompt:
+      '고객에게 환불됩니다.\n고객이 이미 결제했고 빌만 마감하려면 이 창에서 취소를 누르세요(Void 불필요).\n\n정말 환불하려면 VOID를 입력하세요:',
+    posKbankVoidTypeMismatch: '입력한 금액이 맞지 않아 Void를 보내지 않았습니다(환불 없음).',
     posKbankCancelClearPaymentFail:
       'QR 취소는 됐지만 주문 결제금액 초기화에 실패했습니다. 새로고침 후 다시 결제를 시도해 주세요.',
     posKbankVoidFailedAlert:
