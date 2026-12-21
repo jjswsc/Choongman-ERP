@@ -34,9 +34,20 @@ export function kbankQrPanelVoidNetworkUncertainMessage(t: (key: string) => stri
   return translatedOrFallback(t, 'posKbankVoidNetworkUncertainAlert', VOID_NETWORK_FALLBACK)
 }
 
+/** Zero code points of native digit blocks staff keyboards may emit (Thai, Lao, Myanmar, Khmer, fullwidth). */
+const NATIVE_DIGIT_ZEROS = [0x0e50, 0x0ed0, 0x1040, 0x17e0, 0xff10]
+
+function toAsciiDigits(s: string): string {
+  return s.replace(/[\u0e50-\u0e59\u0ed0-\u0ed9\u1040-\u1049\u17e0-\u17e9\uff10-\uff19]/g, (ch) => {
+    const cp = ch.codePointAt(0) || 0
+    const zero = NATIVE_DIGIT_ZEROS.find((z) => cp >= z && cp <= z + 9)
+    return zero == null ? ch : String(cp - zero)
+  })
+}
+
 /** True when staff typed the refund amount (or VOID when the amount is unknown). */
 export function kbankVoidTypedConfirmMatches(input: string | null | undefined, amount: number): boolean {
-  const raw = String(input ?? '').trim()
+  const raw = toAsciiDigits(String(input ?? '').trim())
   if (!raw) return false
   const expected = positiveBahtAmount(amount)
   if (expected <= 0) return raw.toUpperCase() === 'VOID'

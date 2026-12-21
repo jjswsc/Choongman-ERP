@@ -2204,7 +2204,8 @@ export const I18N_POS_EN: Record<string, string> = {
       'The customer will get {amount} THB back.\nIf the customer already paid and you only want to close the bill, tap Cancel in this window (no Void).\n\nTo refund, type the amount {amount}:',
     posKbankVoidTypeWordPrompt:
       'The customer will get the money back.\nIf the customer already paid and you only want to close the bill, tap Cancel in this window (no Void).\n\nTo refund, type VOID:',
-    posKbankVoidTypeMismatch: 'The amount did not match. Void was not sent (no refund).',
+    posKbankVoidTypeMismatch:
+      'The amount did not match. Void was not sent (no refund).\nIf digits do not type correctly, switch the keyboard to EN or use the number pad.',
     posKbankCancelClearPaymentFail:
       'QR was cancelled but clearing payment amounts on the order failed. Refresh and try payment again.',
     posKbankVoidFailedAlert:

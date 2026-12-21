@@ -2196,7 +2196,8 @@ export const I18N_POS_KO: Record<string, string> = {
       '고객에게 {amount} THB가 환불됩니다.\n고객이 이미 결제했고 빌만 마감하려면 이 창에서 취소를 누르세요(Void 불필요).\n\n정말 환불하려면 금액 {amount}을 입력하세요:',
     posKbankVoidTypeWordPrompt:
       '고객에게 환불됩니다.\n고객이 이미 결제했고 빌만 마감하려면 이 창에서 취소를 누르세요(Void 불필요).\n\n정말 환불하려면 VOID를 입력하세요:',
-    posKbankVoidTypeMismatch: '입력한 금액이 맞지 않아 Void를 보내지 않았습니다(환불 없음).',
+    posKbankVoidTypeMismatch:
+      '입력한 금액이 맞지 않아 Void를 보내지 않았습니다(환불 없음).\n숫자가 제대로 입력되지 않으면 키보드를 EN으로 바꾸거나 숫자 패드를 사용하세요.',
     posKbankCancelClearPaymentFail:
       'QR 취소는 됐지만 주문 결제금액 초기화에 실패했습니다. 새로고침 후 다시 결제를 시도해 주세요.',
     posKbankVoidFailedAlert:
