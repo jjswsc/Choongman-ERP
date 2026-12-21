@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { FileSpreadsheet, Link2, Pencil, Plus, Save, Search, Send, Trash2, X } from "lucide-react"
+import { Download, FileSpreadsheet, Link2, Pencil, Plus, Save, Search, Send, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -28,6 +28,10 @@ import {
   type InfluencerPipelineStatus,
 } from "@/lib/marketing-influencer-profile"
 import { addDaysYmd, diffDaysYmd, isSalesLiftRowSettled } from "@/lib/marketing-influencer-sales-lift"
+import {
+  buildInfluencerProfileExportAoa,
+  influencerRosterExportFilename,
+} from "@/lib/marketing-influencer-profile-export"
 import { InfluencerPaymentBadge, InfluencerPostLinkIcons } from "@/components/marketing/marketing-influencer-post-badges"
 
 type TFn = (key: string) => string
@@ -323,6 +327,7 @@ export function MarketingInfluencerProfilesTab(props: {
   const [importBusy, setImportBusy] = React.useState(false)
   const [importPreview, setImportPreview] = React.useState<InfluencerProfileImportResult | null>(null)
   const [importSheet, setImportSheet] = React.useState("")
+  const [exportBusy, setExportBusy] = React.useState(false)
 
   const postsByProfile = React.useMemo(() => {
     const m = new Map<string, MarketingInfluencer[]>()
@@ -539,6 +544,45 @@ export function MarketingInfluencerProfilesTab(props: {
     }
   }
 
+  const lastUploadOf = (p: MarketingInfluencerProfile) => {
+    const list = postsByProfile.get(p.id) || []
+    let max = ""
+    for (const post of list) {
+      const d = postActivityDate(post)
+      if (d && d > max) max = d
+    }
+    return max
+  }
+
+  const handleExport = async () => {
+    if (!filtered.length) {
+      await appAlert(t("mktInfExportEmpty"))
+      return
+    }
+    setExportBusy(true)
+    try {
+      const aoa = buildInfluencerProfileExportAoa(
+        filtered.map((p) => ({
+          ...p,
+          preferredStore: p.preferredStore,
+          uploadCount: postsByProfile.get(p.id)?.length ?? 0,
+          lastUpload: lastUploadOf(p),
+        }))
+      )
+      const XLSX = await import("xlsx")
+      const { writeErpXlsxWorkbook } = await import("@/lib/erp-excel-export")
+      const ws = XLSX.utils.aoa_to_sheet(aoa)
+      const wb = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(wb, ws, "INFLUENCER_DB")
+      const ymd = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" })
+      await writeErpXlsxWorkbook(wb, influencerRosterExportFilename(ymd))
+    } catch (err) {
+      await appAlert(err instanceof Error ? err.message : t("mktInfExportFail"))
+    } finally {
+      setExportBusy(false)
+    }
+  }
+
   const textField = (key: keyof ProfileForm, label: string, opts?: { placeholder?: string; type?: string; span2?: boolean }) => (
     <div className={cn(opts?.span2 && "sm:col-span-2")}>
       <Label className="text-xs text-muted-foreground">{label}</Label>
@@ -566,6 +610,16 @@ export function MarketingInfluencerProfilesTab(props: {
         <Button type="button" size="sm" variant="outline" disabled={importBusy} onClick={() => fileRef.current?.click()}>
           <FileSpreadsheet className="mr-1.5 h-4 w-4" />
           {importBusy ? t("loading") : t("mktInfBtnImportXlsx")}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={exportBusy || loading || filtered.length === 0}
+          onClick={() => void handleExport()}
+        >
+          <Download className="mr-1.5 h-4 w-4" />
+          {exportBusy ? t("loading") : t("mktInfBtnExportXlsx")}
         </Button>
         <Button type="button" size="sm" variant="outline" onClick={() => setUrlAddOpen((v) => !v)}>
           <Link2 className="mr-1.5 h-4 w-4" />

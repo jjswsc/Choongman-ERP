@@ -130,7 +130,7 @@ export const I18N_MARKETING_HUB_KO: Record<string, string> = {
   helpSum_admin_marketing_influencers:
     '인플루언서 명부·업로드 등록·업로드 기록을 최근 업로드 중심으로 관리합니다. 캠페인 연결은 선택이며 나중에 「업로드 기록」에서 일괄 연결할 수 있습니다.',
   helpHow_admin_marketing_influencers:
-    '① 「인플 명부」에서 구글 시트 전체를 xlsx로 받아 「시트 xlsx 가져오기」 → 미리보기 확인 → 저장합니다. 기본 정렬은 최근 업로드순이며, 이름·핸들·연락처·SNS 링크를 띄어쓰기(AND)로 검색합니다.\n② 몇 명만 추가할 때는 「URL로 추가」에 TikTok 링크를 줄마다 붙여넣습니다.\n③ 「업로드 등록」에서 명부를 고르고 매장·게시일·실비·지급 상태·제공 메뉴를 저장합니다. 캠페인은 폼 하단에서 선택(비워 둬도 됨). 목록은 최근 업로드 전체가 기본입니다.\n④ 「업로드 기록」은 기본 최근 90일·전체 기간 버튼이 있고, 검색은 띄어쓰기 AND·자동 적용입니다. 체크박스로 여러 건을 캠페인에 일괄 연결합니다.\n⑤ 「매출 효과」 탭에서 게시일 전후 7·14·30일 일평균·추가 매출·ROI를 봅니다.',
+    '① 「인플 명부」에서 구글 시트 전체를 xlsx로 받아 「시트 xlsx 가져오기」 → 미리보기 확인 → 저장합니다. 기본 정렬은 최근 업로드순이며, 이름·핸들·연락처·SNS 링크를 띄어쓰기(AND)로 검색합니다. 「xlsx 다운로드」는 지금 화면에 보이는 필터·정렬 목록을 받습니다.\n② 몇 명만 추가할 때는 「URL로 추가」에 TikTok 링크를 줄마다 붙여넣습니다.\n③ 「업로드 등록」에서 명부를 고르고 매장·게시일·실비·지급 상태·제공 메뉴를 저장합니다. 캠페인은 폼 하단에서 선택(비워 둬도 됨). 목록은 최근 업로드 전체가 기본입니다.\n④ 「업로드 기록」은 기본 최근 90일·전체 기간 버튼이 있고, 검색은 띄어쓰기 AND·자동 적용입니다. 체크박스로 여러 건을 캠페인에 일괄 연결합니다.\n⑤ 「매출 효과」 탭에서 게시일 전후 7·14·30일 일평균·추가 매출·ROI를 봅니다.',
   helpSum_admin_marketing_materials: '홍보물·제작 완료·매장 수령/설치 확인·사은품을 캠페인과 연결해 관리합니다.',
   helpHow_admin_marketing_materials:
     '① 캠페인별 홍보물을 등록하고 매장 배치·수량을 기록합니다.\n② 체크리스트 탭: 본사는 스탠디/포스터 제작 완료일, 매장은 수령→설치(사진 첨부 가능) 2단계 확인.\n③ 사은품 탭에서 배정·배포·재고 불일치를 점검합니다.',
@@ -356,9 +356,12 @@ export const I18N_MARKETING_HUB_KO: Record<string, string> = {
   mktInfStatus_no_reply: '무응답',
   mktInfStatus_unavailable: '불가',
   mktInfProfilesHint:
-    '캠페인과 무관하게 인플루언서를 명부로 관리합니다. 기본은 최근 업로드순이며, 구글 시트(INFLUENCER_DB)를 xlsx로 받아 올리면 TikTok 핸들 기준으로 합쳐 저장됩니다.',
+    '캠페인과 무관하게 인플루언서를 명부로 관리합니다. 기본은 최근 업로드순이며, 구글 시트(INFLUENCER_DB)를 xlsx로 받아 올리면 TikTok 핸들 기준으로 합쳐 저장됩니다. 현재 필터·정렬된 목록은 「xlsx 다운로드」로 받을 수 있습니다.',
   mktInfBtnNewProfile: '새 인플루언서',
   mktInfBtnImportXlsx: '시트 xlsx 가져오기',
+  mktInfBtnExportXlsx: 'xlsx 다운로드',
+  mktInfExportEmpty: '다운로드할 인플루언서가 없습니다. 필터를 바꿔 다시 시도하세요.',
+  mktInfExportFail: '명부 다운로드에 실패했습니다.',
   mktInfFormTitleEdit: '인플루언서 수정',
   mktInfFieldDisplayName: '이름·채널명',
   mktInfFieldCategories: '콘텐츠 유형',
@@ -634,7 +637,7 @@ export const I18N_MARKETING_HUB_EN: Record<string, string> = {
   helpSum_admin_marketing_influencers:
     'Manage the influencer roster, register uploads, and browse upload records with recent-upload-first defaults. Campaign linking is optional and can be done later in bulk on Upload records.',
   helpHow_admin_marketing_influencers:
-    '① On Influencer roster, import an xlsx sheet or add by URL. Default sort is most recent upload; search name, handle, contact, and SNS links (space = AND).\n② On Register upload, pick a roster profile and save store, publish date, cost, payment, and menus. Campaign is optional at the bottom of the form. The list defaults to all recent uploads.\n③ On Upload records, the default period is the last 90 days (or clear for all time). Search uses space = AND and applies as you type. Bulk-link selected rows to a campaign when needed.\n④ On Sales lift, compare daily averages ±7/14/30 days, incremental sales, and ROI.',
+    '① On Influencer roster, import an xlsx sheet or add by URL. Default sort is most recent upload; search name, handle, contact, and SNS links (space = AND). Download xlsx exports the currently filtered and sorted list.\n② On Register upload, pick a roster profile and save store, publish date, cost, payment, and menus. Campaign is optional at the bottom of the form. The list defaults to all recent uploads.\n③ On Upload records, the default period is the last 90 days (or clear for all time). Search uses space = AND and applies as you type. Bulk-link selected rows to a campaign when needed.\n④ On Sales lift, compare daily averages ±7/14/30 days, incremental sales, and ROI.',
   helpSum_admin_marketing_materials: 'Materials, production completion, store receive/install checks, and gifts.',
   helpHow_admin_marketing_materials:
     '① Register materials per campaign and store deployments.\n② Checklist tab: HQ sets production date; stores confirm receive then install (optional photo).\n③ Gifts tab for allocation and inventory checks.',
@@ -861,9 +864,12 @@ export const I18N_MARKETING_HUB_EN: Record<string, string> = {
   mktInfStatus_no_reply: 'No reply',
   mktInfStatus_unavailable: 'Unavailable',
   mktInfProfilesHint:
-    'Keep influencers in a roster independent of campaigns. Default sort is most recent upload. Download the Google Sheet (INFLUENCER_DB) as xlsx and import it; rows are merged by TikTok handle.',
+    'Keep influencers in a roster independent of campaigns. Default sort is most recent upload. Download the Google Sheet (INFLUENCER_DB) as xlsx and import it; rows are merged by TikTok handle. Use Download xlsx to export the currently filtered list.',
   mktInfBtnNewProfile: 'New influencer',
   mktInfBtnImportXlsx: 'Import sheet xlsx',
+  mktInfBtnExportXlsx: 'Download xlsx',
+  mktInfExportEmpty: 'No influencers to download. Change the filters and try again.',
+  mktInfExportFail: 'Could not download the roster.',
   mktInfFormTitleEdit: 'Edit influencer',
   mktInfFieldDisplayName: 'Name / channel',
   mktInfFieldCategories: 'Content type',
@@ -1133,7 +1139,7 @@ export const I18N_MARKETING_HUB_TH: Record<string, string> = {
   helpSum_admin_marketing_influencers:
     'จัดการรายชื่ออินฟลู ลงทะเบียนโพสต์ และดูประวัติโดยเรียงโพสต์ล่าสุดเป็นหลักครับ ผูกแคมเปญเป็นทางเลือก และผูกทีหลังแบบหลายรายการได้ที่แท็บประวัติโพสต์ครับ',
   helpHow_admin_marketing_influencers:
-    '① แท็บรายชื่อ: นำเข้า xlsx หรือเพิ่มจาก URL เรียงตามโพสต์ล่าสุดเป็นค่าเริ่มต้น ค้นหาชื่อ handle ช่องทางติดต่อ ลิงก์ SNS ได้ (เว้นวรรค = ต้องตรงทุกคำ) ครับ\n② แท็บลงทะเบียนโพสต์: เลือกรายชื่อแล้วบันทึกสาขา วันโพสต์ ค่าใช้จ่าย สถานะชำระเงิน เมนู แคมเปญอยู่ด้านล่างฟอร์ม (เว้นว่างได้) รายการด้านล่างแสดงโพสต์ล่าสุดทั้งหมดเป็นค่าเริ่มต้นครับ\n③ แท็บประวัติโพสต์: ค่าเริ่มต้น 90 วันล่าสุด หรือกด「ทั้งช่วง」 ค้นหาใช้เว้นวรรค AND และใช้ทันทีขณะพิมพ์ ติ๊กหลายรายการเพื่อผูกแคมเปญได้ครับ\n④ แท็บผลต่อยอดขาย: เทียบยอดขายเฉลี่ยต่อวันก่อน/หลัง 7·14·30 วัน ยอดขายเพิ่ม และ ROI ครับ',
+    '① แท็บรายชื่อ: นำเข้า xlsx หรือเพิ่มจาก URL เรียงตามโพสต์ล่าสุดเป็นค่าเริ่มต้น ค้นหาชื่อ handle ช่องทางติดต่อ ลิงก์ SNS ได้ (เว้นวรรค = ต้องตรงทุกคำ) กด「ดาวน์โหลด xlsx」เพื่อรับรายการที่กรองและเรียงอยู่ตอนนี้ครับ\n② แท็บลงทะเบียนโพสต์: เลือกรายชื่อแล้วบันทึกสาขา วันโพสต์ ค่าใช้จ่าย สถานะชำระเงิน เมนู แคมเปญอยู่ด้านล่างฟอร์ม (เว้นว่างได้) รายการด้านล่างแสดงโพสต์ล่าสุดทั้งหมดเป็นค่าเริ่มต้นครับ\n③ แท็บประวัติโพสต์: ค่าเริ่มต้น 90 วันล่าสุด หรือกด「ทั้งช่วง」 ค้นหาใช้เว้นวรรค AND และใช้ทันทีขณะพิมพ์ ติ๊กหลายรายการเพื่อผูกแคมเปญได้ครับ\n④ แท็บผลต่อยอดขาย: เทียบยอดขายเฉลี่ยต่อวันก่อน/หลัง 7·14·30 วัน ยอดขายเพิ่ม และ ROI ครับ',
   helpSum_admin_marketing_materials: 'สื่อ ผลิตเสร็จ รับ/ติดตั้งร้าน และของแถมตามแคมเปญ',
   helpHow_admin_marketing_materials:
     '① ลงทะเบียนสื่อและการติดตั้งร้าน\n② แท็บเช็กลิสต์: สำนักงานใหญ่บันทึกวันผลิตเสร็จ ร้านยืนยันรับแล้วติดตั้ง (แนบรูปได้)\n③ แท็บของแถมสำหรับการจัดสรรและสต็อก',
@@ -1361,9 +1367,12 @@ export const I18N_MARKETING_HUB_TH: Record<string, string> = {
   mktInfStatus_no_reply: 'ไม่ตอบ',
   mktInfStatus_unavailable: 'รับงานไม่ได้',
   mktInfProfilesHint:
-    'เก็บรายชื่ออินฟลูแยกจากแคมเปญครับ ค่าเริ่มต้นเรียงตามโพสต์ล่าสุด ดาวน์โหลด Google Sheet (INFLUENCER_DB) เป็น xlsx แล้วนำเข้า ระบบจะรวมรายการซ้ำตาม TikTok handle ครับ',
+    'เก็บรายชื่ออินฟลูแยกจากแคมเปญครับ ค่าเริ่มต้นเรียงตามโพสต์ล่าสุด ดาวน์โหลด Google Sheet (INFLUENCER_DB) เป็น xlsx แล้วนำเข้า ระบบจะรวมรายการซ้ำตาม TikTok handle กด「ดาวน์โหลด xlsx」เพื่อรับรายการที่กรองอยู่ตอนนี้ครับ',
   mktInfBtnNewProfile: 'เพิ่มอินฟลู',
   mktInfBtnImportXlsx: 'นำเข้าไฟล์ xlsx',
+  mktInfBtnExportXlsx: 'ดาวน์โหลด xlsx',
+  mktInfExportEmpty: 'ไม่มีอินฟลูให้ดาวน์โหลดครับ ลองเปลี่ยนตัวกรองแล้วกดใหม่',
+  mktInfExportFail: 'ดาวน์โหลดรายชื่อไม่สำเร็จครับ',
   mktInfFormTitleEdit: 'แก้ไขอินฟลู',
   mktInfFieldDisplayName: 'ชื่อ / ช่อง',
   mktInfFieldCategories: 'ประเภทคอนเทนต์',
