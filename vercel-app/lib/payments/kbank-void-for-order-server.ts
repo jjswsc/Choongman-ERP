@@ -20,7 +20,6 @@ import {
 import { extractKbankGenerateResponseInfo } from '@/lib/pos-terminal-kbank-helpers'
 import { integrationScopeFromAuth } from '@/lib/integration-scope-from-auth'
 import type { JwtPayload } from '@/lib/jwt-auth'
-import { canVoidKbankQrPayment } from '@/lib/permissions'
 import { writePosOrderAuditTrail } from '@/lib/pos-order-audit'
 import { authCanAccessPosStoreWrite } from '@/lib/pos-store-access-server'
 import { supabaseInsert, supabaseSelectFilter, supabaseUpdateByFilter } from '@/lib/supabase-server'
@@ -165,10 +164,6 @@ export async function loadKbankVoidOrderContext(
   if (!Number.isFinite(orderId) || orderId <= 0) {
     return fail(400, 'KBANK_VOID_ORDER_REQUIRED', 'orderId is required.')
   }
-  if (!canVoidKbankQrPayment(String(auth.role || ''))) {
-    return fail(403, 'KBANK_VOID_NEED_MANAGER', 'Manager permission is required to void KBank payments.')
-  }
-
   const orderRows = (await supabaseSelectFilter('pos_orders', `id=eq.${orderId}`, {
     limit: 1,
     select: 'id,order_no,store_code,total,payment_qr,status,linkpos_approval_code,linkpos_trace_no',

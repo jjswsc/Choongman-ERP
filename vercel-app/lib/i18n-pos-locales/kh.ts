@@ -2974,7 +2974,7 @@ export const I18N_POS_KH: Record<string, string> = {
     posFilterMemberPortal: 'Member app',
     posGrabManualDeliveryHint: 'Grab: pick auto-received orders from the delivery list. GF numbers can repeat — check the list before creating a manual order.',
     posKbankAlreadyPaidNoVoid:
-      'The customer already paid. Cancel is not needed — close the bill as usual.\n\nDo not tap Void: Void refunds the customer immediately. Use Void only for a real refund, with manager approval.',
+      'The customer already paid. Cancel is not needed — close the bill as usual.\n\nTo refund the customer, go to Receipts → ✏️ Correct payment split → Void (refund).',
     posOrderListSearchHint: 'Select period, store, and status, then click [Search].',
     posScreenConfigStoreQueryHint: 'Search by store name or code, then click Query to load that store’s settings. Refresh re-reads the current store.',
     posCostMarginDelivery: 'Margin(Delivery)',

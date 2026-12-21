@@ -100,7 +100,7 @@ type KbankStaffMonitorProps = {
   opsLastResult: string
   apiPausedUntilMs: number
   isPilotStore: boolean
-  onFollowupAction: (action: 'inquiry' | 'settlement' | 'cancel' | 'void') => void | Promise<void>
+  onFollowupAction: (action: 'inquiry' | 'settlement' | 'cancel') => void | Promise<void>
   onClearSession: () => void
 }
 
@@ -142,10 +142,6 @@ type ReceiptDialogsProps = {
   itemBarcode: boolean
   printerSettingsRef: RefObject<PosPrinterSettings | null>
   kitchenPromoLineEnrich: PosOrderReceiptLineOptions
-  onPaymentVoidClick: () => void | Promise<void>
-  paymentVoidEnabled: boolean
-  paymentVoidBusy: boolean
-  paymentVoidLabel?: string
 }
 
 export type PosTerminalDialogsProps = {
@@ -611,26 +607,11 @@ export function PosTerminalDialogs({
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-8 text-xs"
+                  className="col-span-2 h-8 text-xs"
                   disabled={km.opsBusy || km.callbackState === 'received'}
                   onClick={() => void km.onFollowupAction('cancel')}
                 >
                   {t('posKbankCancel') || 'Cancel'}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-8 border-rose-300 text-xs text-rose-700"
-                  disabled={km.opsBusy}
-                  title={
-                    !String(km.opsTxnNo || '').trim()
-                      ? t('posKbankVoidNeedsTxnNo') || 'Void runs Inquiry first when txnNo is empty.'
-                      : undefined
-                  }
-                  onClick={() => void km.onFollowupAction('void')}
-                >
-                  {t('posKbankVoid') || 'Void'}
                 </Button>
               </div>
               {km.opsLastResult ? (
@@ -702,10 +683,6 @@ export function PosTerminalDialogs({
         itemBarcode={receipt.itemBarcode && receipt.data?.receiptAutoPrintContext !== 'payment'}
         printerSettingsRef={receipt.printerSettingsRef}
         kitchenPromoLineEnrich={receipt.kitchenPromoLineEnrich}
-        onPaymentVoidClick={() => void receipt.onPaymentVoidClick()}
-        paymentVoidEnabled={receipt.paymentVoidEnabled}
-        paymentVoidBusy={receipt.paymentVoidBusy}
-        paymentVoidLabel={receipt.paymentVoidLabel}
       />
       <DeliveryEditOrderNoDialog
         open={deliveryEditOrderNo.open}

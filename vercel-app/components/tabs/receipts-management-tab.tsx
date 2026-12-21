@@ -51,7 +51,7 @@ import { useT, tr as i18nTr, tOr } from '@/lib/i18n'
 import { translateApiMessage } from '@/lib/translate-api-message'
 import { translateReceiptTableDisplayName } from '@/lib/pos-print-translate'
 import { useOnlineStatus, onSyncComplete } from '@/lib/offline'
-import { canVoidKbankQrPayment, isFranchiseeRole, isOfficeRole, isOfficeStore } from '@/lib/permissions'
+import { isFranchiseeRole, isOfficeRole, isOfficeStore } from '@/lib/permissions'
 import { cn, formatBahtNum, escapeHtml } from '@/lib/utils'
 import {
   ADMIN_BADGE_BASE_CN,
@@ -1791,10 +1791,6 @@ export function ReceiptsManagementTab({ offlineAware = false, readOnly: _readOnl
       await appAlert(t('posKbankVoidNotAllowed') || 'KBank does not allow Void for this payment.')
       return
     }
-    if (!canVoidKbankQrPayment(String(auth?.role || ''))) {
-      await appAlert(t('posKbankVoidNeedManager') || 'A manager must Void this KBank payment.')
-      return
-    }
     setPcKbankVoidBusy(true)
     try {
       const result = await runKbankVoidBoundToOrder({ orderId: payCorrectOrder.id, t })
@@ -2805,19 +2801,16 @@ export function ReceiptsManagementTab({ offlineAware = false, readOnly: _readOnl
                     pcKbankVoidBusy ||
                     pcKbankVoidLoading ||
                     Boolean(pcKbankVoidRefs?.alreadyVoided) ||
-                    pcKbankAllowVoid === 'N' ||
-                    !canVoidKbankQrPayment(String(auth?.role || ''))
+                    pcKbankAllowVoid === 'N'
                   }
                   title={
                     pcKbankVoidRefs?.alreadyVoided
                       ? t('posReceiptPayCorrectKbankVoidAlready') || 'Already voided'
                       : pcKbankAllowVoid === 'N'
                         ? t('posKbankVoidNotAllowed') || 'KBank does not allow Void for this payment.'
-                        : !canVoidKbankQrPayment(String(auth?.role || ''))
-                          ? t('posKbankVoidNeedManager') || 'A manager must Void this KBank payment.'
-                          : !String(pcKbankVoidRefs?.txnNo || '').trim()
-                            ? t('posKbankVoidNeedsTxnNo') || 'Void runs Inquiry first when txnNo is empty.'
-                            : undefined
+                        : !String(pcKbankVoidRefs?.txnNo || '').trim()
+                          ? t('posKbankVoidNeedsTxnNo') || 'Void runs Inquiry first when txnNo is empty.'
+                          : undefined
                   }
                   onClick={() => void handleKbankVoidFromPayCorrect()}
                 >

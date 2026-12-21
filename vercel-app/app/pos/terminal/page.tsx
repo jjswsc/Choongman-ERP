@@ -1,5 +1,5 @@
 'use client'
-import { appAlert, appConfirm, appPrompt } from "@/lib/app-message"
+import { appAlert, appConfirm } from "@/lib/app-message"
 
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type ComponentProps } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -60,7 +60,6 @@ import {
   executeKbankFinalizeCounterOrder,
   executeKbankGenerateQr,
   executeKbankSettlement,
-  executeKbankVoidPayment,
   executeLinkposDisplayQr,
   executeLinkposClearQr,
   executeLinkposPayment,
@@ -89,8 +88,6 @@ import type { CryptoDepositDisplay } from '@/components/pos/pos-crypto-pay-panel
 import { isLinkposCardApiEnabled, shouldSkipLinkposTerminalForCard } from '@/lib/linkpos-card-api-enabled'
 import { shouldSkipKbankApiForQr } from '@/lib/kbank-qr-api-enabled'
 import { isKbankQrEnabledForStore } from '@/lib/kbank-pilot-stores'
-import { runKbankVoidBoundToOrder } from '@/lib/pos-kbank-void-for-order-client'
-import { canVoidKbankQrPayment } from '@/lib/permissions'
 import { mergeQueuedSavePosOrderByLocalOrderNo, savePosOrderWithOffline } from '@/lib/offline'
 import {
   clearPendingEdcClose,
@@ -133,7 +130,6 @@ import { useAuth } from '@/lib/auth-context'
 import { useAppBrandConfig } from '@/components/app-brand-provider'
 import { isLangCode, useLang, type LangCode } from '@/lib/lang-context'
 import { tr, useT } from '@/lib/i18n'
-import { runGuardedKbankQrPanelVoid } from '@/lib/pos-kbank-qr-void-ux'
 import { localizeApiMessage, translateApiMessage } from '@/lib/translate-api-message'
 import type { Order, OrderItem, Table } from '@/lib/pos-types'
 import { getPosCartSessionKey } from '@/lib/pos-cart-session'
@@ -335,8 +331,6 @@ import { normalizePosPaymentTender } from '@/lib/pos-payment-tender-normalize'
 import {
   extractKbankQrResponseMeta,
   extractKbankPaymentTxnNo,
-  extractKbankQrSessionTxnNo,
-  formatKbankVoidInquiryFailureMessage,
   isKbankCreditCardQrUnavailableError,
   isKbankPaymentTxnNo,
   isKbankPaymentAttemptApproved,
@@ -351,8 +345,6 @@ import {
   KBANK_THAI_QR_INQUIRY_POLL_FIRST_MS,
   KBANK_THAI_QR_INQUIRY_POLL_INTERVAL_MS,
   resolveKbankInquiryTxnNoForRequest,
-  resolveKbankQrPanelVoidAmount,
-  resolveKbankVoidTxnNoForRequest,
   resolveKbankCreditCardBrandLabels,
   resolveKbankDisplayQrTypeDetails,
   type KbankDisplayQrTypeSource,
@@ -1345,8 +1337,6 @@ export default function PosTerminalPage() {
   const [kbankSentQrTypeCode, setKbankSentQrTypeCode] = useState('')
   const [kbankGenerateAuditText, setKbankGenerateAuditText] = useState('')
   const [kbankOpsBusy, setKbankOpsBusy] = useState(false)
-  const [kbankVoidForOrderBusy, setKbankVoidForOrderBusy] = useState(false)
-  const kbankVoidForOrderBusyRef = useRef(false)
   const [kbankOpsTxnUid, setKbankOpsTxnUid] = useState('')
   const kbankOpsTxnUidRef = useRef('')
   const [kbankOpsOrigTxnUid, setKbankOpsOrigTxnUid] = useState('')
@@ -1357,7 +1347,7 @@ export default function PosTerminalPage() {
   const [kbankCallbackState, setKbankCallbackState] = useState<
     'idle' | 'waiting' | 'received' | 'failed' | 'timeout'
   >('idle')
-  /** After paid: keep ids for Void even if staff closes the QR panel (receipt Void). Cleared on new Generate / Void success. */
+  /** Last paid QR txn — Cancel on it is refused (refunds go through Receipts → Void). Cleared on new Generate. */
   const [kbankPaidVoidSnapshot, setKbankPaidVoidSnapshot] = useState<{
     partnerTxnUid: string
     txnNo: string
@@ -3881,15 +3871,17 @@ export default function PosTerminalPage() {
     if (live) return live
     return String(demoKbankQrPayload || '').trim()
   }, [liveKbankQrPayload, demoKbankQrPayload])
-  /** QR 이미지 없이 txnUid만 남은 경우(취소 후 Inquiry 등)에도 직원 모니터 표시 */
-  const showKbankStaffMonitor = useMemo(
-    () =>
-      Boolean(
-        String(effectiveStaffKbankQrPayload || '').trim() ||
-          (!isPosDemo && isKbankPilotStore && String(kbankOpsTxnUid || '').trim())
-      ),
-    [effectiveStaffKbankQrPayload, isPosDemo, isKbankPilotStore, kbankOpsTxnUid]
-  )
+  /**
+   * QR 이미지 없이 txnUid만 남은 경우(취소 후 Inquiry 등)에도 직원 모니터 표시.
+   * 결제 승인되면 자동으로 숨긴다 — 열린 패널에서 다른 테이블 작업 중 오터치 방지(환불은 영수증 화면에서만).
+   */
+  const showKbankStaffMonitor = useMemo(() => {
+    if (!isPosDemo && kbankCallbackState === 'received') return false
+    return Boolean(
+      String(effectiveStaffKbankQrPayload || '').trim() ||
+        (!isPosDemo && isKbankPilotStore && String(kbankOpsTxnUid || '').trim())
+    )
+  }, [effectiveStaffKbankQrPayload, isPosDemo, isKbankPilotStore, kbankOpsTxnUid, kbankCallbackState])
   const effectiveStaffKbankQrAmount = useMemo(() => {
     const live = String(liveKbankQrPayload || '').trim()
     if (live && liveKbankQrAmount > 0) return liveKbankQrAmount
@@ -8007,39 +7999,20 @@ export default function PosTerminalPage() {
   )
 
   const runKbankFollowupAction = useCallback(
-    async (action: 'inquiry' | 'cancel' | 'void' | 'settlement') => {
+    async (action: 'inquiry' | 'cancel' | 'settlement') => {
       if (!currentStoreId) {
         await appAlert(t('posStoreRequired') || '매장 정보가 필요합니다.')
         return
       }
       const snap = kbankPaidVoidSnapshot
-      const partnerTxnUid = String(
-        (action === 'void' ? kbankOpsTxnUid || snap?.partnerTxnUid : kbankOpsTxnUid) || ''
-      ).trim()
+      const partnerTxnUid = String(kbankOpsTxnUid || '').trim()
       if (!partnerTxnUid) {
         await appAlert(t('posKbankGenerateFirstAlert') || 'Please run QR Generate first.')
         return
       }
       const origPartnerTxnUid = kbankOrigPartnerTxnUidForFollowup(partnerTxnUid)
-      const terminalId = String(
-        (action === 'void' ? kbankOpsTerminalId || snap?.terminalId : kbankOpsTerminalId) || ''
-      ).trim()
-      const txnNoRaw = String(
-        (action === 'void' ? kbankOpsTxnNo || snap?.txnNo : kbankOpsTxnNo) || ''
-      ).trim()
-      const followupQrType =
-        action === 'void' && !String(kbankOpsTxnUid || '').trim() && snap?.qrType
-          ? snap.qrType
-          : liveKbankQrType
-      const followupAmount =
-        action === 'void'
-          ? resolveKbankQrPanelVoidAmount({
-              snapshotAmount: snap?.amount,
-              snapshotPartnerTxnUid: snap?.partnerTxnUid,
-              activePartnerTxnUid: String(kbankOpsTxnUid || '').trim(),
-              liveQrAmount: liveKbankQrAmount,
-            })
-          : Math.max(0, Number(liveKbankQrAmount || 0))
+      const terminalId = String(kbankOpsTerminalId || '').trim()
+      const txnNoRaw = String(kbankOpsTxnNo || '').trim()
       const txnAlreadyPaid =
         kbankCallbackState === 'received' ||
         Boolean(snap && snap.partnerTxnUid === partnerTxnUid) ||
@@ -8048,16 +8021,12 @@ export default function PosTerminalPage() {
       if (txnAlreadyPaid && action === 'cancel') {
         await appAlert(
           t('posKbankAlreadyPaidNoVoid') ||
-            'The customer already paid. Cancel is not needed — close the bill as usual. Do not tap Void unless you are refunding the customer.'
+            'The customer already paid. Cancel is not needed — close the bill as usual. To refund, use Receipts → Edit payment → Void.'
         )
         return
       }
-      if (action === 'void' && !canVoidKbankQrPayment(String(auth?.role || ''))) {
-        await appAlert(t('posKbankVoidNeedManager') || 'A manager must Void this KBank payment.')
-        return
-      }
       const inquiryTxnNo = resolveKbankInquiryTxnNoForRequest(txnNoRaw, {
-        qrType: followupQrType,
+        qrType: liveKbankQrType,
       })
       if (!(await alertIfKbankApiPaused(action))) return
       if (action === 'inquiry') {
@@ -8177,130 +8146,6 @@ export default function PosTerminalPage() {
           setKbankOpsLastResult(`[CANCEL] ${JSON.stringify(out)}`)
           return
         }
-        if (action === 'void') {
-          let voidTxnNo = resolveKbankVoidTxnNoForRequest(txnNoRaw, { qrType: followupQrType }) || ''
-          if (!voidTxnNo) {
-            kbankInquiryLastAtRef.current = Date.now()
-            const inq = await executeKbankCheckStatus({
-              storeCode: currentStoreId,
-              partnerTransactionId: partnerTxnUid,
-              originalTransactionId: origPartnerTxnUid,
-              terminalId: terminalId || undefined,
-              payload: {
-                origPartnerTxnUid,
-                qrType: followupQrType,
-                ...(terminalId ? { terminalId } : {}),
-              },
-            })
-            if (inq.success) {
-              const inqData = (inq.data || {}) as Record<string, unknown>
-              voidTxnNo =
-                resolveKbankVoidTxnNoForRequest(extractKbankPaymentTxnNo(inqData), {
-                  qrType: followupQrType,
-                }) ||
-                resolveKbankVoidTxnNoForRequest(extractKbankQrSessionTxnNo(inqData), {
-                  qrType: followupQrType,
-                }) ||
-                ''
-              if (voidTxnNo) {
-                setKbankOpsTxnNo(voidTxnNo)
-                setKbankPaidVoidSnapshot((prev) =>
-                  prev && prev.partnerTxnUid === partnerTxnUid
-                    ? { ...prev, txnNo: voidTxnNo }
-                    : prev
-                )
-              }
-            }
-            if (!voidTxnNo) {
-              const fallback =
-                t('posKbankVoidInquiryFailed') ||
-                'Could not obtain txnNo from Inquiry. Check KBank response below.'
-              const inqErr = formatKbankVoidInquiryFailureMessage({ fallback, inquiry: inq })
-              const rateLimited = noteKbankRateLimitResponse(
-                String(inq.statusMessage || inq.message || inqErr)
-              )
-              await appAlert(
-                rateLimited
-                  ? String(t('posKbankRateLimitAlert') || inqErr)
-                      .replace('{minutes}', String(Math.ceil(KBANK_RATE_LIMIT_BACKOFF_MS / 60_000)))
-                      .replace('{label}', kbankActionLabel('Inquiry')) || inqErr
-                  : inqErr
-              )
-              setKbankOpsLastResult(`[VOID-INQUIRY] ${JSON.stringify(inq)}`)
-              return
-            }
-          }
-          const voidPartnerTxnUid = `VOD${Date.now()}${Math.random().toString(36).slice(2, 8)}`.slice(0, 32)
-          const guarded = await runGuardedKbankQrPanelVoid({
-            t,
-            amount: followupAmount,
-            confirm: appConfirm,
-            prompt: (message) => appPrompt(message),
-            alert: appAlert,
-            request: () =>
-              executeKbankVoidPayment({
-                storeCode: currentStoreId,
-                origPartnerTxnUid,
-                originalTransactionId: origPartnerTxnUid,
-                partnerTxnUid: voidPartnerTxnUid,
-                terminalId: terminalId || undefined,
-                txnNo: voidTxnNo || undefined,
-                amount: followupAmount > 0 ? followupAmount : undefined,
-                payload: {
-                  partnerTxnUid: voidPartnerTxnUid,
-                  origPartnerTxnUid,
-                  ...(followupQrType ? { qrType: followupQrType } : {}),
-                  ...(terminalId ? { terminalId } : {}),
-                  ...(voidTxnNo ? { txnNo: voidTxnNo } : {}),
-                },
-              }),
-          })
-          if (guarded.outcome === 'cancelled') return
-          if (guarded.outcome === 'uncertain') {
-            setKbankOpsLastResult(`[VOID-ERROR] ${guarded.detail}`)
-            await appAlert(guarded.message)
-            return
-          }
-          const out = guarded.result
-          if (out.success) {
-            const d = (out.data || {}) as Record<string, unknown>
-            const nextTxnNo = extractKbankPaymentTxnNo(d).slice(0, 20) || voidTxnNo
-            if (nextTxnNo) setKbankOpsTxnNo(nextTxnNo)
-            purgeKbankPendingFinalize(origPartnerTxnUid || partnerTxnUid)
-            clearKbankQrFromLinkpos()
-            setLiveKbankQrPayload('')
-            setKbankCallbackState('failed')
-            setKbankPaidVoidSnapshot(null)
-            openKbankOutcomeModal(
-              {
-                kind: 'voided',
-                amount: followupAmount,
-                refId: origPartnerTxnUid || partnerTxnUid,
-                paymentMethod: followupQrType === 'CREDIT_CARD' ? 'Credit Card QR' : 'PromptPay QR',
-                approvalCode: nextTxnNo || voidTxnNo || undefined,
-                timeLabel: formatPosDateTimeMedium(new Date(), lang),
-              },
-              `void:${origPartnerTxnUid || partnerTxnUid}:${voidPartnerTxnUid}`
-            )
-          } else {
-            const voidErr = String(
-              out.statusMessage ||
-                out.message ||
-                t('posKbankVoidFailedAlert') ||
-                'Void payment failed. Check KBank response in the panel below.'
-            ).trim()
-            const rateLimited = noteKbankRateLimitResponse(voidErr)
-            await appAlert(
-              rateLimited
-                ? String(t('posKbankRateLimitAlert') || voidErr)
-                    .replace('{minutes}', String(Math.ceil(KBANK_RATE_LIMIT_BACKOFF_MS / 60_000)))
-                    .replace('{label}', kbankActionLabel('Void')) || voidErr
-                : voidErr
-            )
-          }
-          setKbankOpsLastResult(`[VOID] ${JSON.stringify(out)}`)
-          return
-        }
         if (liveKbankQrType === 'CREDIT_CARD') {
           await appAlert(
             t('posKbankSettlementThaiQrOnlyAlert') ||
@@ -8358,19 +8203,6 @@ export default function PosTerminalPage() {
     ]
   )
 
-  const handleReceiptKbankVoid = useCallback(async () => {
-    const orderId = Number(receiptData?.serverOrderId || 0)
-    if (kbankVoidForOrderBusyRef.current) return
-    kbankVoidForOrderBusyRef.current = true
-    setKbankVoidForOrderBusy(true)
-    try {
-      await runKbankVoidBoundToOrder({ orderId, t })
-    } finally {
-      kbankVoidForOrderBusyRef.current = false
-      setKbankVoidForOrderBusy(false)
-    }
-  }, [receiptData?.serverOrderId, t])
-
   const applyKbankManualMemoTag = useCallback(
     (
       memo: string | null | undefined,
@@ -8411,6 +8243,8 @@ export default function PosTerminalPage() {
     if (kbankCallbackState === 'idle') {
       setKbankCallbackState('waiting')
     }
+    // Panel is hidden once paid, so nobody taps Close — stop polling instead of running until the next QR.
+    if (kbankCallbackState === 'received') return
     let cancelled = false
     const applyCallbackAttempt = async () => {
       const businessDate = getPosBusinessDateStr()
@@ -13632,15 +13466,6 @@ export default function PosTerminalPage() {
           itemBarcode,
           printerSettingsRef: posPrinterSettingsRef,
           kitchenPromoLineEnrich: posReceiptLineOpts,
-          onPaymentVoidClick: () => void handleReceiptKbankVoid(),
-          paymentVoidEnabled: Boolean(
-            isKbankPilotStore &&
-              receiptData?.receiptAutoPrintContext === 'payment' &&
-              Number(receiptData?.serverOrderId || 0) > 0 &&
-              Number(receiptData?.paymentQr || 0) > 0.005 &&
-              canVoidKbankQrPayment(String(auth?.role || ''))
-          ),
-          paymentVoidBusy: kbankVoidForOrderBusy,
         }}
         deliveryEditOrderNo={{
           open: deliveryEditOrderNoOpen,

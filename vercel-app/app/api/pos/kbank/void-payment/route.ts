@@ -41,7 +41,8 @@ export async function OPTIONS() {
 export async function POST(req: NextRequest) {
   const authResult = await requireAuth(req, 'any')
   if (authResult.errorResponse) return withCorsHeaders(authResult.errorResponse)
-  // Void refunds the customer — same manager gate as the bill-bound Void.
+  // Unbound QR-panel Void (no bill picked). Staff refunds go through the bill-bound void-for-order route;
+  // this stays manager-only so POS tabs still running the old panel button cannot refund from it.
   if (!canVoidKbankQrPayment(String(authResult.auth.role || ''))) {
     return withCorsHeaders(
       NextResponse.json(

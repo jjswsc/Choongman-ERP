@@ -2189,7 +2189,7 @@ export const I18N_POS_KO: Record<string, string> = {
     posKbankTimeoutInquiryHint:
       '10분 동안 결제 확인이 오지 않았습니다. 「조회」를 눌러 고객이 결제했는지 확인하세요.',
     posKbankAlreadyPaidNoVoid:
-      '고객이 이미 결제했습니다. Cancel할 필요 없이 빌을 평소대로 마감하세요.\n\nVoid는 누르지 마세요 — Void는 고객에게 즉시 환불됩니다. 실제 환불할 때만 매니저 승인 후 사용하세요.',
+      '고객이 이미 결제했습니다. Cancel할 필요 없이 빌을 평소대로 마감하세요.\n\n실제로 환불해야 하면 영수증 관리 → ✏️ 결제 수단 정정 → 환불 (Void)에서 하세요.',
     posKbankCancelBlockedPaid:
       '고객이 이 QR을 이미 결제해서 취소하지 않았습니다. 결제는 기록됐으니 빌을 평소대로 마감하세요. Void는 누르지 마세요.',
     posKbankVoidTypeAmountPrompt:

@@ -2197,7 +2197,7 @@ export const I18N_POS_EN: Record<string, string> = {
     posKbankTimeoutInquiryHint:
       'No payment confirmation after 10 minutes. Tap Inquiry to check whether the customer paid.',
     posKbankAlreadyPaidNoVoid:
-      'The customer already paid. Cancel is not needed — close the bill as usual.\n\nDo not tap Void: Void refunds the customer immediately. Use Void only for a real refund, with manager approval.',
+      'The customer already paid. Cancel is not needed — close the bill as usual.\n\nTo refund the customer, go to Receipts → ✏️ Correct payment split → Void (refund).',
     posKbankCancelBlockedPaid:
       'The customer already paid this QR, so it was not cancelled. Payment is recorded — close the bill as usual. Do not tap Void.',
     posKbankVoidTypeAmountPrompt:

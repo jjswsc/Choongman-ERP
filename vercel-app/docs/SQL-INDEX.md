@@ -74,7 +74,7 @@
 
 - `sql/` 최상위: **967**개 · 접두어 그룹 **109**개
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
-- `sql/archive/` (진단 전용 등 보관): **79**개
+- `sql/archive/` (진단 전용 등 보관): **85**개
 
 <details><summary><code>pos_*</code> (245)</summary>
 
@@ -1737,7 +1737,7 @@
 
 </details>
 
-<details><summary><code>archive/</code> (79)</summary>
+<details><summary><code>archive/</code> (85)</summary>
 
 - [`archive/diagnose/diagnose_abc_company_login_pos_menus.sql`](../sql/archive/diagnose/diagnose_abc_company_login_pos_menus.sql)
 - [`archive/diagnose/diagnose_attendance_qr_mode_01_settings.sql`](../sql/archive/diagnose/diagnose_attendance_qr_mode_01_settings.sql)
@@ -1770,6 +1770,12 @@
 - [`archive/diagnose/diagnose_hq_like_receivable_pepsi_office_03_bank_2824.sql`](../sql/archive/diagnose/diagnose_hq_like_receivable_pepsi_office_03_bank_2824.sql)
 - [`archive/diagnose/diagnose_hq_like_receivable_pepsi_office_04_erp_stores.sql`](../sql/archive/diagnose/diagnose_hq_like_receivable_pepsi_office_04_erp_stores.sql)
 - [`archive/diagnose/diagnose_hq_like_receivable_pepsi_office_05_po89_lines.sql`](../sql/archive/diagnose/diagnose_hq_like_receivable_pepsi_office_05_po89_lines.sql)
+- [`archive/diagnose/diagnose_kbank_qr_refund_20261221_01_cancel_void.sql`](../sql/archive/diagnose/diagnose_kbank_qr_refund_20261221_01_cancel_void.sql)
+- [`archive/diagnose/diagnose_kbank_qr_refund_20261221_02_bank_cancel_expire.sql`](../sql/archive/diagnose/diagnose_kbank_qr_refund_20261221_02_bank_cancel_expire.sql)
+- [`archive/diagnose/diagnose_kbank_qr_refund_20261221_03_regenerated_orders.sql`](../sql/archive/diagnose/diagnose_kbank_qr_refund_20261221_03_regenerated_orders.sql)
+- [`archive/diagnose/diagnose_kbank_qr_refund_20261221_04_void_amounts.sql`](../sql/archive/diagnose/diagnose_kbank_qr_refund_20261221_04_void_amounts.sql)
+- [`archive/diagnose/diagnose_kbank_qr_refund_20261221_05_bill_audit.sql`](../sql/archive/diagnose/diagnose_kbank_qr_refund_20261221_05_bill_audit.sql)
+- [`archive/diagnose/diagnose_kbank_qr_refund_20261221_06_void_window_timeline.sql`](../sql/archive/diagnose/diagnose_kbank_qr_refund_20261221_06_void_window_timeline.sql)
 - [`archive/diagnose/diagnose_kimchi_soup_with_rice_cost.sql`](../sql/archive/diagnose/diagnose_kimchi_soup_with_rice_cost.sql)
 - [`archive/diagnose/diagnose_loan_deposit_posted_as_revenue.sql`](../sql/archive/diagnose/diagnose_loan_deposit_posted_as_revenue.sql)
 - [`archive/diagnose/diagnose_lucky_day_discount_01_summary.sql`](../sql/archive/diagnose/diagnose_lucky_day_discount_01_summary.sql)
