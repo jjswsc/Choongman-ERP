@@ -5,7 +5,9 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import {
   Bot,
+  Check,
   ClipboardList,
+  Database,
   FileText,
   Gauge,
   Loader2,
@@ -109,12 +111,16 @@ function parseTab(raw: string | null): AiCenterTab {
   return "qa"
 }
 
-function buildSuggestedPrompts(t: (k: string) => string, isOffice: boolean): string[] {
+function buildSuggestedPrompts(t: (k: string) => string, isOffice: boolean, store: string): string[] {
+  const storeName = store && store !== AI_CENTER_ALL_STORE ? store : ""
+  const fill = (s: string) =>
+    (storeName ? s.replace(/\{\{store\}\}/g, storeName) : s.replace(/\{\{store\}\}\s*/g, "")).trim()
   const base = [
+    t("aiCenterSuggestKitchenTime"),
     t("aiCenterSuggestSalesRatio"),
     t("aiCenterSuggestStaffing"),
     t("aiCenterSuggestWeather"),
-  ]
+  ].map(fill)
   if (isOffice) base.unshift(t("aiCenterSuggestMultiStore"))
   return base
 }
@@ -167,6 +173,7 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
   const [askLoading, setAskLoading] = React.useState(false)
   const [askRes, setAskRes] = React.useState<AiAskResponse | null>(null)
   const [streamingAnswer, setStreamingAnswer] = React.useState("")
+  const [toolSteps, setToolSteps] = React.useState<{ name: string; label: string; done: boolean }[]>([])
   const [askError, setAskError] = React.useState("")
 
   const [actionType, setActionType] = React.useState<AiActionType>("create_notice_draft")
@@ -206,8 +213,8 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
 
   const opsStoreFilter = canSelectCrossStore ? store : auth?.store || AI_CENTER_ALL_STORE
   const suggestedPrompts = React.useMemo(
-    () => buildSuggestedPrompts(t, canSelectCrossStore),
-    [t, canSelectCrossStore]
+    () => buildSuggestedPrompts(t, canSelectCrossStore, store),
+    [t, canSelectCrossStore, store]
   )
 
   React.useEffect(() => {
@@ -344,14 +351,29 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
     setAskError("")
     setAskRes(null)
     setStreamingAnswer("")
+    setToolSteps([])
     const payload = { query, intent, store, lang, dateRange: { start, end } }
     try {
       if (useStream) {
         let metaPartial: Partial<AiAskResponse> = {}
+        const citationAcc: AiAskResponse["citations"] = []
         let answerAcc = ""
         await askAiCenterStream(payload, {
           onMeta: (m) => {
-            metaPartial = m
+            metaPartial = { ...metaPartial, ...m }
+          },
+          onTool: ({ name, label, status }) => {
+            setToolSteps((prev) => {
+              if (status === "start") return [...prev, { name, label, done: false }]
+              const idx = prev.findIndex((s) => s.name === name && !s.done)
+              if (idx < 0) return prev
+              const next = [...prev]
+              next[idx] = { ...next[idx], done: true }
+              return next
+            })
+          },
+          onCitations: (list) => {
+            citationAcc.push(...list)
           },
           onDelta: (text) => {
             answerAcc += text
@@ -361,7 +383,7 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
             const finalAnswer = answerAcc
             setAskRes({
               answer: finalAnswer,
-              citations: metaPartial.citations || [],
+              citations: [...(metaPartial.citations || []), ...citationAcc],
               meta: metaPartial.meta,
               externalSummary: metaPartial.externalSummary,
               storeOpsMetrics: metaPartial.storeOpsMetrics,
@@ -672,6 +694,30 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
             </div>
 
             {askError ? <p className="text-sm text-red-600">{askError}</p> : null}
+
+            {toolSteps.length > 0 ? (
+              <div className="rounded-lg border bg-background p-3">
+                <p className="mb-2 flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                  <Database className="h-3.5 w-3.5" />
+                  {t("aiCenterToolSteps")}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {toolSteps.map((s, i) => (
+                    <span
+                      key={`${s.name}-${i}`}
+                      className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs"
+                    >
+                      {s.done ? (
+                        <Check className="h-3 w-3 text-emerald-600" />
+                      ) : (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      )}
+                      {s.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             {(displayAnswer || askRes) && (
               <div className="space-y-3 rounded-xl border bg-muted/15 p-4">

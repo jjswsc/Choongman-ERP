@@ -313,6 +313,8 @@ export async function getAiDrafts(
 export type AiAskStreamHandlers = {
   onMeta?: (payload: Partial<AiAskResponse>) => void
   onDelta?: (text: string) => void
+  onTool?: (payload: { name: string; label: string; status: "start" | "done" }) => void
+  onCitations?: (citations: AiCitation[]) => void
   onDone?: (payload: { model?: string | null; usage?: AiAskResponse["usage"] }) => void
   onError?: (message: string) => void
 }
@@ -376,7 +378,15 @@ export async function askAiCenterStream(payload: AiAskRequest, handlers: AiAskSt
         const type = String(json.type || "")
         if (type === "meta") handlers.onMeta?.(json as Partial<AiAskResponse>)
         else if (type === "delta") handlers.onDelta?.(String(json.text || ""))
-        else if (type === "done") {
+        else if (type === "tool") {
+          handlers.onTool?.({
+            name: String(json.name || ""),
+            label: String(json.label || json.name || ""),
+            status: json.status === "done" ? "done" : "start",
+          })
+        } else if (type === "citations") {
+          handlers.onCitations?.(Array.isArray(json.citations) ? (json.citations as AiCitation[]) : [])
+        } else if (type === "done") {
           handlers.onDone?.({
             model: json.model == null ? null : String(json.model),
             usage: json.usage as AiAskResponse["usage"],

@@ -2,15 +2,17 @@ import { NextRequest, NextResponse } from "next/server"
 import { requireAiAccess } from "@/lib/ai/auth"
 import { aiRateLimit } from "@/lib/ai/rate-limit"
 import { retrieveKnowledgeContext } from "@/lib/ai/knowledge"
-import { runChatCompletion } from "@/lib/ai/llm"
+import type { LlmResult } from "@/lib/ai/llm"
 import { logAiUsage } from "@/lib/ai/audit"
 import { getExternalContextSummary } from "@/lib/ai/external-context"
 import { buildStaffingInsight, isStaffingQuestion } from "@/lib/ai/staffing-advisor"
-import { buildStoreOpsInsight, isStoreOpsQuestion } from "@/lib/ai/store-ops-advisor"
+import { buildStoreOpsInsight, isStoreOpsQuestion, type StoreOpsInsight } from "@/lib/ai/store-ops-advisor"
 import { applyAiDateRangePolicy, buildAiDataPolicy } from "@/lib/ai/policy"
 import { isAiRouteError } from "@/lib/ai/errors"
-import { buildAiIntentGuide, buildAiSystemPrompt, resolveAiResponseLanguage } from "@/lib/ai/llm-locale"
-import type { AiIntent } from "@/lib/ai/types"
+import { runErpAsk } from "@/lib/ai/erp-ask"
+import type { AiCitation, AiIntent } from "@/lib/ai/types"
+
+export const maxDuration = 60
 
 function parseIntent(raw: unknown): AiIntent {
   const v = String(raw || "").trim()
@@ -121,69 +123,64 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "query is required", code: "AI_QUERY_REQUIRED" }, { status: 400, headers })
   }
 
-  const { chunks, citations } = await retrieveKnowledgeContext(query, access.scoped, 6)
-  const staffing = isStaffingQuestion(query)
-    ? await buildStaffingInsight({
-        scoped: access.scoped,
-        requestedStore: store,
-      })
-    : null
-  const storeOps = isStoreOpsQuestion(query)
-    ? await buildStoreOpsInsight({
-        scoped: access.scoped,
-        requestedStore: store,
-        start,
-        end,
-        tenantId: access.scoped.auth.tenantId,
-      })
-    : null
-  const external = await getExternalContextSummary({
-    scoped: access.scoped,
-    store,
-    start: start || undefined,
-    end: end || undefined,
-    limit: 21,
-  })
-  const contextBlock = chunks
-    .map((c, idx) => `[${idx + 1}] ${c.title}\nsource=${c.source}, updatedAt=${c.updatedAt || "-"}\n${c.content.slice(0, 1200)}`)
-    .join("\n\n")
-  const staffingBlock = staffing?.hasData
-    ? `인력 분석 요약: ${staffing.summary}\n${(staffing.lines || []).map((l) => `- ${l}`).join("\n")}`
-    : ""
-  const storeOpsBlock = storeOps?.hasData
-    ? `매출·매입 분석 요약: ${storeOps.summary}\n${(storeOps.lines || []).map((l) => `- ${l}`).join("\n")}`
-    : ""
-
-  const responseLang = resolveAiResponseLanguage(lang)
-  const intentGuide = buildAiIntentGuide(intent, responseLang)
-  const systemPrompt = buildAiSystemPrompt(lang)
-
   try {
-    const llm = await runChatCompletion(
-      [
-        { role: "system", content: systemPrompt },
-        {
-          role: "user",
-          content:
-            `의도: ${intent}\n지침: ${intentGuide}\n` +
-            `사용자 스코프: role=${access.scoped.role}, store=${access.scoped.store}\n` +
-            `요청 매장: ${requestedStore}\n` +
-            `정책 적용 매장: ${store}${policy.isStoreCoerced ? " (권한 정책으로 보정됨)" : ""}\n` +
-            `기간: ${start || "-"} ~ ${end || "-"} (Asia/Bangkok 기준)\n` +
-            `기간 정책: 최대 ${policy.maxDateRangeDays}일${ranged.isClamped ? " (요청 기간 보정됨)" : ""}\n` +
-            `외부환경 요약: ${external.summaryText}\n` +
-            `${staffingBlock ? `${staffingBlock}\n` : ""}` +
-            `${storeOpsBlock ? `${storeOpsBlock}\n` : ""}` +
-            `질문: ${query}\n\n` +
-            `참조 컨텍스트:\n${contextBlock || "(없음)"}\n\n` +
-            `외부환경 상세(JSON):\n${JSON.stringify(external.signals.slice(0, 14))}`,
-        },
-      ],
-      { temperature: 0.2, maxTokens: 1200 }
-    )
+    let llmText = ""
+    let llmModel: string | null = null
+    let llmUsage: LlmResult["usage"] = null
+    let toolNames: string[] = []
+    const toolCitations: AiCitation[] = []
+    let toolStoreOps: StoreOpsInsight | null = null
+    for await (const ev of runErpAsk({
+      scoped: access.scoped,
+      query,
+      intent,
+      lang,
+      requestedStore,
+      requestedStart,
+      requestedEnd,
+    })) {
+      if (ev.type === "delta") llmText += ev.text
+      else if (ev.type === "citations") toolCitations.push(...ev.citations)
+      else if (ev.type === "store_ops") toolStoreOps = ev.insight
+      else if (ev.type === "done") {
+        llmModel = ev.model
+        llmUsage = ev.usage
+        toolNames = ev.toolNames
+      }
+    }
+    llmText = llmText.trim()
+
+    const useFallback = !llmText
+    const [knowledge, staffing, keywordStoreOps, external] = await Promise.all([
+      useFallback ? retrieveKnowledgeContext(query, access.scoped, 6) : Promise.resolve({ chunks: [], citations: [] }),
+      useFallback && isStaffingQuestion(query)
+        ? buildStaffingInsight({ scoped: access.scoped, requestedStore: store })
+        : Promise.resolve(null),
+      useFallback && isStoreOpsQuestion(query)
+        ? buildStoreOpsInsight({
+            scoped: access.scoped,
+            requestedStore: store,
+            start,
+            end,
+            tenantId: access.scoped.auth.tenantId,
+          })
+        : Promise.resolve(null),
+      getExternalContextSummary({
+        scoped: access.scoped,
+        store,
+        start: start || undefined,
+        end: end || undefined,
+        limit: 21,
+      }),
+    ])
+    const citations = useFallback ? knowledge.citations : toolCitations
+    const storeOps = toolStoreOps ?? keywordStoreOps
+    const contextBlock = knowledge.chunks
+      .map((c, idx) => `[${idx + 1}] ${c.title}\nsource=${c.source}\n${c.content.slice(0, 1200)}`)
+      .join("\n\n")
 
     const answer =
-      llm.text ||
+      llmText ||
       buildRuleBasedAnswer({
         intent,
         query,
@@ -195,6 +192,7 @@ export async function POST(req: NextRequest) {
         storeOpsSummary: storeOps?.hasData ? storeOps.summary : undefined,
         storeOpsLines: storeOps?.hasData ? storeOps.lines : undefined,
       })
+    const llm = { model: llmModel, usage: llmUsage }
 
     const plan =
       intent === "ops_recommend"
@@ -224,7 +222,7 @@ export async function POST(req: NextRequest) {
       totalTokens: llm.usage?.totalTokens,
       success: true,
       latencyMs: Date.now() - startedAt,
-      note: `intent=${intent},tier=${policy.roleTier},storeScope=${policy.storeScope},store=${store}`,
+      note: `intent=${intent},tier=${policy.roleTier},storeScope=${policy.storeScope},store=${store},tools=${toolNames.join("|") || "-"}`,
     })
 
     return NextResponse.json(
@@ -263,7 +261,7 @@ export async function POST(req: NextRequest) {
                 },
               ]
             : []),
-          ...(storeOps?.hasData
+          ...(useFallback && storeOps?.hasData
             ? [
                 {
                   id: "store-ops-sales",

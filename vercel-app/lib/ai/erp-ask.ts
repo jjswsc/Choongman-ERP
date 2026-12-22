@@ -1,0 +1,187 @@
+import "server-only"
+
+import { getBangkokDateTimeString } from "@/lib/bangkok-time"
+import { resolveSaasTenantScope } from "@/lib/saas-tenant-scope"
+import { streamChatCompletionWithTools, type LlmResult, type ToolChatMessage } from "@/lib/ai/llm"
+import { applyAiDateRangePolicy, buildAiDataPolicy, type AiDataPolicy } from "@/lib/ai/policy"
+import { buildAiIntentGuide, buildAiSystemPrompt, resolveAiResponseLanguage } from "@/lib/ai/llm-locale"
+import {
+  erpToolLabel,
+  erpToolsForPolicy,
+  executeErpTool,
+  loadErpStoreDirectory,
+  type ErpStoreEntry,
+  type ErpToolContext,
+} from "@/lib/ai/erp-tools"
+import type { StoreOpsInsight } from "@/lib/ai/store-ops-advisor"
+import type { AiCitation, AiIntent, AiScopedAuth } from "@/lib/ai/types"
+
+const MAX_TOOL_ROUNDS = 4
+const MAX_STORES_IN_PROMPT = 80
+
+export type ErpAskMeta = {
+  requestedStore: string
+  resolvedStore: string
+  isStoreCoerced: boolean
+  storeScope: AiDataPolicy["storeScope"]
+  requestedStart: string
+  requestedEnd: string
+  resolvedStart: string
+  resolvedEnd: string
+  maxDateRangeDays: number
+  isDateRangeClamped: boolean
+}
+
+export type ErpAskEvent =
+  | { type: "meta"; meta: ErpAskMeta; policy: AiDataPolicy }
+  | { type: "tool"; name: string; label: string; status: "start" | "done" }
+  | { type: "citations"; citations: AiCitation[] }
+  | { type: "store_ops"; insight: StoreOpsInsight }
+  | { type: "delta"; text: string }
+  | { type: "done"; model: string | null; usage: LlmResult["usage"]; toolNames: string[] }
+
+export type ErpAskInput = {
+  scoped: AiScopedAuth
+  query: string
+  intent: AiIntent
+  lang: string
+  requestedStore: string
+  requestedStart: string
+  requestedEnd: string
+}
+
+const WEEKDAY_KO = ["일", "월", "화", "수", "목", "금", "토"]
+
+function formatStoreDirectory(stores: ErpStoreEntry[]): string {
+  if (!stores.length) return "(매장 목록 없음)"
+  const lines = stores
+    .slice(0, MAX_STORES_IN_PROMPT)
+    .map((s) => `- ${s.code}${s.names.length ? `: ${s.names.filter((n) => n !== s.code).join(" / ")}` : ""}`)
+  if (stores.length > MAX_STORES_IN_PROMPT) lines.push(`- … 외 ${stores.length - MAX_STORES_IN_PROMPT}개`)
+  return lines.join("\n")
+}
+
+function buildErpSystemPrompt(input: {
+  lang: string
+  intent: AiIntent
+  policy: AiDataPolicy
+  scoped: AiScopedAuth
+  stores: ErpStoreEntry[]
+}): string {
+  const now = getBangkokDateTimeString()
+  const weekday = WEEKDAY_KO[new Date(`${now.slice(0, 10)}T12:00:00+07:00`).getUTCDay()]
+  const scopeLine =
+    input.policy.storeScope === "own_store"
+      ? `이 사용자는 자기 매장(${input.scoped.store || "-"})만 조회할 수 있다. 도구의 store 인자는 서버에서 이 매장으로 고정된다.`
+      : "이 사용자는 전 매장을 조회할 수 있다."
+  return [
+    buildAiSystemPrompt(input.lang),
+    "",
+    "## ERP 데이터 규칙",
+    `- 현재 방콕 시각: ${now.slice(0, 16)} (${weekday}요일). "오늘·어제·이번 주"는 이 기준(Asia/Bangkok)으로 날짜를 계산한다.`,
+    `- ${scopeLine} 조회 가능 기간은 최대 ${input.policy.maxDateRangeDays}일.`,
+    "- 매출·주문·조리시간·근태·재고·인원 같은 수치 질문은 반드시 도구로 조회한 뒤 그 결과로만 답한다. 도구 없이 수치를 지어내지 않는다.",
+    "- 질문에 매장·날짜·시간이 적혀 있으면 화면에서 고른 매장·기간보다 질문 내용을 우선한다.",
+    "- 매장 이름(한국어·태국어·영어 별칭)은 아래 매장 목록의 code로 바꿔 도구에 넘긴다.",
+    "- 비교가 도움이 되면(예: 평소 대비, 지난주 같은 요일) 도구를 한 번 더 호출해 비교한다.",
+    "- 데이터 한계(조회 상한, 체크율 낮음, 데이터 없음)는 답변에 분명히 적는다.",
+    "- 답변 형식: 결론 한두 문장 → 핵심 수치(필요하면 짧은 표) → 바로 할 수 있는 다음 행동 2~3개. 금액 단위는 THB.",
+    `- ${buildAiIntentGuide(input.intent, resolveAiResponseLanguage(input.lang))}`,
+    "",
+    "## 매장 목록 (code: 별칭)",
+    formatStoreDirectory(input.stores),
+  ].join("\n")
+}
+
+function addUsage(a: LlmResult["usage"], b: LlmResult["usage"]): LlmResult["usage"] {
+  if (!b) return a
+  if (!a) return b
+  return {
+    promptTokens: a.promptTokens + b.promptTokens,
+    completionTokens: a.completionTokens + b.completionTokens,
+    totalTokens: a.totalTokens + b.totalTokens,
+  }
+}
+
+export async function* runErpAsk(input: ErpAskInput): AsyncGenerator<ErpAskEvent> {
+  const lang = resolveAiResponseLanguage(input.lang)
+  const policy = buildAiDataPolicy({ scoped: input.scoped, intent: input.intent, requestedStore: input.requestedStore })
+  const ranged = applyAiDateRangePolicy({
+    start: input.requestedStart,
+    end: input.requestedEnd,
+    maxDays: policy.maxDateRangeDays,
+  })
+  yield {
+    type: "meta",
+    policy,
+    meta: {
+      requestedStore: policy.requestedStore,
+      resolvedStore: policy.resolvedStore,
+      isStoreCoerced: policy.isStoreCoerced,
+      storeScope: policy.storeScope,
+      requestedStart: input.requestedStart,
+      requestedEnd: input.requestedEnd,
+      resolvedStart: ranged.start || "",
+      resolvedEnd: ranged.end || "",
+      maxDateRangeDays: policy.maxDateRangeDays,
+      isDateRangeClamped: ranged.isClamped,
+    },
+  }
+
+  const [tenantScope, stores] = await Promise.all([
+    resolveSaasTenantScope({ auth: input.scoped.auth }),
+    loadErpStoreDirectory(input.scoped, policy),
+  ])
+  const ctx: ErpToolContext = { scoped: input.scoped, policy, tenantScope, lang, stores }
+  const tools = erpToolsForPolicy(policy)
+
+  const messages: ToolChatMessage[] = [
+    { role: "system", content: buildErpSystemPrompt({ lang: input.lang, intent: input.intent, policy, scoped: input.scoped, stores }) },
+    {
+      role: "user",
+      content:
+        `화면 선택: 매장 ${policy.resolvedStore || "-"}, 기간 ${ranged.start || "-"} ~ ${ranged.end || "-"}\n` +
+        `질문: ${input.query}`,
+    },
+  ]
+
+  let model: string | null = null
+  let usage: LlmResult["usage"] = null
+  const toolNames: string[] = []
+
+  for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+    const allowTools = round < MAX_TOOL_ROUNDS
+    let pendingCalls: { calls: { id: string; type: "function"; function: { name: string; arguments: string } }[]; content: string } | null = null
+    for await (const ev of streamChatCompletionWithTools(messages, {
+      tools,
+      toolChoice: allowTools ? "auto" : "none",
+      temperature: 0.2,
+      maxTokens: 1500,
+    })) {
+      if (ev.type === "delta") yield ev
+      else if (ev.type === "tool_calls") pendingCalls = ev
+      else {
+        model = ev.model ?? model
+        usage = addUsage(usage, ev.usage)
+      }
+    }
+    if (!pendingCalls || !allowTools) break
+
+    messages.push({ role: "assistant", content: pendingCalls.content || null, tool_calls: pendingCalls.calls })
+    for (const c of pendingCalls.calls) {
+      yield { type: "tool", name: c.function.name, label: erpToolLabel(c.function.name, lang), status: "start" }
+    }
+    const results = await Promise.all(
+      pendingCalls.calls.map(async (c) => ({ call: c, out: await executeErpTool(ctx, c.function.name, c.function.arguments) }))
+    )
+    for (const { call, out } of results) {
+      toolNames.push(call.function.name)
+      messages.push({ role: "tool", tool_call_id: call.id, content: out.content })
+      yield { type: "tool", name: call.function.name, label: erpToolLabel(call.function.name, lang), status: "done" }
+      if (out.citations.length) yield { type: "citations", citations: out.citations }
+      if (out.storeOps) yield { type: "store_ops", insight: out.storeOps }
+    }
+  }
+
+  yield { type: "done", model, usage, toolNames }
+}

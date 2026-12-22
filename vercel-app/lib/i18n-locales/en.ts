@@ -941,6 +941,8 @@ Only matters the employee must handle personally on a working day:
   aiCenterMetricRatio: 'Purchase ratio',
   aiCenterMetricOrders: 'Completed orders',
   aiCenterStreamToggle: 'Use streaming response',
+  aiCenterToolSteps: 'ERP data used',
+  aiCenterSuggestKitchenTime: 'Were kitchen times at {{store}} slower than usual at lunch (12:00–13:30) today?',
   aiCenterSuggestMultiStore: 'Compare sales vs HQ purchase ratio across all stores',
   aiCenterFormTitle: 'Title',
   aiCenterFormContent: 'Content',
@@ -8400,7 +8402,7 @@ orderItemQty: 'Qty',
   helpSum_admin_ai_center:
     'Ask questions using ERP data, internal knowledge, and weather/holidays; run approved actions from one AI hub.',
   helpHow_admin_ai_center:
-    '① On Q&A, set store, Bangkok date range, and intent, then generate an AI answer.\n② From the recommended plan, continue to follow-up task or notice drafts.\n③ On Action drafts, create approval requests; managers approve and execute from Pending/history.\n④ On AI drafts, review notice/task drafts and continue to Notices or Work log.\n⑤ Reload prior questions from Recent conversations on the Q&A tab.\n⑥ After approval, use Open next step to prefill Notices or Work log.',
+    '① On Q&A, set store, Bangkok date range, and intent, then generate an AI answer.\n· The AI looks up sales, kitchen times, attendance, stock, staffing, and weather data itself (store/date/time written in the question override the screen filters). Data used appears under “ERP data used” and References; store accounts only see their own store.\n② From the recommended plan, continue to follow-up task or notice drafts.\n③ On Action drafts, create approval requests; managers approve and execute from Pending/history.\n④ On AI drafts, review notice/task drafts and continue to Notices or Work log.\n⑤ Reload prior questions from Recent conversations on the Q&A tab.\n⑥ After approval, use Open next step to prefill Notices or Work log.',
   helpHow_admin_ops_center:
     '① Head-office users pick a branch under Branch below. KPIs and alerts are per branch only (no All stores on this screen).\n② Change the Bangkok as-of date to re-run KPIs for that calendar day.\n③ Press Refresh to fetch the latest numbers.\n④ Review order/payment/print/day-close tiles, then triage from the Alerts section.\n⑤ For print alerts, also check Live sales, printer settings, kitchen routing, and offline sync.\n⑥ For day-close alerts, use POS settlement Validate/Finalize. Order-event and print-job rows live in the database; this screen shows rollups only.',
   helpSum_admin_pos_screen_config:
