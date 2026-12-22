@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { requireAiAccess } from "@/lib/ai/auth"
+import { aiForwardAuthHeaders, requireAiAccess } from "@/lib/ai/auth"
 import { aiRateLimit } from "@/lib/ai/rate-limit"
 import { retrieveKnowledgeContext } from "@/lib/ai/knowledge"
 import type { LlmResult } from "@/lib/ai/llm"
@@ -10,6 +10,9 @@ import { buildStoreOpsInsight, isStoreOpsQuestion, type StoreOpsInsight } from "
 import { applyAiDateRangePolicy, buildAiDataPolicy } from "@/lib/ai/policy"
 import { isAiRouteError } from "@/lib/ai/errors"
 import { runErpAsk } from "@/lib/ai/erp-ask"
+import { loadErpAskHistory } from "@/lib/ai/conversations"
+import type { AiFact } from "@/lib/ai/ai-fact"
+import type { AiModelTier } from "@/lib/ai/model-routing"
 import type { AiCitation, AiIntent } from "@/lib/ai/types"
 
 export const maxDuration = 60
@@ -106,6 +109,7 @@ export async function POST(req: NextRequest) {
   const dateRange = body.dateRange as { start?: string; end?: string } | undefined
   const requestedStart = String(dateRange?.start || "").trim().slice(0, 10)
   const requestedEnd = String(dateRange?.end || "").trim().slice(0, 10)
+  const conversationId = body.conversationId == null ? undefined : Number(body.conversationId)
   const policy = buildAiDataPolicy({
     scoped: access.scoped,
     intent,
@@ -128,8 +132,12 @@ export async function POST(req: NextRequest) {
     let llmModel: string | null = null
     let llmUsage: LlmResult["usage"] = null
     let toolNames: string[] = []
+    let modelTier: AiModelTier | null = null
+    let routingReason = ""
     const toolCitations: AiCitation[] = []
+    const facts: AiFact[] = []
     let toolStoreOps: StoreOpsInsight | null = null
+    const history = await loadErpAskHistory(access.scoped, conversationId)
     for await (const ev of runErpAsk({
       scoped: access.scoped,
       query,
@@ -138,14 +146,19 @@ export async function POST(req: NextRequest) {
       requestedStore,
       requestedStart,
       requestedEnd,
+      history,
+      authHeaders: aiForwardAuthHeaders(req),
     })) {
       if (ev.type === "delta") llmText += ev.text
       else if (ev.type === "citations") toolCitations.push(...ev.citations)
+      else if (ev.type === "facts") facts.push(...ev.facts)
       else if (ev.type === "store_ops") toolStoreOps = ev.insight
       else if (ev.type === "done") {
         llmModel = ev.model
         llmUsage = ev.usage
         toolNames = ev.toolNames
+        modelTier = ev.modelTier
+        routingReason = ev.routingReason
       }
     }
     llmText = llmText.trim()
@@ -222,7 +235,7 @@ export async function POST(req: NextRequest) {
       totalTokens: llm.usage?.totalTokens,
       success: true,
       latencyMs: Date.now() - startedAt,
-      note: `intent=${intent},tier=${policy.roleTier},storeScope=${policy.storeScope},store=${store},tools=${toolNames.join("|") || "-"}`,
+      note: `intent=${intent},role=${policy.roleTier},storeScope=${policy.storeScope},store=${store},tier=${modelTier || "-"},route=${routingReason || "-"},tools=${toolNames.join("|") || "-"}`,
     })
 
     return NextResponse.json(
@@ -284,6 +297,9 @@ export async function POST(req: NextRequest) {
         storeBreakdown: storeOps?.storeBreakdown ?? null,
         externalSummary: external.summaryText,
         externalSignals: external.signals.slice(0, 14),
+        facts: useFallback ? [] : facts,
+        toolNames,
+        modelTier,
         usage: llm.usage,
         model: llm.model,
       },

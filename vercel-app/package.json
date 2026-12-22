@@ -53,6 +53,7 @@
     "test:e2e:ui": "playwright test --ui",
     "ai:harness": "node scripts/ai-eval-harness.mjs",
     "ai:harness:strict": "node scripts/ai-eval-harness.mjs --fail-on-missing-key",
+    "ai:golden": "tsx scripts/ai-erp-golden-eval.mts",
     "harness:erp-data": "vitest run harness/erp-data-harness.test.ts",
     "harness:attendance-adjustment": "vitest run harness/attendance-adjustment-harness.test.ts",
     "harness:hr-flow": "vitest run harness/hr-flow-harness.test.ts",

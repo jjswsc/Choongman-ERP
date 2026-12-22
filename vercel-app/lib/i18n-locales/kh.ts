@@ -145,6 +145,11 @@ export const I18N_BASE_KH = {
   aiCenterContinueOpen: 'Open next step',
   aiCenterContinueAfterExecute: 'Execution complete. Review and send on the next screen.',
   aiCenterConversationHistory: 'ការសន្ទនាថ្មីៗ',
+  aiCenterConversationThread: 'ការសន្ទនានេះ',
+  aiCenterNewConversation: 'ការសន្ទនាថ្មី',
+  aiCenterFollowupQuestion: 'សួរបន្ត',
+  aiCenterFollowupPlaceholder: 'សួរបន្តពីចម្លើយមុន',
+  aiCenterContinueAnswer: 'ឆ្លើយបន្ត',
   aiCenterDatePreset30d: 'Last 30 days',
   aiCenterCreateNoticeFromAnswer: 'Answer → notice draft',
   aiCenterCreateTaskFromAnswer: 'Answer → follow-up task draft',
@@ -178,7 +183,7 @@ export const I18N_BASE_KH = {
   helpSum_admin_ai_center:
     'Ask questions using ERP data, internal knowledge, and weather/holidays; run approved actions from one AI hub.',
   helpHow_admin_ai_center:
-    '① On Q&A, set store, Bangkok date range, and intent, then generate an AI answer.\n② Continue to follow-up task or notice drafts.\n③ Create approval requests on Action drafts.\n④ Review AI drafts and link to Notices/Work log.\n⑤ Reload from Recent conversations.\n⑥ Use Open next step after approval.',
+    '① On Q&A, set store, Bangkok date range, and intent, then generate an AI answer.\n· Clock-in headcount is unique employees who clocked in, not log row count.\n· Also ask about roster vs. attendance (absent, late), menu cost ratio, store orders, delivery-app orders/cancellations, complaints, and day-close differences.\n· Figure cards above an answer come straight from ERP; if the answer differs, trust the cards and report with 👎.\n· Simple lookups use the fast model; analysis/comparison switches to the advanced model automatically.\n· After an answer, ask a follow-up in the same conversation. Each answer can become a task or notice draft.\n· The Morning briefing at the top summarizes yesterday’s sales vs. usual, attendance, lateness, open complaints, and missing day-close; built daily at 08:00 Bangkok.\n② Continue to follow-up task or notice drafts.\n③ Create approval requests on Action drafts.\n④ Review AI drafts and link to Notices/Work log.\n⑤ Reload from Recent conversations and continue asking.\n⑥ Use Open next step after approval.',
   adminNotices: 'សេចក្តីជូនដំណឹង',
   companyHybridDocuments: 'គ្រប់គ្រងឯកសារ',
   adminWorkLog: 'កំណត់ត្រាការងារ',

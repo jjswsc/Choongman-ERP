@@ -2,6 +2,7 @@ import "server-only"
 
 import { getBangkokDateTimeString } from "@/lib/bangkok-time"
 import { supabaseInsert, supabaseSelectFilter, supabaseUpdateByFilter } from "@/lib/supabase-server"
+import { clipAskHistory, type ErpAskHistoryTurn } from "@/lib/ai/erp-ask-scope"
 import type { AiScopedAuth } from "@/lib/ai/types"
 
 export type AiConversationRow = {
@@ -18,6 +19,34 @@ export type AiConversationMessageRow = {
   content: string
   intent: string | null
   createdAt: string
+  /** 답변 근거(facts·citations·toolNames·model) — assistant 행만 */
+  meta?: Record<string, unknown>
+}
+
+const MAX_META_FACTS = 40
+const MAX_META_CITATIONS = 20
+
+/** 저장용 meta 정리 — 수치 카드·참조 출처만, 크기 제한 */
+export function sanitizeAiTurnMeta(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== "object") return {}
+  const m = raw as Record<string, unknown>
+  const out: Record<string, unknown> = {}
+  if (Array.isArray(m.facts)) out.facts = m.facts.slice(0, MAX_META_FACTS)
+  if (Array.isArray(m.citations)) {
+    out.citations = m.citations.slice(0, MAX_META_CITATIONS).map((c) => {
+      const x = (c || {}) as Record<string, unknown>
+      return {
+        id: String(x.id || ""),
+        source: String(x.source || ""),
+        title: String(x.title || "").slice(0, 200),
+        snippet: String(x.snippet || "").slice(0, 300),
+      }
+    })
+  }
+  if (Array.isArray(m.toolNames)) out.toolNames = m.toolNames.map(String).slice(0, 20)
+  if (m.model != null) out.model = String(m.model).slice(0, 60)
+  if (m.modelTier === "fast" || m.modelTier === "advanced") out.modelTier = m.modelTier
+  return out
 }
 
 export async function listAiConversations(scoped: AiScopedAuth, limit = 20): Promise<AiConversationRow[]> {
@@ -54,7 +83,7 @@ export async function getAiConversationMessages(
   const msgRows = await supabaseSelectFilter(
     "ai_conversation_messages",
     `conversation_id=eq.${conversationId}&order=id.asc&limit=100`,
-    { select: "id,role,content,intent,created_at" }
+    { select: "id,role,content,intent,meta_json,created_at" }
   ).catch(() => [])
 
   return {
@@ -71,8 +100,21 @@ export async function getAiConversationMessages(
       content: String(m.content || ""),
       intent: m.intent == null ? null : String(m.intent),
       createdAt: String(m.created_at || ""),
+      ...(String(m.role || "") === "assistant" && m.meta_json && typeof m.meta_json === "object"
+        ? { meta: m.meta_json as Record<string, unknown> }
+        : {}),
     })),
   }
+}
+
+export async function loadErpAskHistory(
+  scoped: AiScopedAuth,
+  conversationId: number | undefined
+): Promise<ErpAskHistoryTurn[]> {
+  const id = Number(conversationId || 0)
+  if (!Number.isFinite(id) || id <= 0) return []
+  const detail = await getAiConversationMessages(scoped, id)
+  return clipAskHistory(detail.messages.map((m) => ({ role: m.role, content: m.content })))
 }
 
 export async function saveAiConversationTurn(input: {
@@ -82,7 +124,7 @@ export async function saveAiConversationTurn(input: {
   answer: string
   intent: string
   meta?: Record<string, unknown>
-}): Promise<{ conversationId: number }> {
+}): Promise<{ conversationId: number; assistantMessageId: number | null }> {
   const now = getBangkokDateTimeString()
   let convId = Number(input.conversationId || 0)
 
@@ -115,14 +157,15 @@ export async function saveAiConversationTurn(input: {
     meta_json: {},
     created_at: now,
   })
-  await supabaseInsert("ai_conversation_messages", {
+  const assistantRows = await supabaseInsert("ai_conversation_messages", {
     conversation_id: convId,
     role: "assistant",
     content: input.answer,
     intent: input.intent,
-    meta_json: input.meta || {},
+    meta_json: sanitizeAiTurnMeta(input.meta),
     created_at: now,
   })
+  const assistantMessageId = Number((assistantRows as { id?: number }[])?.[0]?.id || 0) || null
 
-  return { conversationId: convId }
+  return { conversationId: convId, assistantMessageId }
 }

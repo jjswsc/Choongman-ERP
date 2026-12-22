@@ -147,6 +147,11 @@ export const I18N_BASE_VI = {
   aiCenterContinueOpen: 'Open next step',
   aiCenterContinueAfterExecute: 'Execution complete. Review and send on the next screen.',
   aiCenterConversationHistory: 'Hội thoại gần đây',
+  aiCenterConversationThread: 'Hội thoại này',
+  aiCenterNewConversation: 'Hội thoại mới',
+  aiCenterFollowupQuestion: 'Câu hỏi tiếp',
+  aiCenterFollowupPlaceholder: 'Hỏi tiếp dựa trên câu trả lời trước.',
+  aiCenterContinueAnswer: 'Trả lời tiếp',
   aiCenterDatePreset30d: '30 ngày qua',
   aiCenterCreateNoticeFromAnswer: 'Answer → notice draft',
   aiCenterCreateTaskFromAnswer: 'Answer → follow-up task draft',
@@ -180,7 +185,7 @@ export const I18N_BASE_VI = {
   helpSum_admin_ai_center:
     'Hỏi đáp dựa trên dữ liệu ERP, tri thức nội bộ và thời tiết/ngày nghỉ; thực thi sau phê duyệt tại Trung tâm AI.',
   helpHow_admin_ai_center:
-    '① Q&A: chọn cửa hàng, khoảng ngày (Bangkok), intent rồi tạo câu trả lời AI.\n② Từ kế hoạch đề xuất, tiếp tục sang bản nháp công việc/thông báo.\n③ Action drafts: tạo yêu cầu phê duyệt.\n④ AI drafts: xem bản nháp và liên kết Notices/Work log.\n⑤ Tải lại câu hỏi từ Hội thoại gần đây.\n⑥ Sau phê duyệt, dùng Open next step để prefill.',
+    '① Q&A: chọn cửa hàng, khoảng ngày (Bangkok), intent rồi tạo câu trả lời AI.\n· Số người vào ca là nhân viên đã chấm công vào, không phải số dòng nhật ký.\n· Có thể hỏi lịch làm so với chấm công thực tế (vắng, trễ), tỷ lệ giá vốn món, đơn đặt hàng cửa hàng, đơn/hủy ứng dụng giao hàng, khiếu nại và chênh lệch chốt ca.\n· Thẻ số liệu phía trên câu trả lời lấy trực tiếp từ ERP; nếu câu trả lời khác, hãy tin thẻ và bấm 👎 để báo.\n· Câu hỏi đơn giản dùng mô hình nhanh; câu hỏi phân tích/so sánh tự chuyển sang mô hình nâng cao.\n· Sau câu trả lời, hỏi tiếp trong cùng hội thoại. Mỗi câu trả lời có thể chuyển thành bản nháp công việc/thông báo.\n· Bản tin buổi sáng ở trên cùng tóm tắt doanh thu hôm qua (so với bình thường), chấm công, đi trễ, khiếu nại chưa xử lý, chưa chốt ca; tự tạo lúc 08:00 Bangkok.\n② Từ kế hoạch đề xuất, tiếp tục sang bản nháp công việc/thông báo.\n③ Action drafts: tạo yêu cầu phê duyệt.\n④ AI drafts: xem bản nháp và liên kết Notices/Work log.\n⑤ Tải hội thoại gần đây và hỏi tiếp.\n⑥ Sau phê duyệt, dùng Open next step để prefill.',
   adminNotices: 'Thông báo',
   companyHybridDocuments: 'Quản lý tài liệu',
   adminWorkLog: 'Nhật ký công việc',

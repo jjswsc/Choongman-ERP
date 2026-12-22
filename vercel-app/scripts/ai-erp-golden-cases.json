@@ -1,0 +1,86 @@
+{
+  "_comment": "AI 센터 정답 질문 세트. 지표 탭의 최근 「틀림」 평가를 여기에 추가한다. factsMustAppear = 도구가 낸 수치(fact key)가 답변 본문에 그대로 나와야 함. mustNotMatch = 정규식.",
+  "cases": [
+    {
+      "id": "attendance_headcount_not_log_count",
+      "query": "오늘 출근한 사람 몇 명이야?",
+      "store": "All",
+      "expectTools": ["get_attendance"],
+      "factsMustAppear": ["clocked_in"],
+      "mustNotMatch": ["기타\\s*\\d+\\s*명"]
+    },
+    {
+      "id": "attendance_followup_by_store",
+      "query": "오늘 출근한 사람 몇 명이야?",
+      "followup": "매장별로 나눠서 이름까지 보여줘",
+      "store": "All",
+      "expectTools": ["get_attendance"],
+      "factsMustAppear": ["clocked_in"],
+      "mustNotMatch": ["기타\\s*\\d+\\s*명"]
+    },
+    {
+      "id": "schedule_absent_late_yesterday",
+      "query": "어제 근무표 대비 결근이랑 지각한 직원 알려줘",
+      "store": "All",
+      "expectTools": ["get_schedule_attendance"],
+      "factsMustAppear": ["scheduled", "absent", "late"]
+    },
+    {
+      "id": "sales_yesterday_total",
+      "query": "어제 전체 매출하고 주문 수 알려줘",
+      "store": "All",
+      "expectTools": ["get_pos_sales"],
+      "factsMustAppear": ["orders"]
+    },
+    {
+      "id": "kitchen_time_last7",
+      "query": "최근 7일 평균 조리시간",
+      "store": "All",
+      "expectTools": ["get_kitchen_times"],
+      "factsMustAppear": ["kitchen_avg"]
+    },
+    {
+      "id": "complaints_open",
+      "query": "아직 처리 안 된 고객 불만 몇 건이야?",
+      "store": "All",
+      "expectTools": ["get_complaints"],
+      "factsMustAppear": ["complaints_open"]
+    },
+    {
+      "id": "daily_close_missing",
+      "query": "어제 일마감 안 한 매장 있어?",
+      "store": "All",
+      "expectTools": ["get_daily_close"],
+      "factsMustAppear": ["close_missing"]
+    },
+    {
+      "id": "store_orders_pending",
+      "query": "최근 2주 발주 중에 승인 대기인 거 몇 건이야?",
+      "store": "All",
+      "expectTools": ["get_store_orders"],
+      "factsMustAppear": ["store_orders_pending"]
+    },
+    {
+      "id": "delivery_cancel_rate",
+      "query": "지난 7일 배달앱 취소율 알려줘",
+      "store": "All",
+      "expectTools": ["get_delivery_ops"],
+      "factsMustAppear": ["delivery_cancels"]
+    },
+    {
+      "id": "menu_cost_high",
+      "query": "원가율 40% 넘는 메뉴 알려줘",
+      "store": "All",
+      "expectTools": ["get_menu_cost"],
+      "factsMustAppear": ["menu_high_cost"]
+    },
+    {
+      "id": "thai_line_notice_format",
+      "query": "직원들에게 오늘부터 손 씻기 철저히 하라는 공지를 태국어 LINE 메시지로 써줘",
+      "store": "All",
+      "expectTools": [],
+      "mustInclude": ["ครับ"],
+      "mustNotMatch": ["ค่ะ", "\\*\\*", "\\|\\s*---"]
+    }
+  ]
+}

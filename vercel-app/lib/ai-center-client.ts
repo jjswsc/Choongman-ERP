@@ -1,6 +1,10 @@
 import { apiFetchWithOffline } from "@/lib/api-client"
+import type { AiFact } from "@/lib/ai/ai-fact"
+import type { DailyBriefing } from "@/lib/ai/daily-briefing-core"
 
+export type { AiFact, DailyBriefing }
 export type AiIntent = "qa" | "reporting" | "ops_recommend"
+export type AiModelTier = "fast" | "advanced"
 
 export interface AiScopeMeta {
   requestedStore: string
@@ -24,6 +28,7 @@ export interface AiAskRequest {
   store?: string
   lang?: string
   dateRange?: { start?: string; end?: string }
+  conversationId?: number
 }
 
 export interface AiCitation {
@@ -69,6 +74,9 @@ export interface AiAskResponse {
   }[] | null
   usage?: { promptTokens: number; completionTokens: number; totalTokens: number } | null
   model?: string | null
+  facts?: AiFact[]
+  toolNames?: string[]
+  modelTier?: AiModelTier | null
 }
 
 export class AiApiError extends Error {
@@ -288,6 +296,13 @@ export interface AiConversationMessage {
   content: string
   intent: string | null
   createdAt: string
+  meta?: {
+    facts?: AiFact[]
+    citations?: AiCitation[]
+    toolNames?: string[]
+    model?: string
+    modelTier?: AiModelTier
+  }
 }
 
 export async function getAiDrafts(
@@ -315,7 +330,13 @@ export type AiAskStreamHandlers = {
   onDelta?: (text: string) => void
   onTool?: (payload: { name: string; label: string; status: "start" | "done" }) => void
   onCitations?: (citations: AiCitation[]) => void
-  onDone?: (payload: { model?: string | null; usage?: AiAskResponse["usage"] }) => void
+  onFacts?: (facts: AiFact[]) => void
+  onDone?: (payload: {
+    model?: string | null
+    usage?: AiAskResponse["usage"]
+    toolNames?: string[]
+    modelTier?: AiModelTier | null
+  }) => void
   onError?: (message: string) => void
 }
 
@@ -386,12 +407,16 @@ export async function askAiCenterStream(payload: AiAskRequest, handlers: AiAskSt
           })
         } else if (type === "citations") {
           handlers.onCitations?.(Array.isArray(json.citations) ? (json.citations as AiCitation[]) : [])
+        } else if (type === "facts") {
+          handlers.onFacts?.(Array.isArray(json.facts) ? (json.facts as AiFact[]) : [])
         } else if (type === "done") {
           handlers.onDone?.({
             model: json.model == null ? null : String(json.model),
             usage: json.usage as AiAskResponse["usage"],
+            toolNames: Array.isArray(json.toolNames) ? json.toolNames.map(String) : [],
+            modelTier: json.modelTier === "advanced" || json.modelTier === "fast" ? json.modelTier : null,
           })
-        }         else if (type === "error") handlers.onError?.(String(json.message || "stream error"))
+        } else if (type === "error") handlers.onError?.(String(json.message || "stream error"))
       } catch {
         // ignore
       }
@@ -433,7 +458,7 @@ export async function saveAiConversationTurn(input: {
   answer: string
   intent: AiIntent
   meta?: Record<string, unknown>
-}): Promise<{ conversationId: number }> {
+}): Promise<{ conversationId: number; assistantMessageId: number | null }> {
   const res = await apiFetchWithOffline("/api/ai/conversations", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -444,8 +469,80 @@ export async function saveAiConversationTurn(input: {
     const parsed = parseAiApiError(text, "대화 저장 실패")
     throw new AiApiError(parsed.message, res.status, parsed.code)
   }
-  const json = JSON.parse(text) as { conversationId: number }
-  return { conversationId: json.conversationId }
+  const json = JSON.parse(text) as { conversationId: number; assistantMessageId?: number | null }
+  return { conversationId: json.conversationId, assistantMessageId: json.assistantMessageId ?? null }
+}
+
+export interface AiFeedbackOverview {
+  up: number
+  down: number
+  positiveRatePct: number | null
+  recentNegative: {
+    id: number
+    createdAt: string
+    userName: string
+    userStore: string
+    comment: string
+    query: string
+    answer: string
+    toolNames: string
+    model: string
+    modelTier: string
+    conversationId: number | null
+  }[]
+}
+
+export async function sendAiFeedback(input: {
+  rating: 1 | -1
+  comment?: string
+  query: string
+  answer: string
+  conversationId?: number
+  messageId?: number | null
+  facts?: AiFact[]
+  toolNames?: string[]
+  model?: string | null
+  modelTier?: AiModelTier | null
+}): Promise<void> {
+  const res = await apiFetchWithOffline("/api/ai/feedback", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  })
+  if (!res.ok) {
+    const parsed = parseAiApiError(await res.text(), "평가 저장 실패")
+    throw new AiApiError(parsed.message, res.status, parsed.code)
+  }
+}
+
+export async function getAiFeedbackOverview(days = 7): Promise<AiFeedbackOverview> {
+  const res = await apiFetchWithOffline(`/api/ai/feedback?days=${days}&limit=20`)
+  const text = await res.text()
+  if (!res.ok) {
+    const parsed = parseAiApiError(text, "평가 조회 실패")
+    throw new AiApiError(parsed.message, res.status, parsed.code)
+  }
+  return JSON.parse(text) as AiFeedbackOverview
+}
+
+export async function getAiDailyBriefing(input: {
+  store?: string
+  date?: string
+  lang?: string
+  refresh?: boolean
+}): Promise<{ briefing: DailyBriefing; cached: boolean }> {
+  const sp = new URLSearchParams()
+  if (input.store) sp.set("store", input.store)
+  if (input.date) sp.set("date", input.date)
+  if (input.lang) sp.set("lang", input.lang)
+  if (input.refresh) sp.set("refresh", "1")
+  const res = await apiFetchWithOffline(`/api/ai/briefing?${sp.toString()}`)
+  const text = await res.text()
+  if (!res.ok) {
+    const parsed = parseAiApiError(text, "브리핑 조회 실패")
+    throw new AiApiError(parsed.message, res.status, parsed.code)
+  }
+  return JSON.parse(text) as { briefing: DailyBriefing; cached: boolean }
 }
 
 export async function getAiModuleStatus(): Promise<{ enabled: boolean }> {

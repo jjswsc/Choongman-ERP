@@ -59,7 +59,10 @@ export async function POST(req: NextRequest) {
       intent,
       meta: (body.meta as Record<string, unknown>) || {},
     })
-    return NextResponse.json({ ok: true, conversationId: saved.conversationId }, { headers })
+    return NextResponse.json(
+      { ok: true, conversationId: saved.conversationId, assistantMessageId: saved.assistantMessageId },
+      { headers }
+    )
   } catch (e) {
     const code = isAiRouteError(e) ? e.code : "AI_INTERNAL_ERROR"
     const status = isAiRouteError(e) ? e.status : 500

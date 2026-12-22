@@ -1,8 +1,7 @@
 import "server-only"
 
-import { supabaseRpc, supabaseSelectFilter } from "@/lib/supabase-server"
+import { supabaseRpc, supabaseSelectFilter, supabaseSelectFilterAllPages } from "@/lib/supabase-server"
 import {
-  addBangkokCalendarDays,
   getBangkokEndOfDayUtcIso,
   getBangkokLocalTimeUtcIso,
   getBangkokNextDayStartUtcIso,
@@ -15,7 +14,7 @@ import {
   type PosSalesAnalyticsAggRow,
 } from "@/lib/pos-sales-analytics-rpc-server"
 import { appendStoreCodeFilterAsync } from "@/lib/pos-sales-store-filter"
-import { selectWithSaasTenantFallback, type SaasTenantScope } from "@/lib/saas-tenant-scope"
+import { selectWithSaasTenantFallback } from "@/lib/saas-tenant-scope"
 import { attendanceStoreNamePostgrestFilterFragments, bangkokDateRangeToUtc } from "@/lib/attendance-utils"
 import { getStockLocationPatterns } from "@/lib/stock-location-patterns"
 import { appendInventoryTenantFilter, resolveInventoryTenantScope } from "@/lib/inventory-tenant-scope"
@@ -23,62 +22,44 @@ import { fetchErpStoresMaster, fetchErpStoresMasterForTenant } from "@/lib/erp-s
 import { erpStoreMasterIsBankOnly } from "@/lib/erp-store-master-shared"
 import { isLegacyChoongmanErpSupabase } from "@/lib/erp-legacy-supabase"
 import { computeKitchenTimes, type KitchenOrderRow } from "@/lib/ai/erp-kitchen-times"
-import { buildStoreOpsInsight, type StoreOpsInsight } from "@/lib/ai/store-ops-advisor"
+import { summarizeAttendanceLogs, type AttendanceLogInput } from "@/lib/ai/erp-attendance-summary"
+import { buildStoreOpsInsight } from "@/lib/ai/store-ops-advisor"
 import { buildStaffingInsight } from "@/lib/ai/staffing-advisor"
 import { getExternalContextSummary } from "@/lib/ai/external-context"
 import { retrieveKnowledgeContext } from "@/lib/ai/knowledge"
+import {
+  clampInt,
+  erpToolLabel,
+  errorOutcome,
+  makeFact,
+  MAX_TOOL_CONTENT_CHARS,
+  normalizeYmd,
+  num,
+  outcome,
+  resolveRange,
+  resolveStore,
+  type ErpStoreEntry,
+  type ErpToolContext,
+  type ErpToolName,
+  type ErpToolOutcome,
+} from "@/lib/ai/erp-tool-helpers"
+import {
+  runComplaints,
+  runDailyClose,
+  runDeliveryOps,
+  runMenuCost,
+  runScheduleAttendance,
+  runStoreOrders,
+} from "@/lib/ai/erp-tools-ops"
 import type { AiDataPolicy } from "@/lib/ai/policy"
-import type { AiResponseLang } from "@/lib/ai/llm-locale"
-import type { AiCitation, AiScopedAuth } from "@/lib/ai/types"
+import type { AiScopedAuth } from "@/lib/ai/types"
 
-export type ErpToolName =
-  | "get_pos_sales"
-  | "get_kitchen_times"
-  | "get_store_ops"
-  | "get_staffing"
-  | "get_attendance"
-  | "get_store_stock"
-  | "get_weather_holidays"
-  | "search_erp_docs"
-
-export type ErpStoreEntry = { code: string; names: string[] }
-
-export type ErpToolContext = {
-  scoped: AiScopedAuth
-  policy: AiDataPolicy
-  tenantScope: SaasTenantScope
-  lang: AiResponseLang
-  stores: ErpStoreEntry[]
-}
-
-export type ErpToolOutcome = {
-  /** 모델에게 돌려줄 JSON 문자열 */
-  content: string
-  citations: AiCitation[]
-  storeOps?: StoreOpsInsight
-}
+export { erpToolLabel }
+export type { ErpStoreEntry, ErpToolContext, ErpToolName, ErpToolOutcome }
 
 export type OpenAiToolDef = {
   type: "function"
   function: { name: ErpToolName; description: string; parameters: Record<string, unknown> }
-}
-
-const MAX_TOOL_CONTENT_CHARS = 9000
-
-const TOOL_LABELS: Record<ErpToolName, Record<AiResponseLang, string>> = {
-  get_pos_sales: { ko: "POS 매출 집계", en: "POS sales", th: "ยอดขาย POS" },
-  get_kitchen_times: { ko: "조리·서빙 소요시간", en: "Kitchen / serve times", th: "เวลาทำอาหาร/เสิร์ฟ" },
-  get_store_ops: { ko: "매출 대비 본사매입", en: "Sales vs HQ purchase", th: "ยอดขายเทียบซื้อจากสำนักงานใหญ่" },
-  get_staffing: { ko: "인원 현황·적정인원", en: "Staffing vs target", th: "จำนวนพนักงานเทียบเป้า" },
-  get_attendance: { ko: "근태 기록", en: "Attendance logs", th: "บันทึกเข้า-ออกงาน" },
-  get_store_stock: { ko: "매장 재고", en: "Store stock", th: "สต็อกสาขา" },
-  get_weather_holidays: { ko: "날씨·휴일", en: "Weather / holidays", th: "สภาพอากาศ/วันหยุด" },
-  search_erp_docs: { ko: "내부 문서 검색", en: "Internal docs", th: "ค้นหาเอกสารภายใน" },
-}
-
-export function erpToolLabel(name: string, lang: AiResponseLang): string {
-  const row = TOOL_LABELS[name as ErpToolName]
-  return row ? row[lang] : name
 }
 
 const storeParam = {
@@ -86,6 +67,7 @@ const storeParam = {
   description: "매장 코드(시스템 프롬프트의 매장 목록 code). 전 매장은 \"All\".",
 }
 const dateParam = (what: string) => ({ type: "string", description: `${what} (YYYY-MM-DD, 방콕)` })
+const rangeProps = { store: storeParam, start: dateParam("시작일"), end: dateParam("종료일") }
 
 const ALL_TOOLS: OpenAiToolDef[] = [
   {
@@ -97,9 +79,7 @@ const ALL_TOOLS: OpenAiToolDef[] = [
       parameters: {
         type: "object",
         properties: {
-          store: storeParam,
-          start: dateParam("시작일"),
-          end: dateParam("종료일"),
+          ...rangeProps,
           group_by: {
             type: "string",
             enum: ["total", "store", "day", "week", "month", "dow", "hour", "channel", "payment", "delivery_platform", "menu"],
@@ -134,10 +114,7 @@ const ALL_TOOLS: OpenAiToolDef[] = [
     function: {
       name: "get_store_ops",
       description: "매장 POS 매출 대비 본사 창고 출고(매입) 금액·비율. 전 매장이면 매장별 순위 포함.",
-      parameters: {
-        type: "object",
-        properties: { store: storeParam, start: dateParam("시작일"), end: dateParam("종료일") },
-      },
+      parameters: { type: "object", properties: rangeProps },
     },
   },
   {
@@ -152,7 +129,8 @@ const ALL_TOOLS: OpenAiToolDef[] = [
     type: "function",
     function: {
       name: "get_attendance",
-      description: "매장 근태 기록(출근·퇴근). 직원별 출근일수·지각·조퇴·OT 분 합계, 하루만 조회하면 직원별 출퇴근 시각.",
+      description:
+        "매장 근태 기록(출근·퇴근). 전 매장은 store=\"All\". 출근 인원은 clockedInCount(고유 직원 수)이고 logCount는 기록 건수이다. 직원별 출근일수·지각·조퇴·OT 분 합계, 하루만 조회하면 직원별 출퇴근 시각.",
       parameters: {
         type: "object",
         properties: {
@@ -168,8 +146,21 @@ const ALL_TOOLS: OpenAiToolDef[] = [
   {
     type: "function",
     function: {
+      name: "get_schedule_attendance",
+      description:
+        "근무표(스케줄) 대비 실제 출근. 미출근(결근)·지각·출근 시각 전·휴가·근무표 없이 출근한 직원 목록과 매장별 집계. \"누가 안 나왔어?\", \"결근·지각\" 질문에 쓴다. 최대 14일.",
+      parameters: {
+        type: "object",
+        properties: { store: storeParam, start: dateParam("시작일(기본 오늘)"), end: dateParam("종료일(기본 시작일)") },
+        required: ["store"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "get_store_stock",
-      description: "매장 현재 재고 수량(품목별). keyword로 품목명·코드 검색.",
+      description: "매장 현재 재고 수량(품목별). keyword로 품목명·코드 검색. 매장 하나만.",
       parameters: {
         type: "object",
         properties: {
@@ -184,12 +175,65 @@ const ALL_TOOLS: OpenAiToolDef[] = [
   {
     type: "function",
     function: {
-      name: "get_weather_holidays",
-      description: "매장별 일자 날씨·강수확률·기온·공휴일·이벤트.",
+      name: "get_complaints",
+      description: "고객 불만(컴플레인) 일지. 건수·미처리(접수/조사중/보류)·유형·심각도·플랫폼별 집계와 미처리 목록. 기본 최근 30일.",
       parameters: {
         type: "object",
-        properties: { store: storeParam, start: dateParam("시작일"), end: dateParam("종료일") },
+        properties: { ...rangeProps, open_only: { type: "boolean", description: "미처리만(선택)" } },
       },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_daily_close",
+      description:
+        "POS 일마감(결산) 상태와 정산 차액. 매출이 있는데 마감 입력이 없는 매장(미마감)과 POS 결제 합계 대비 마감 입력 합계 차이. 전 매장은 하루만, 매장 하나는 최대 7일. 기본 어제.",
+      parameters: { type: "object", properties: rangeProps },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_store_orders",
+      description: "매장이 본사에 낸 발주(입고 요청) 현황. 건수·금액·상태(Pending/Approved/Rejected/Hold)·배송 상태·오래된 승인 대기 목록. 기본 최근 14일.",
+      parameters: { type: "object", properties: rangeProps },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_delivery_ops",
+      description:
+        "배달앱(Grab·Lineman·Shopee 등) 플랫폼별 완료 주문·매출·취소 건수·취소율. 매장 하나면 Grab 현재 영업(오픈/일시중지) 상태도 포함. 기본 최근 7일.",
+      parameters: { type: "object", properties: rangeProps },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_menu_cost",
+      description:
+        "메뉴 레시피 원가율(원가÷판매가). 평균 원가율, 기준 초과 메뉴, 레시피 미등록 메뉴. 전 매장 공통 메뉴 기준이라 store 인자가 없다.",
+      parameters: {
+        type: "object",
+        properties: {
+          channel: { type: "string", enum: ["hall", "delivery"], description: "판매가 기준(기본 hall)" },
+          keyword: { type: "string", description: "메뉴명·카테고리 검색어(선택)" },
+          threshold_pct: { type: "number", description: "원가율 기준 %(기본 40)" },
+          sort: { type: "string", enum: ["high", "low"], description: "원가율 높은 순/낮은 순(기본 high)" },
+          include_options: { type: "boolean", description: "옵션 행 포함(기본 false)" },
+          limit: { type: "integer", description: "반환 메뉴 수(기본 25, 최대 80)" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_weather_holidays",
+      description: "매장별 일자 날씨·강수확률·기온·공휴일·이벤트.",
+      parameters: { type: "object", properties: rangeProps },
     },
   },
   {
@@ -235,60 +279,6 @@ export async function loadErpStoreDirectory(scoped: AiScopedAuth, policy: AiData
     return hit.length ? hit : own ? [{ code: own, names: [] }] : []
   }
   return entries
-}
-
-function normalizeYmd(v: unknown): string {
-  const s = String(v ?? "").trim().slice(0, 10)
-  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ""
-}
-
-function resolveStore(ctx: ErpToolContext, raw: unknown): string {
-  if (ctx.policy.storeScope === "own_store") return String(ctx.scoped.store || "").trim()
-  const v = String(raw ?? "").trim()
-  if (!v || v.toLowerCase() === "all") return "All"
-  const lower = v.toLowerCase()
-  const exact = ctx.stores.find((s) => s.code.toLowerCase() === lower || s.names.some((n) => n.toLowerCase() === lower))
-  if (exact) return exact.code
-  const partial = ctx.stores.find(
-    (s) => s.code.toLowerCase().includes(lower) || s.names.some((n) => n.toLowerCase().includes(lower))
-  )
-  return partial ? partial.code : v
-}
-
-function resolveRange(ctx: ErpToolContext, startRaw: unknown, endRaw: unknown, defaultDays: number) {
-  const today = getBangkokTodayDateString()
-  let end = normalizeYmd(endRaw) || today
-  if (end > today) end = today
-  let start = normalizeYmd(startRaw) || addBangkokCalendarDays(end, -(defaultDays - 1))
-  if (start > end) start = end
-  const minStart = addBangkokCalendarDays(end, -(ctx.policy.maxDateRangeDays - 1))
-  const clamped = start < minStart
-  if (clamped) start = minStart
-  return { start, end, clamped }
-}
-
-function num(v: unknown): number {
-  const n = Number(v ?? 0)
-  return Number.isFinite(n) ? n : 0
-}
-
-function clampInt(v: unknown, def: number, max: number): number {
-  const n = Math.trunc(Number(v))
-  if (!Number.isFinite(n) || n <= 0) return def
-  return Math.min(n, max)
-}
-
-function outcome(data: unknown, citation: Omit<AiCitation, "id" | "source">, extra?: Partial<ErpToolOutcome>): ErpToolOutcome {
-  const content = JSON.stringify(data)
-  return {
-    content: content.length > MAX_TOOL_CONTENT_CHARS ? `${content.slice(0, MAX_TOOL_CONTENT_CHARS)}…(truncated)` : content,
-    citations: [{ id: `erp-${citation.title}-${Date.now()}`, source: "erp-data", ...citation }],
-    ...extra,
-  }
-}
-
-function errorOutcome(message: string): ErpToolOutcome {
-  return { content: JSON.stringify({ error: message }), citations: [] }
 }
 
 const SALES_GROUPS: Record<string, { aggMode: PosSalesAnalyticsAggMode; periodGroup?: string }> = {
@@ -372,13 +362,26 @@ async function runPosSales(ctx: ErpToolContext, args: Record<string, unknown>): 
     rows: groupBy === "total" ? [] : sorted.slice(0, limit).map(compactSalesRow),
     rowCount: rows.length,
   }
-  return outcome(data, {
-    title: `${erpToolLabel("get_pos_sales", ctx.lang)} · ${store} · ${start}~${end} · ${groupBy}`,
-    snippet:
-      groupBy === "menu"
-        ? `${rows.length} rows`
-        : `orders ${Math.round(totals.orders)}, total ${Math.round(totals.total).toLocaleString("en-US")} THB`,
-  })
+  const label = start === end ? `${store} · ${start}` : `${store} · ${start}~${end}`
+  return outcome(
+    data,
+    {
+      title: `${erpToolLabel("get_pos_sales", ctx.lang)} · ${store} · ${start}~${end} · ${groupBy}`,
+      snippet:
+        groupBy === "menu"
+          ? `${rows.length} rows`
+          : `orders ${Math.round(totals.orders)}, total ${Math.round(totals.total).toLocaleString("en-US")} THB`,
+    },
+    groupBy === "menu"
+      ? undefined
+      : {
+          facts: [
+            makeFact(ctx, "get_pos_sales", "sales_total", Math.round(totals.total), { unit: "THB", context: label }),
+            makeFact(ctx, "get_pos_sales", "orders", Math.round(totals.orders), { context: label }),
+            ...(totals.guests > 0 ? [makeFact(ctx, "get_pos_sales", "guests", Math.round(totals.guests), { context: label })] : []),
+          ],
+        }
+  )
 }
 
 const KITCHEN_SELECT = "id,store_code,order_type,status,created_at,items_json,memo,delivery_app_code"
@@ -437,10 +440,21 @@ async function runKitchenTimes(ctx: ErpToolContext, args: Record<string, unknown
     ...result,
   }
   const o = result.overall
-  return outcome(data, {
-    title: `${erpToolLabel("get_kitchen_times", ctx.lang)} · ${store} · ${date} ${fromHm}~${toHm || "24:00"}`,
-    snippet: `orders ${o.orders}, checked lines ${o.doneLines}/${o.lines}, avg ${o.avgLineMin ?? "-"} min, p90 ${o.p90LineMin ?? "-"} min`,
-  })
+  const label = `${store} · ${date} ${fromHm}~${toHm || "24:00"}`
+  return outcome(
+    data,
+    {
+      title: `${erpToolLabel("get_kitchen_times", ctx.lang)} · ${label}`,
+      snippet: `orders ${o.orders}, checked lines ${o.doneLines}/${o.lines}, avg ${o.avgLineMin ?? "-"} min, p90 ${o.p90LineMin ?? "-"} min`,
+    },
+    {
+      facts: [
+        makeFact(ctx, "get_kitchen_times", "orders", o.orders, { context: label }),
+        ...(o.avgLineMin != null ? [makeFact(ctx, "get_kitchen_times", "kitchen_avg", o.avgLineMin, { context: label })] : []),
+        ...(o.p90LineMin != null ? [makeFact(ctx, "get_kitchen_times", "kitchen_p90", o.p90LineMin, { context: label })] : []),
+      ],
+    }
+  )
 }
 
 async function runStoreOps(ctx: ErpToolContext, args: Record<string, unknown>): Promise<ErpToolOutcome> {
@@ -469,27 +483,11 @@ async function runStaffing(ctx: ErpToolContext, args: Record<string, unknown>): 
   )
 }
 
-type AttendanceRow = {
-  id?: number
-  name?: string | null
-  log_at?: string | null
-  log_type?: string | null
-  status?: string | null
-  late_min?: number | null
-  early_min?: number | null
-  ot_min?: number | null
-}
-
-function bangkokYmdHm(iso: string): { ymd: string; hm: string } {
-  const ms = Date.parse(iso)
-  if (Number.isNaN(ms)) return { ymd: "", hm: "" }
-  const s = new Date(ms + 7 * 3600_000).toISOString()
-  return { ymd: s.slice(0, 10), hm: s.slice(11, 16) }
-}
+const ATTENDANCE_MAX_ROWS = 20000
 
 async function runAttendance(ctx: ErpToolContext, args: Record<string, unknown>): Promise<ErpToolOutcome> {
   const store = resolveStore(ctx, args.store)
-  if (!store || store === "All") return errorOutcome("근태는 매장 하나를 지정해야 합니다.")
+  if (!store) return errorOutcome("매장 정보가 없어 근태를 조회할 수 없습니다.")
   const today = getBangkokTodayDateString()
   const startArg = normalizeYmd(args.start) || today
   const { start, end, clamped } = resolveRange(ctx, startArg, normalizeYmd(args.end) || startArg, 1)
@@ -497,68 +495,62 @@ async function runAttendance(ctx: ErpToolContext, args: Record<string, unknown>)
   const employee = String(args.employee || "").trim()
   const parts = [`log_at=gte.${encodeURIComponent(startISO)}`, `log_at=lt.${encodeURIComponent(endISOExclusive)}`]
   if (employee) parts.push(`name=ilike.${encodeURIComponent(`*${employee}*`)}`)
-  const fragments = attendanceStoreNamePostgrestFilterFragments(store)
-  const filters = (fragments.length ? fragments : [`store_name=eq.${encodeURIComponent(store)}`]).map((f) =>
-    [f, ...parts].join("&")
-  )
+  const isAll = store === "All"
+  const fragments = isAll ? [] : attendanceStoreNamePostgrestFilterFragments(store)
+  const storeFilters = isAll
+    ? [""]
+    : fragments.length
+      ? fragments
+      : [`store_name=eq.${encodeURIComponent(store)}`]
+  const filters = storeFilters.map((f) => [f, ...parts].filter(Boolean).join("&"))
   const chunks = await Promise.all(
     filters.map((filter) =>
       selectWithSaasTenantFallback("attendance_logs", ctx.tenantScope, filter, (scopedFilter) =>
-        supabaseSelectFilter("attendance_logs", scopedFilter, {
-          select: "id,name,log_at,log_type,status,late_min,early_min,ot_min",
+        supabaseSelectFilterAllPages("attendance_logs", scopedFilter, {
+          select: "id,name,store_name,log_at,log_type,status,late_min,early_min,ot_min",
           order: "log_at.asc",
-          limit: 5000,
+          maxRows: ATTENDANCE_MAX_ROWS,
         })
       ).catch(() => [])
     )
   )
   const seen = new Set<number>()
-  const rows = (chunks.flat() as AttendanceRow[]).filter((r) => {
+  const rows = (chunks.flat() as AttendanceLogInput[]).filter((r) => {
     if (r.id == null) return true
     if (seen.has(r.id)) return false
     seen.add(r.id)
     return true
   })
-
-  type Agg = { name: string; days: Set<string>; late: number; lateMin: number; earlyMin: number; otMin: number; firstIn?: string; lastOut?: string }
-  const byName = new Map<string, Agg>()
-  for (const r of rows) {
-    const name = String(r.name || "").trim() || "?"
-    const a = byName.get(name) || { name, days: new Set<string>(), late: 0, lateMin: 0, earlyMin: 0, otMin: 0 }
-    const { ymd, hm } = bangkokYmdHm(String(r.log_at || ""))
-    const type = String(r.log_type || "").trim()
-    if (type === "출근") {
-      if (ymd) a.days.add(ymd)
-      if (!a.firstIn) a.firstIn = hm
-      if (num(r.late_min) > 0) {
-        a.late += 1
-        a.lateMin += num(r.late_min)
-      }
-    } else if (type === "퇴근") {
-      a.lastOut = hm
-      a.earlyMin += Math.max(0, num(r.early_min))
-      a.otMin += Math.max(0, num(r.ot_min))
-    }
-    byName.set(name, a)
-  }
-  const singleDay = start === end
-  const employees = [...byName.values()]
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .slice(0, 60)
-    .map((a) => ({
-      name: a.name,
-      daysIn: a.days.size,
-      lateCount: a.late,
-      lateMin: Math.round(a.lateMin),
-      earlyLeaveMin: Math.round(a.earlyMin),
-      otMin: Math.round(a.otMin),
-      ...(singleDay ? { clockIn: a.firstIn ?? null, clockOut: a.lastOut ?? null } : {}),
-    }))
+  const truncatedLogs = rows.length >= ATTENDANCE_MAX_ROWS
+  const summary = summarizeAttendanceLogs(rows, {
+    singleDay: start === end,
+    splitByStore: isAll,
+  })
+  const label = start === end ? `${store} · ${start}` : `${store} · ${start}~${end}`
   return outcome(
-    { store, start, end, rangeClampedByPolicy: clamped, logCount: rows.length, employees },
+    {
+      clockedInCount: summary.clockedInCount,
+      logCount: summary.logCount,
+      headcountRule: summary.headcountRule,
+      store,
+      start,
+      end,
+      rangeClampedByPolicy: clamped,
+      truncatedLogs,
+      truncatedEmployees: summary.truncatedEmployees,
+      clockedInNames: summary.clockedInNames,
+      employees: summary.employees,
+      ...(summary.byStore ? { byStore: summary.byStore } : {}),
+    },
     {
       title: `${erpToolLabel("get_attendance", ctx.lang)} · ${store} · ${start}~${end}`,
-      snippet: `${employees.length} employees, ${rows.length} logs`,
+      snippet: `출근 ${summary.clockedInCount}명, 기록 ${summary.logCount}건`,
+    },
+    {
+      facts: [
+        makeFact(ctx, "get_attendance", "clocked_in", summary.clockedInCount, { context: label }),
+        makeFact(ctx, "get_attendance", "attendance_logs", summary.logCount, { context: label }),
+      ],
     }
   )
 }
@@ -596,7 +588,8 @@ async function runStoreStock(ctx: ErpToolContext, args: Record<string, unknown>)
   const limit = clampInt(args.limit, 50, 150)
   return outcome(
     { store, asOf: getBangkokTodayDateString(), itemCount: list.length, items: list.slice(0, limit) },
-    { title: `${erpToolLabel("get_store_stock", ctx.lang)} · ${store}`, snippet: `${list.length} items${keyword ? ` (${keyword})` : ""}` }
+    { title: `${erpToolLabel("get_store_stock", ctx.lang)} · ${store}`, snippet: `${list.length} items${keyword ? ` (${keyword})` : ""}` },
+    { facts: [makeFact(ctx, "get_store_stock", "stock_items", list.length, { context: `${store}${keyword ? ` · ${keyword}` : ""}` })] }
   )
 }
 
@@ -630,7 +623,13 @@ const RUNNERS: Record<ErpToolName, (ctx: ErpToolContext, args: Record<string, un
   get_store_ops: runStoreOps,
   get_staffing: runStaffing,
   get_attendance: runAttendance,
+  get_schedule_attendance: runScheduleAttendance,
   get_store_stock: runStoreStock,
+  get_complaints: runComplaints,
+  get_daily_close: runDailyClose,
+  get_store_orders: runStoreOrders,
+  get_delivery_ops: runDeliveryOps,
+  get_menu_cost: runMenuCost,
   get_weather_holidays: runWeather,
   search_erp_docs: runDocs,
 }

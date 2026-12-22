@@ -147,6 +147,11 @@ export const I18N_BASE_MS = {
   aiCenterContinueOpen: 'Open next step',
   aiCenterContinueAfterExecute: 'Execution complete. Review and send on the next screen.',
   aiCenterConversationHistory: 'Perbualan terkini',
+  aiCenterConversationThread: 'Perbualan ini',
+  aiCenterNewConversation: 'Perbualan baharu',
+  aiCenterFollowupQuestion: 'Soalan susulan',
+  aiCenterFollowupPlaceholder: 'Tanya susulan berdasarkan jawapan sebelumnya.',
+  aiCenterContinueAnswer: 'Teruskan jawapan',
   aiCenterDatePreset30d: '30 hari lepas',
   aiCenterCreateNoticeFromAnswer: 'Answer → notice draft',
   aiCenterCreateTaskFromAnswer: 'Answer → follow-up task draft',
@@ -180,7 +185,7 @@ export const I18N_BASE_MS = {
   helpSum_admin_ai_center:
     'Tanya soalan menggunakan data ERP, pengetahuan dalaman, dan cuaca/cuti; laksana selepas kelulusan di Pusat AI.',
   helpHow_admin_ai_center:
-    '① Q&A: pilih kedai, julat tarikh (Bangkok), intent.\n② Sambung ke draf tugasan/notis.\n③ Cipta permintaan kelulusan.\n④ Semak draf AI.\n⑤ Perbualan terkini.\n⑥ Open next step selepas kelulusan.',
+    '① Q&A: pilih kedai, julat tarikh (Bangkok), intent.\n· Bilangan hadir ialah pekerja unik yang clock-in, bukan bilangan log.\n· Boleh tanya jadual kerja berbanding kehadiran sebenar (tidak hadir, lewat), nisbah kos menu, pesanan kedai, pesanan/pembatalan aplikasi penghantaran, aduan dan beza tutup harian.\n· Kad angka di atas jawapan diambil terus dari ERP; jika jawapan berbeza, ikut kad dan tekan 👎 untuk melapor.\n· Soalan mudah guna model pantas; soalan analisis/perbandingan bertukar ke model lanjutan secara automatik.\n· Selepas jawapan, tanya susulan dalam perbualan yang sama. Setiap jawapan boleh terus jadi draf tugasan/notis.\n· Taklimat pagi di atas meringkaskan jualan semalam (berbanding biasa), kehadiran, lewat, aduan terbuka dan tutup harian yang tiada; dijana 08:00 Bangkok setiap hari.\n② Sambung ke draf tugasan/notis.\n③ Cipta permintaan kelulusan.\n④ Semak draf AI.\n⑤ Muat perbualan terkini dan terus bertanya.\n⑥ Open next step selepas kelulusan.',
   adminNotices: 'Notis',
   companyHybridDocuments: 'Pengurusan dokumen',
   adminWorkLog: 'Log kerja',

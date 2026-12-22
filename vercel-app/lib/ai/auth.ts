@@ -47,6 +47,16 @@ export async function requireAiAccess(req: NextRequest): Promise<
   }
 }
 
+/** AI 도구가 기존 API 핸들러를 같은 사용자 권한으로 호출할 때 넘길 인증 헤더 */
+export function aiForwardAuthHeaders(req: NextRequest): Record<string, string> {
+  const out: Record<string, string> = {}
+  const authorization = req.headers.get("authorization")
+  const cookie = req.headers.get("cookie")
+  if (authorization) out.authorization = authorization
+  if (cookie) out.cookie = cookie
+  return out
+}
+
 export async function requireAiApprover(req: NextRequest): Promise<
   | { ok: true; scoped: AiScopedAuth }
   | { ok: false; response: NextResponse }

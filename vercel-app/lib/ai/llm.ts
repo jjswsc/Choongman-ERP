@@ -175,6 +175,7 @@ export async function* streamChatCompletionWithTools(
     toolChoice?: "auto" | "none"
     temperature?: number
     maxTokens?: number
+    model?: string
   }
 ): AsyncGenerator<ToolStreamEvent> {
   const apiKey = process.env.OPENAI_API_KEY?.trim()
@@ -182,7 +183,7 @@ export async function* streamChatCompletionWithTools(
     yield { type: "done", model: null, usage: null }
     return
   }
-  const model = process.env.OPENAI_ERP_AI_MODEL?.trim() || "gpt-4o-mini"
+  const model = options.model?.trim() || process.env.OPENAI_ERP_AI_MODEL?.trim() || "gpt-4o-mini"
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: {

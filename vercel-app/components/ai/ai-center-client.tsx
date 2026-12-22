@@ -31,6 +31,9 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { AiSimpleMarkdown } from "@/components/ai/ai-simple-markdown"
+import { AiFactTiles } from "@/components/ai/ai-fact-tiles"
+import { AiAnswerFeedback } from "@/components/ai/ai-answer-feedback"
+import { AiDailyBriefingCard } from "@/components/ai/ai-daily-briefing-card"
 import {
   AiCenterActionForm,
   buildActionPayloadFromForm,
@@ -53,12 +56,18 @@ import {
   getAiDrafts,
   getAiMetrics,
   getAiConversations,
+  getAiConversationDetail,
+  getAiFeedbackOverview,
   saveAiConversationTurn,
   syncExternalContext,
   proposeAiAction,
   AiApiError,
   type AiActionType,
   type AiAskResponse,
+  type AiCitation,
+  type AiFact,
+  type AiFeedbackOverview,
+  type AiModelTier,
   type AiActionRequestRow,
   type AiConversationSummary,
   type AiIntent,
@@ -68,7 +77,13 @@ import {
 } from "@/lib/ai-center-client"
 import { resolveAiDatePreset, type AiDatePresetId } from "@/lib/ai-center-date-presets"
 import { useAuth } from "@/lib/auth-context"
-import { canApproveAiActions, isAccountingRole, isOfficeRole } from "@/lib/permissions"
+import {
+  canApproveAiActions,
+  isAccountingRole,
+  isFranchiseeRole,
+  isManagerRole,
+  isOfficeRole,
+} from "@/lib/permissions"
 import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
 import { useStoreList } from "@/lib/use-store-list"
@@ -76,6 +91,17 @@ import { filterPosSalesStoreOptionsForManagement } from "@/lib/pos-sales-test-of
 import { cn } from "@/lib/utils"
 
 type AiCenterTab = "qa" | "actions" | "approvals" | "drafts" | "metrics"
+
+type ThreadTurn = {
+  query: string
+  answer: string
+  facts?: AiFact[]
+  citations?: AiCitation[]
+  toolNames?: string[]
+  model?: string | null
+  modelTier?: AiModelTier | null
+  messageId?: number | null
+}
 
 const TAB_ICONS: Record<AiCenterTab, React.ComponentType<{ className?: string }>> = {
   qa: MessageSquare,
@@ -139,6 +165,8 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
   )
   const canApprove = canApproveAiActions(auth?.role || "")
   const canSelectCrossStore = isOfficeRole(auth?.role || "") || isAccountingRole(auth?.role || "")
+  const canSeeBriefing =
+    canSelectCrossStore || isManagerRole(auth?.role || "") || isFranchiseeRole(auth?.role || "")
 
   const initialStore = React.useMemo(() => {
     if (typeof window !== "undefined" && compact) {
@@ -173,6 +201,7 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
   const [askLoading, setAskLoading] = React.useState(false)
   const [askRes, setAskRes] = React.useState<AiAskResponse | null>(null)
   const [streamingAnswer, setStreamingAnswer] = React.useState("")
+  const [liveFacts, setLiveFacts] = React.useState<AiFact[]>([])
   const [toolSteps, setToolSteps] = React.useState<{ name: string; label: string; done: boolean }[]>([])
   const [askError, setAskError] = React.useState("")
 
@@ -195,6 +224,7 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
 
   const [metrics, setMetrics] = React.useState<AiMetrics | null>(null)
   const [metricsLoading, setMetricsLoading] = React.useState(false)
+  const [feedbackOverview, setFeedbackOverview] = React.useState<AiFeedbackOverview | null>(null)
   const [syncLoading, setSyncLoading] = React.useState(false)
   const [syncMsg, setSyncMsg] = React.useState("")
 
@@ -209,6 +239,8 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
   const [conversationId, setConversationId] = React.useState<number | undefined>(undefined)
   const [conversations, setConversations] = React.useState<AiConversationSummary[]>([])
   const [conversationsLoading, setConversationsLoading] = React.useState(false)
+  const [threadTurns, setThreadTurns] = React.useState<ThreadTurn[]>([])
+  const [conversationLoadingId, setConversationLoadingId] = React.useState<number | null>(null)
   const [lastContinueUrl, setLastContinueUrl] = React.useState<string | null>(null)
 
   const opsStoreFilter = canSelectCrossStore ? store : auth?.store || AI_CENTER_ALL_STORE
@@ -228,7 +260,6 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
   }, [])
 
   React.useEffect(() => {
-    setFormValues(defaultActionFormValues(actionType, t))
     setReason(t("aiCenterDefaultReason"))
   }, [actionType, t])
 
@@ -275,7 +306,12 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
   const reloadMetrics = React.useCallback(async () => {
     setMetricsLoading(true)
     try {
-      setMetrics(await getAiMetrics(opsStoreFilter))
+      const [m, fb] = await Promise.all([
+        getAiMetrics(opsStoreFilter),
+        getAiFeedbackOverview(7).catch(() => null),
+      ])
+      setMetrics(m)
+      setFeedbackOverview(fb)
     } catch {
       // ignore
     } finally {
@@ -316,23 +352,82 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
   }, [reloadHistory, reloadMetrics, reloadDrafts, reloadConversations])
 
   const persistConversation = React.useCallback(
-    async (answer: string) => {
-      if (!query.trim() || !answer.trim()) return
+    async (turn: ThreadTurn): Promise<number | null> => {
+      if (!turn.query.trim() || !turn.answer.trim()) return null
       try {
         const saved = await saveAiConversationTurn({
           conversationId,
-          query,
-          answer,
+          query: turn.query,
+          answer: turn.answer,
           intent,
+          meta: {
+            facts: turn.facts || [],
+            citations: turn.citations || [],
+            toolNames: turn.toolNames || [],
+            model: turn.model || "",
+            modelTier: turn.modelTier || "",
+          },
         })
         setConversationId(saved.conversationId)
         void reloadConversations()
+        return saved.assistantMessageId
       } catch {
         // table may not exist yet
+        return null
       }
     },
-    [conversationId, query, intent, reloadConversations]
+    [conversationId, intent, reloadConversations]
   )
+
+  const startNewConversation = React.useCallback(() => {
+    setConversationId(undefined)
+    setThreadTurns([])
+    setQuery("")
+    setAskRes(null)
+    setStreamingAnswer("")
+    setLiveFacts([])
+    setToolSteps([])
+    setAskError("")
+  }, [])
+
+  const openConversation = React.useCallback(async (id: number) => {
+    setConversationLoadingId(id)
+    setAskError("")
+    try {
+      const detail = await getAiConversationDetail(id)
+      const turns: ThreadTurn[] = []
+      let pendingQuery = ""
+      for (const m of detail.messages || []) {
+        if (m.role === "user") pendingQuery = m.content
+        else if (m.role === "assistant" && pendingQuery) {
+          const meta = m.meta || {}
+          turns.push({
+            query: pendingQuery,
+            answer: m.content,
+            facts: Array.isArray(meta.facts) ? meta.facts : [],
+            citations: Array.isArray(meta.citations) ? meta.citations : [],
+            toolNames: Array.isArray(meta.toolNames) ? meta.toolNames : [],
+            model: meta.model || null,
+            modelTier: meta.modelTier === "advanced" || meta.modelTier === "fast" ? meta.modelTier : null,
+            messageId: m.id,
+          })
+          pendingQuery = ""
+        }
+      }
+      setConversationId(id)
+      setThreadTurns(turns)
+      setQuery("")
+      const last = turns[turns.length - 1]
+      setAskRes(last ? { answer: last.answer, citations: last.citations || [], facts: last.facts } : null)
+      setStreamingAnswer("")
+      setLiveFacts([])
+      setToolSteps([])
+    } catch (e) {
+      setAskError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setConversationLoadingId(null)
+    }
+  }, [])
 
   const onSyncExternal = React.useCallback(() => {
     setSyncLoading(true)
@@ -346,17 +441,34 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
       })
   }, [t, reloadMetrics])
 
-  const onAsk = async () => {
+  const onAsk = async (override?: string) => {
+    const askedQuery = (override ?? query).trim()
+    if (!askedQuery || askLoading) return
+    if (override != null) setQuery(askedQuery)
     setAskLoading(true)
     setAskError("")
     setAskRes(null)
     setStreamingAnswer("")
+    setLiveFacts([])
     setToolSteps([])
-    const payload = { query, intent, store, lang, dateRange: { start, end } }
+    const payload = { query: askedQuery, intent, store, lang, dateRange: { start, end }, conversationId }
+    const finishTurn = async (answer: string, extras: Omit<ThreadTurn, "query" | "answer">) => {
+      const text = answer.trim()
+      if (!text) return
+      const turn: ThreadTurn = { query: askedQuery, answer: text, ...extras }
+      setThreadTurns((prev) => [...prev, turn])
+      setQuery("")
+      const messageId = await persistConversation(turn)
+      if (messageId != null) {
+        setThreadTurns((prev) => prev.map((x) => (x === turn ? { ...x, messageId } : x)))
+      }
+    }
     try {
       if (useStream) {
         let metaPartial: Partial<AiAskResponse> = {}
         const citationAcc: AiAskResponse["citations"] = []
+        const factAcc: AiFact[] = []
+        let doneInfo: { model?: string | null; toolNames?: string[]; modelTier?: AiModelTier | null } = {}
         let answerAcc = ""
         await askAiCenterStream(payload, {
           onMeta: (m) => {
@@ -375,14 +487,18 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
           onCitations: (list) => {
             citationAcc.push(...list)
           },
+          onFacts: (list) => {
+            factAcc.push(...list)
+            setLiveFacts([...factAcc])
+          },
           onDelta: (text) => {
             answerAcc += text
             setStreamingAnswer(answerAcc)
           },
-          onDone: async ({ model, usage }) => {
-            const finalAnswer = answerAcc
+          onDone: ({ model, usage, toolNames, modelTier }) => {
+            doneInfo = { model, toolNames, modelTier }
             setAskRes({
-              answer: finalAnswer,
+              answer: answerAcc,
               citations: [...(metaPartial.citations || []), ...citationAcc],
               meta: metaPartial.meta,
               externalSummary: metaPartial.externalSummary,
@@ -391,20 +507,42 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
               model,
               usage,
               plan: [],
+              facts: [...factAcc],
+              toolNames,
+              modelTier,
             })
-            await persistConversation(finalAnswer)
           },
           onError: (msg) => setAskError(msg),
         })
         if (!answerAcc.trim()) {
           const res = await askAiCenter(payload)
           setAskRes(res)
-          await persistConversation(res.answer)
+          await finishTurn(res.answer, {
+            facts: res.facts,
+            citations: res.citations,
+            toolNames: res.toolNames,
+            model: res.model,
+            modelTier: res.modelTier,
+          })
+        } else {
+          await finishTurn(answerAcc, {
+            facts: [...factAcc],
+            citations: [...(metaPartial.citations || []), ...citationAcc],
+            toolNames: doneInfo.toolNames,
+            model: doneInfo.model,
+            modelTier: doneInfo.modelTier,
+          })
         }
       } else {
         const res = await askAiCenter(payload)
         setAskRes(res)
-        await persistConversation(res.answer)
+        await finishTurn(res.answer, {
+          facts: res.facts,
+          citations: res.citations,
+          toolNames: res.toolNames,
+          model: res.model,
+          modelTier: res.modelTier,
+        })
       }
     } catch (e) {
       if (!useStream) setAskRes(null)
@@ -471,18 +609,18 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
     syncUrl({ start: r.start, end: r.end })
   }
 
-  const createActionFromAnswer = (type: AiActionType) => {
+  const createActionFromAnswer = (type: AiActionType, sourceText: string = displayAnswer) => {
     onChangeActionType(type)
     if (type === "create_notice_draft" || type === "create_weather_campaign_draft") {
       setFormValues({
         title: t("aiCenterFromAnswerNoticeTitle"),
-        content: displayAnswer.slice(0, 8000),
+        content: sourceText.slice(0, 8000),
         targetStore: store || AI_CENTER_ALL_STORE,
       })
     } else if (type === "create_followup_task" || type === "create_shift_adjustment_draft") {
       setFormValues({
         taskTitle: t("aiCenterFromAnswerTaskTitle"),
-        description: displayAnswer.slice(0, 4000),
+        description: sourceText.slice(0, 4000),
         owner: "",
         storeScope: store || AI_CENTER_ALL_STORE,
         dueDate: "",
@@ -572,6 +710,9 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
 
         <TabsContent value="qa" className={adminTabsContentCn}>
           <div className="space-y-4">
+            {!compact && canSeeBriefing ? (
+              <AiDailyBriefingCard t={t} lang={lang} store={opsStoreFilter} onAsk={(prompt) => void onAsk(prompt)} />
+            ) : null}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <p className="mb-1 text-xs text-muted-foreground">{t("aiCenterQuestionType")}</p>
@@ -643,14 +784,15 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
                       <button
                         key={c.id}
                         type="button"
-                        className="max-w-full truncate rounded-md border px-2 py-1 text-left text-xs hover:bg-muted/50"
+                        className={cn(
+                          "max-w-full truncate rounded-md border px-2 py-1 text-left text-xs hover:bg-muted/50",
+                          conversationId === c.id ? "border-primary/40 bg-primary/5" : ""
+                        )}
                         title={c.title}
-                        onClick={() => {
-                          setConversationId(c.id)
-                          setQuery(c.title)
-                        }}
+                        disabled={conversationLoadingId === c.id}
+                        onClick={() => void openConversation(c.id)}
                       >
-                        {c.title}
+                        {conversationLoadingId === c.id ? t("loading") : c.title}
                       </button>
                     ))}
                   </div>
@@ -672,21 +814,130 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
               ))}
             </div>
 
+            {threadTurns.length > 0 ? (
+              <div className="space-y-3 rounded-xl border bg-muted/10 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-muted-foreground">{t("aiCenterConversationThread")}</p>
+                  <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={startNewConversation}>
+                    {t("aiCenterNewConversation")}
+                  </Button>
+                </div>
+                {threadTurns.map((turn, i) => (
+                  <div key={`${turn.query}-${i}`} className="space-y-2 rounded-lg border bg-background p-3">
+                    <div>
+                      <p className="mb-1 text-[11px] font-medium text-muted-foreground">{t("aiCenterQuestion")}</p>
+                      <p className="whitespace-pre-wrap text-sm">{turn.query}</p>
+                    </div>
+                    <AiFactTiles facts={turn.facts} title={t("aiCenterFactsTitle")} hint={t("aiCenterFactsHint")} compact />
+                    <div>
+                      <p className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                        {t("aiCenterAnswer")}
+                        {turn.modelTier ? (
+                          <Badge variant="outline" className="h-4 px-1 text-[10px] font-normal" title={turn.model || ""}>
+                            {turn.modelTier === "advanced" ? t("aiCenterModelAdvanced") : t("aiCenterModelFast")}
+                          </Badge>
+                        ) : null}
+                      </p>
+                      <AiSimpleMarkdown text={turn.answer} />
+                    </div>
+                    {turn.citations?.length ? (
+                      <details className="text-xs">
+                        <summary className="cursor-pointer text-muted-foreground">
+                          {t("aiCenterCitationsCount").replace("{n}", String(turn.citations.length))}
+                        </summary>
+                        <div className="mt-1.5 space-y-1.5">
+                          {turn.citations.map((c, ci) => (
+                            <div key={`${c.id}-${ci}`} className="rounded-md border bg-muted/20 p-2">
+                              <p className="font-medium">{c.title}</p>
+                              <p className="text-muted-foreground">{c.source}</p>
+                              {c.snippet ? <p className="mt-0.5 text-muted-foreground">{c.snippet}</p> : null}
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    ) : null}
+                    <div className="flex flex-wrap items-start justify-between gap-2 border-t pt-2">
+                      <AiAnswerFeedback
+                        t={t}
+                        target={{
+                          query: turn.query,
+                          answer: turn.answer,
+                          conversationId,
+                          messageId: turn.messageId,
+                          facts: turn.facts,
+                          toolNames: turn.toolNames,
+                          model: turn.model,
+                          modelTier: turn.modelTier,
+                        }}
+                      />
+                      <div className="flex flex-wrap gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          className="h-7 text-xs"
+                          onClick={() => createActionFromAnswer("create_followup_task", turn.answer)}
+                        >
+                          {t("aiCenterCreateTaskFromAnswer")}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs"
+                          onClick={() => createActionFromAnswer("create_notice_draft", turn.answer)}
+                        >
+                          {t("aiCenterCreateNoticeFromAnswer")}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                {!askLoading ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-muted-foreground">{t("aiCenterFollowupChipsTitle")}</span>
+                    {[
+                      t("aiCenterFollowupChipThaiLine"),
+                      t("aiCenterFollowupChipCompare"),
+                      t("aiCenterFollowupChipByStore"),
+                      t("aiCenterFollowupChipWhy"),
+                    ].map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        className="rounded-full border bg-background px-2.5 py-0.5 text-xs hover:bg-muted/60"
+                        onClick={() => void onAsk(chip)}
+                      >
+                        {chip}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
             <div>
-              <p className="mb-1 text-xs text-muted-foreground">{t("aiCenterQuestion")}</p>
+              <p className="mb-1 text-xs text-muted-foreground">
+                {threadTurns.length > 0 ? t("aiCenterFollowupQuestion") : t("aiCenterQuestion")}
+              </p>
               <Textarea
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="min-h-[110px]"
-                placeholder={t("aiCenterQuestionPlaceholder")}
+                placeholder={threadTurns.length > 0 ? t("aiCenterFollowupPlaceholder") : t("aiCenterQuestionPlaceholder")}
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" onClick={() => void onAsk()} disabled={askLoading || !query.trim()}>
                 {askLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {t("aiCenterGenerateAnswer")}
+                {threadTurns.length > 0 ? t("aiCenterContinueAnswer") : t("aiCenterGenerateAnswer")}
               </Button>
+              {threadTurns.length > 0 ? (
+                <Button type="button" variant="outline" onClick={startNewConversation} disabled={askLoading}>
+                  {t("aiCenterNewConversation")}
+                </Button>
+              ) : null}
               <label className="flex items-center gap-2 text-xs text-muted-foreground">
                 <input type="checkbox" checked={useStream} onChange={(e) => setUseStream(e.target.checked)} />
                 {t("aiCenterStreamToggle")}
@@ -719,7 +970,7 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
               </div>
             ) : null}
 
-            {(displayAnswer || askRes) && (
+            {(askLoading && (displayAnswer || askRes)) || askRes ? (
               <div className="space-y-3 rounded-xl border bg-muted/15 p-4">
                 {askRes?.meta ? (
                   <AiPolicySummaryCard t={t} meta={askRes.meta} includeDatePolicy />
@@ -765,10 +1016,19 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
                     </table>
                   </div>
                 ) : null}
-                <div>
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">{t("aiCenterAnswer")}</p>
-                  <AiSimpleMarkdown text={displayAnswer} />
-                </div>
+                {askLoading || !threadTurns.length ? (
+                  <>
+                    <AiFactTiles
+                      facts={askLoading ? liveFacts : askRes?.facts}
+                      title={t("aiCenterFactsTitle")}
+                      hint={t("aiCenterFactsHint")}
+                    />
+                    <div>
+                      <p className="mb-2 text-xs font-medium text-muted-foreground">{t("aiCenterAnswer")}</p>
+                      <AiSimpleMarkdown text={displayAnswer} />
+                    </div>
+                  </>
+                ) : null}
                 {!!askRes?.plan?.length && (
                   <div>
                     <p className="mb-1 text-xs text-muted-foreground">{t("aiCenterRecommendedPlan")}</p>
@@ -779,7 +1039,7 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
                     </ul>
                   </div>
                 )}
-                {displayAnswer ? (
+                {displayAnswer && !askLoading && !threadTurns.length ? (
                   <div className="flex flex-wrap gap-2 border-t pt-3">
                     <Button type="button" size="sm" variant="secondary" onClick={() => createActionFromAnswer("create_followup_task")}>
                       {t("aiCenterCreateTaskFromAnswer")}
@@ -789,7 +1049,7 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
                     </Button>
                   </div>
                 ) : null}
-                {!!askRes?.citations?.length && (
+                {!!askRes?.citations?.length && !threadTurns.length && (
                   <div>
                     <p className="mb-1 text-xs text-muted-foreground">{t("aiCenterCitations")}</p>
                     <div className="space-y-2">
@@ -804,7 +1064,7 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
                   </div>
                 )}
               </div>
-            )}
+            ) : null}
           </div>
         </TabsContent>
 
@@ -1049,6 +1309,42 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
               </div>
             ) : null}
             <p className="text-xs text-muted-foreground">{t("aiCenterMetricsCostNote")}</p>
+            {feedbackOverview ? (
+              <div className="space-y-2 rounded-lg border p-3">
+                <p className="text-sm font-medium">{t("aiCenterFeedbackOverviewTitle")}</p>
+                <div className="grid grid-cols-3 gap-2">
+                  <MetricTile label={t("aiCenterFeedbackHelpful")} value={String(feedbackOverview.up)} />
+                  <MetricTile label={t("aiCenterFeedbackWrong")} value={String(feedbackOverview.down)} />
+                  <MetricTile
+                    label={t("aiCenterFeedbackPositiveRate")}
+                    value={feedbackOverview.positiveRatePct != null ? `${feedbackOverview.positiveRatePct}%` : "-"}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">{t("aiCenterFeedbackRecentWrong")}</p>
+                {feedbackOverview.recentNegative.length ? (
+                  <div className="space-y-1.5">
+                    {feedbackOverview.recentNegative.map((f) => (
+                      <details key={f.id} className="rounded-md border bg-muted/10 p-2 text-xs">
+                        <summary className="cursor-pointer">
+                          <span className="font-medium">{f.query.slice(0, 120)}</span>
+                          <span className="ml-2 text-muted-foreground">
+                            {f.createdAt.slice(0, 16).replace("T", " ")} · {f.userName} · {f.userStore}
+                            {f.modelTier ? ` · ${f.modelTier}` : ""}
+                          </span>
+                        </summary>
+                        {f.comment ? <p className="mt-1.5 text-red-700 dark:text-red-300">{f.comment}</p> : null}
+                        {f.toolNames ? <p className="mt-1 text-muted-foreground">tools: {f.toolNames}</p> : null}
+                        <div className="mt-1.5 max-h-48 overflow-y-auto rounded border bg-background p-2">
+                          <AiSimpleMarkdown text={f.answer} />
+                        </div>
+                      </details>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">{t("aiCenterFeedbackEmpty")}</p>
+                )}
+              </div>
+            ) : null}
           </div>
         </TabsContent>
       </Tabs>
