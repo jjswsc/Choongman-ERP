@@ -51,6 +51,11 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: { bodySizeLimit: "10mb" },
     proxyClientMaxBodySize: "10mb",
+    /**
+     * Vercel Standard(8GB): 메인 프로세스(heap 4096) + "Collecting page data" worker 3개가 겹치면 OOM(SIGKILL).
+     * Vercel에서만 worker 1개로 제한(조금 느려지지만 메모리 안정).
+     */
+    ...(process.env.VERCEL === "1" ? { cpus: 1, webpackMemoryOptimizations: true } : {}),
   },
   // outputFileTracingRoot와 turbopack.root 동일하게 맞춤 (Vercel 빌드 경고 해결)
   outputFileTracingRoot: vercelAppDir,
