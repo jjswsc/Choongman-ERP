@@ -104,6 +104,7 @@ import {
   qrCartItemsAlreadyContainLines,
   resolveQrCartCasBaseRow,
 } from '@/lib/qr-table-cart-write'
+import type { ServerTiming } from '@/lib/server-timing'
 import {
   QR_TABLE_CREATED_BY_PREFIX,
   buffetTierDisplayName,
@@ -2459,11 +2460,13 @@ async function foldSeparateOpenBillsIntoOldest(params: {
   tableName: string
   sessionId: number
   sessionOrderId: number
+  /** 호출부가 미리 시작한 `listRecentOpenDineInOrders` 결과 — 없으면 여기서 조회 */
+  openOrders?: OpenDineInAttachRow[]
 }): Promise<OpenDineInAttachRow | null> {
   const tableName = String(params.tableName || '').trim()
   const sessionOrderId = Math.trunc(Number(params.sessionOrderId) || 0)
   if (!tableName) return null
-  const rows = await listRecentOpenDineInOrders(params.storeCode)
+  const rows = params.openOrders ?? (await listRecentOpenDineInOrders(params.storeCode))
   const attach = resolveQrBillAttach({
     sessionOrderId,
     tableName,
@@ -2474,6 +2477,10 @@ async function foldSeparateOpenBillsIntoOldest(params: {
   const keep = rows.find((row) => Math.trunc(Number(row.id || 0)) === keepId)
   if (!keep?.id) return null
   const absorbIds = attach.absorbOrderIds.filter((id) => id !== keepId)
+  // 미리 받아 둔 목록은 메뉴 검증 시간만큼 오래됐다. 합치기·세션 이동처럼 쓰기가 필요하면 최신 목록으로 다시 판정한다.
+  if (params.openOrders && (absorbIds.length > 0 || keepId !== sessionOrderId)) {
+    return foldSeparateOpenBillsIntoOldest({ ...params, openOrders: undefined })
+  }
   if (absorbIds.length === 0) {
     if (keepId !== sessionOrderId && params.sessionId > 0) {
       await supabaseUpdateByFilter('pos_qr_table_sessions', `id=eq.${params.sessionId}`, {
@@ -2675,8 +2682,12 @@ export async function closeQrTableSessionsForPosOrder(params: {
 export async function submitQrCart(params: {
   session: QrTableSession
   lines: QrCartLineInput[]
+  timing?: ServerTiming
+  /** 응답 뒤로 미뤄도 되는 후처리 — 라우트는 `after()`를 넘긴다. 없으면 즉시 await */
+  deferAfterResponse?: (task: () => Promise<void>) => void
 }): Promise<{ orderId: number; addedCount: number; order: QrGuestOrderSummary }> {
   const session = params.session
+  const timing = params.timing
   if (session.status !== 'active' || !session.entryPaid) throw new Error('entry_not_ready')
   if (!session.posOrderId) throw new Error('order_missing')
   if (session.extrasPaymentModeResolved === 'prepay') {
@@ -2702,6 +2713,12 @@ export async function submitQrCart(params: {
       console.error('qr_table cart promo load:', e)
       return new Map<string, QrGuestPromoCompose>()
     })
+  // 빌 합치기용 열린 주문 목록도 메뉴 검증과 동시에 시작 (검증 실패로 먼저 throw해도 unhandled rejection 없게 결과를 감싼다)
+  const openOrdersPromise: Promise<{ rows: OpenDineInAttachRow[] } | { error: unknown }> =
+    listRecentOpenDineInOrders(session.storeCode).then(
+      (rows) => ({ rows }),
+      (error: unknown) => ({ error })
+    )
   const [
     included,
     extraAllow,
@@ -2767,6 +2784,7 @@ export async function submitQrCart(params: {
     })),
     promoComposePromise,
   ])
+  timing?.mark('menus')
   const optionsByMenuId = filterHallOptionsByPartSoldOut(
     optionsByMenuIdRaw,
     optionStepSoldOut.soldOutKeys
@@ -2926,11 +2944,14 @@ export async function submitQrCart(params: {
   let billOrderId = session.posOrderId
   let billOrder = order
   try {
+    const openOrders = await openOrdersPromise
+    if ('error' in openOrders) throw openOrders.error
     const folded = await foldSeparateOpenBillsIntoOldest({
       storeCode: session.storeCode,
       tableName: String(session.tableName || order.table_name || ''),
       sessionId: session.id,
       sessionOrderId: session.posOrderId,
+      openOrders: openOrders.rows,
     })
     if (folded?.id) {
       billOrderId = Math.trunc(Number(folded.id))
@@ -2939,6 +2960,7 @@ export async function submitQrCart(params: {
   } catch (e) {
     console.error('qr fold submit bills:', e)
   }
+  timing?.mark('fold')
 
   // Extras prepay: stash pending amount and do not kitchen-print until paid
   const extrasPrepay = session.extrasPaymentModeResolved === 'prepay' && extrasSubtotal > 0.005
@@ -2955,35 +2977,40 @@ export async function submitQrCart(params: {
         newLines as Parameters<typeof filterKitchenCartLinesForDineInAdd>[0],
         [] as Parameters<typeof filterKitchenCartLinesForDineInAdd>[1]
       )
-  if (kitchenDelta.length) {
-    // 합계 계산·pos_orders UPDATE 보다 먼저 큐에 넣어, 홀 화면보다 주방이 먼저 나가게
-    try {
-      const lineIds = newLines.map((line) => String(line.id || '')).filter(Boolean).join(',')
-      const kitchenRound = resolvePosOrderRoundForLineIds(
-        [...parseItemsJson((billOrder as { items_json?: unknown }).items_json), ...newLines],
-        newLines.map((line) => String(line.id || ''))
-      )
-      await enqueueKitchenPrintJob({
-        storeCode: session.storeCode,
-        orderId: billOrderId,
-        orderNo: String(billOrder.order_no || '').trim() || null,
-        source: 'qr_table_submit',
-        dedupeKey: `order:${billOrderId}:kitchen:qr:${lineIds || addedAt}`,
-        payload: {
-          action: 'update_order',
-          orderType: 'dine_in',
-          kitchenLines: kitchenDelta,
-          orderNo: String(billOrder.order_no || '').trim(),
-          tableName: String(session.tableName || billOrder.table_name || '').trim(),
-          memo: String(billOrder.memo || '').trim(),
-          guestCount: Number(session.guestCount ?? billOrder.guest_count ?? 0) || undefined,
-          ...(kitchenRound ? { roundNo: kitchenRound.round, roundAtMs: kitchenRound.atMs } : {}),
-        },
-      })
-    } catch (e) {
-      console.error('qr_table_submit kitchen enqueue:', e)
-    }
-  }
+  // 주방 큐 등록은 pos_orders 쓰기와 동시에 시작한다. POS는 QR 주방 전표를 pos_print_jobs로만 인쇄하므로
+  // 주문 UPDATE와의 도착 순서에 의존하지 않는다. 응답 전에 반드시 끝까지 await한다(서버리스에서 유실 방지).
+  const kitchenOrder = billOrder
+  const kitchenOrderId = billOrderId
+  const kitchenEnqueuePromise: Promise<void> = kitchenDelta.length
+    ? (async () => {
+        try {
+          const lineIds = newLines.map((line) => String(line.id || '')).filter(Boolean).join(',')
+          const kitchenRound = resolvePosOrderRoundForLineIds(
+            [...parseItemsJson((kitchenOrder as { items_json?: unknown }).items_json), ...newLines],
+            newLines.map((line) => String(line.id || ''))
+          )
+          await enqueueKitchenPrintJob({
+            storeCode: session.storeCode,
+            orderId: kitchenOrderId,
+            orderNo: String(kitchenOrder.order_no || '').trim() || null,
+            source: 'qr_table_submit',
+            dedupeKey: `order:${kitchenOrderId}:kitchen:qr:${lineIds || addedAt}`,
+            payload: {
+              action: 'update_order',
+              orderType: 'dine_in',
+              kitchenLines: kitchenDelta,
+              orderNo: String(kitchenOrder.order_no || '').trim(),
+              tableName: String(session.tableName || kitchenOrder.table_name || '').trim(),
+              memo: String(kitchenOrder.memo || '').trim(),
+              guestCount: Number(session.guestCount ?? kitchenOrder.guest_count ?? 0) || undefined,
+              ...(kitchenRound ? { roundNo: kitchenRound.round, roundAtMs: kitchenRound.atMs } : {}),
+            },
+          })
+        } catch (e) {
+          console.error('qr_table_submit kitchen enqueue:', e)
+        }
+      })()
+    : Promise.resolve()
 
   const cartOrderSelect =
     'id,items_json,status,payment_qr,payment_cash,payment_card,payment_other,subtotal,total,store_code,order_no,table_name,guest_count,memo,updated_at'
@@ -2994,71 +3021,81 @@ export async function submitQrCart(params: {
   let didMutateItems = false
   const maxCartWriteAttempts = 5
   // attempt 0은 fold/초기 select로 이미 가진 billOrder 재사용 — 불필요한 1회 SELECT 제거. 충돌 시에만 재조회.
-  for (let attempt = 0; attempt < maxCartWriteAttempts; attempt++) {
-    let row: (typeof orderRows)[number] | null | undefined = resolveQrCartCasBaseRow({
-      attempt,
-      billOrderId,
-      cachedOrder: billOrder,
-    })
-    if (!row?.id) {
-      const latestRows = (await supabaseSelectFilter('pos_orders', `id=eq.${billOrderId}`, {
-        limit: 1,
-        select: cartOrderSelect,
-      })) as typeof orderRows
-      row = latestRows?.[0]
-    }
-    if (!row?.id) throw new Error('order_missing')
-    const st = String(row.status || '').toLowerCase()
-    if (st === 'paid' || st === 'cancelled' || st === 'completed') throw new Error('order_closed')
-    liveOrder = row
-    const latest = parseItemsJson(row.items_json)
-    if (qrCartItemsAlreadyContainLines(latest, newLines)) {
-      nextItems = latest
+  try {
+    for (let attempt = 0; attempt < maxCartWriteAttempts; attempt++) {
+      let row: (typeof orderRows)[number] | null | undefined = resolveQrCartCasBaseRow({
+        attempt,
+        billOrderId,
+        cachedOrder: billOrder,
+      })
+      if (!row?.id) {
+        const latestRows = (await supabaseSelectFilter('pos_orders', `id=eq.${billOrderId}`, {
+          limit: 1,
+          select: cartOrderSelect,
+        })) as typeof orderRows
+        row = latestRows?.[0]
+      }
+      if (!row?.id) throw new Error('order_missing')
+      const st = String(row.status || '').toLowerCase()
+      if (st === 'paid' || st === 'cancelled' || st === 'completed') throw new Error('order_closed')
+      liveOrder = row
+      const latest = parseItemsJson(row.items_json)
+      if (qrCartItemsAlreadyContainLines(latest, newLines)) {
+        nextItems = latest
+        const financials = await computeQrTableOrderFinancials(session.storeCode, nextItems)
+        subtotal = financials.subtotal
+        pricing = financials.pricing
+        break
+      }
+      nextItems = mergeQrCartItemsForCasWrite(latest, newLines)
       const financials = await computeQrTableOrderFinancials(session.storeCode, nextItems)
       subtotal = financials.subtotal
       pricing = financials.pricing
-      break
-    }
-    nextItems = mergeQrCartItemsForCasWrite(latest, newLines)
-    const financials = await computeQrTableOrderFinancials(session.storeCode, nextItems)
-    subtotal = financials.subtotal
-    pricing = financials.pricing
-    const now = getBangkokDateTimeString()
-    const patch = {
-      items_json: JSON.stringify(nextItems),
-      subtotal,
-      vat: pricing.vatFeeAmt,
-      service_amt: pricing.serviceFeeAmt,
-      total: pricing.finalTotal,
-      updated_at: now,
-    }
-    const prevUpdatedAt = String(row.updated_at || '').trim()
-    if (prevUpdatedAt && attempt < maxCartWriteAttempts - 1) {
-      const casRows = await supabaseUpdateByFilterReturning(
-        'pos_orders',
-        `id=eq.${billOrderId}&updated_at=eq.${encodeURIComponent(prevUpdatedAt)}`,
-        patch
-      )
-      if (!Array.isArray(casRows) || casRows.length === 0) continue
+      const now = getBangkokDateTimeString()
+      const patch = {
+        items_json: JSON.stringify(nextItems),
+        subtotal,
+        vat: pricing.vatFeeAmt,
+        service_amt: pricing.serviceFeeAmt,
+        total: pricing.finalTotal,
+        updated_at: now,
+      }
+      const prevUpdatedAt = String(row.updated_at || '').trim()
+      if (prevUpdatedAt && attempt < maxCartWriteAttempts - 1) {
+        const casRows = await supabaseUpdateByFilterReturning(
+          'pos_orders',
+          `id=eq.${billOrderId}&updated_at=eq.${encodeURIComponent(prevUpdatedAt)}`,
+          patch
+        )
+        if (!Array.isArray(casRows) || casRows.length === 0) continue
+        didMutateItems = true
+        break
+      }
+      await supabaseUpdateByFilter('pos_orders', `id=eq.${billOrderId}`, patch)
       didMutateItems = true
       break
     }
-    await supabaseUpdateByFilter('pos_orders', `id=eq.${billOrderId}`, patch)
-    didMutateItems = true
-    break
+  } finally {
+    await kitchenEnqueuePromise
   }
+  timing?.mark('write')
 
-  // 메뉴가 실제로 추가된 뒤에만 대기 중 계산 QR 무효화(재시도 제출로 발행 QR을 지우지 않음)
+  // 메뉴가 실제로 추가된 뒤에만 대기 중 계산 QR 무효화(재시도 제출로 발행 QR을 지우지 않음).
+  // 계산 QR 재사용은 금액 일치도 검사하므로 응답 직후로 미뤄도 옛 금액 QR이 재사용되지 않는다.
   if (didMutateItems) {
-    try {
-      await supabaseUpdateByFilter('pos_qr_table_sessions', `id=eq.${session.id}`, {
-        pending_bill_partner_txn_id: null,
-        pending_bill_amount: 0,
-        updated_at: getBangkokDateTimeString(),
-      })
-    } catch (e) {
-      console.error('qr_table_submit clear pending bill:', e)
+    const clearPendingBill = async () => {
+      try {
+        await supabaseUpdateByFilter('pos_qr_table_sessions', `id=eq.${session.id}`, {
+          pending_bill_partner_txn_id: null,
+          pending_bill_amount: 0,
+          updated_at: getBangkokDateTimeString(),
+        })
+      } catch (e) {
+        console.error('qr_table_submit clear pending bill:', e)
+      }
     }
+    if (params.deferAfterResponse) params.deferAfterResponse(clearPendingBill)
+    else await clearPendingBill()
   }
 
   const orderSummary = buildGuestOrderSummaryFromOrderRow({
