@@ -2500,6 +2500,28 @@ export const I18N_POS_EN: Record<string, string> = {
     posDutchPayFooterHint:
       'When the sum does not match the order, tabs add Dutch-style shares (per person / remainder). Enter amounts, then tap “Partial payment” below for each payer.',
     posPartialPaymentButton: 'Partial payment',
+    posSplitStepCardQrMixed: 'One guest cannot pay by card and QR together. Split them into separate guests.',
+    posSplitStepQrNotPaid: 'QR payment was not completed. This guest is still unpaid.',
+    posSplitStepRecordFailed:
+      'Payment succeeded but saving the progress failed. Keep this window open and finish the remaining guests.',
+    posSplitResumeGuest: 'Guest',
+    posSplitResumeConfirm: 'Some guests on this order have already paid. Continue with the remaining guests?',
+    posSplitResumeMismatch:
+      'Some guests on this order already paid, but the items or amount changed since then, so it cannot be resumed.',
+    posSplitAbandonExternalConfirm:
+      'Start over? Approved card / QR payments are NOT voided automatically. Void (refund) them on the terminal or bank app first.',
+    posSplitAbandonConfirm: 'Close the previous partial-payment record and start over?',
+    posSplitStepBusyClose: 'A guest payment (card terminal / QR) is in progress. Wait for it or cancel the QR, then close.',
+    posSplitCloseWithSettledConfirm:
+      'Some guests have already paid. The record is kept and you can continue when you reopen this order. Close?',
+    posSplitCloseWithSettledNewOrderConfirm:
+      'Some guests have already paid. This order is not saved yet, so it cannot be resumed after closing. Close anyway?',
+    posSplitStepWaitingQr: 'Waiting for QR payment — moves to the next guest automatically once scanned.',
+    posSplitStepWaitingCard: 'Complete the payment on the card terminal.',
+    posSplitStepCancelQr: 'Cancel QR',
+    posSplitStepLockedHint:
+      'Guests have already paid, so the number of people and split mode are locked. Continue with the remaining guests.',
+    posSplitStepPersonAlreadyPaid: 'This guest has already paid. Assign the items to another guest.',
     posSplitPeople: 'People',
     posPerPersonAmount: 'Per person',
     posProgress: 'Progress',

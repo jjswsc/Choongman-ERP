@@ -145,6 +145,11 @@ import {
 } from '@/lib/pos-pricing'
 import { newPosOrderClientRequestId } from '@/lib/pos-order-client-request-id'
 import { mergeCheckoutPrepaidQr, resolveCheckoutPrepaidQrAmt } from '@/lib/pos-checkout-prepaid-qr'
+import {
+  paymentForTerminalCharge,
+  resolveOrderLinkposPayment,
+  type PosSplitExternalSettleResult,
+} from '@/lib/pos-split-step-settlement'
 import { posOrderCouponFieldsFromOrderRow, posOrderCouponFieldsFromPayload } from '@/lib/pos-order-coupon-fields'
 import { posOrderTierDiscountFieldsFromPayload } from '@/lib/pos-order-tier-discount-fields'
 import { posOrderCollabDiscountFieldsFromPayload } from '@/lib/pos-order-collab-discount-fields'
@@ -1388,6 +1393,11 @@ export default function PosTerminalPage() {
   /** 콜백이 결제 후처리 등록보다 빠를 때 승인 정보 보관 (partnerTxnUid별). */
   const deferredKbankApprovalRef = useRef<
     Record<string, { txnNo?: string; cardBrands?: string[] }>
+  >({})
+  /** 더치페이 손님 1명분 QR — 승인돼도 주문 마감·결과 모달 없이 결제 모달로만 돌려준다 */
+  const kbankSplitStepTxnIdsRef = useRef<Set<string>>(new Set())
+  const kbankSplitStepWaitersRef = useRef<
+    Record<string, (result: { ok: boolean; txnNo?: string }) => void>
   >({})
   useEffect(() => {
     kbankOpsTxnUidRef.current = String(kbankOpsTxnUid || '').trim()
@@ -7240,12 +7250,14 @@ export default function PosTerminalPage() {
     delete deferredKbankApprovalRef.current[key]
     delete kbankPendingOrderIdRef.current[key]
     delete kbankQrDisplayLabelByTxnRef.current[key]
+    kbankSplitStepWaitersRef.current[key]?.({ ok: false })
   }, [])
 
   /** QR Cancel 성공 시: 이미지·세션 정리 + 주문에 미리 올려둔 payment_* 클리어(재결제 가능) */
   const clearUnpaidOrderAfterKbankQrCancel = useCallback(
     async (partnerTxnId: string) => {
       const key = String(partnerTxnId || '').trim()
+      if (key && kbankSplitStepTxnIdsRef.current.has(key)) return
       const orderId =
         (key ? kbankPendingOrderIdRef.current[key] : 0) ||
         Number(kbankActiveOrderIdRef.current || 0) ||
@@ -7365,6 +7377,7 @@ export default function PosTerminalPage() {
       const brands = input.cardBrands ?? kbankOpsCardBrands
       const approval = { txnNo: input.approvalCode, cardBrands: brands }
       const alreadyNotified = kbankCallbackNotifiedTxRef.current === refId
+      const isSplitStepTxn = kbankSplitStepTxnIdsRef.current.has(refId)
       const paidAmount =
         input.amount != null && Number.isFinite(input.amount)
           ? input.amount
@@ -7383,13 +7396,14 @@ export default function PosTerminalPage() {
         if (!tryRunKbankPendingFinalize(refId, approval)) {
           deferredKbankApprovalRef.current[refId] = approval
           /** pending finalize 유실·콜백 선행: 서버에서 status 마감 (웹훅과 동일 헬퍼) */
-          const fallbackOrderId =
-            Number(kbankPendingOrderIdRef.current[refId] || 0) ||
-            Number(kbankActiveOrderIdRef.current || 0) ||
-            Number(pendingDineInOrderId || 0) ||
-            Number(pendingTakeoutOrderId || 0) ||
-            Number(pendingDeliveryOrderId || 0) ||
-            0
+          const fallbackOrderId = isSplitStepTxn
+            ? 0
+            : Number(kbankPendingOrderIdRef.current[refId] || 0) ||
+              Number(kbankActiveOrderIdRef.current || 0) ||
+              Number(pendingDineInOrderId || 0) ||
+              Number(pendingTakeoutOrderId || 0) ||
+              Number(pendingDeliveryOrderId || 0) ||
+              0
           if (fallbackOrderId > 0 && currentStoreId) {
             void (async () => {
               try {
@@ -7427,7 +7441,7 @@ export default function PosTerminalPage() {
         qrType: liveKbankQrType,
         amount: paidAmount,
       }))
-      if (alreadyNotified) return
+      if (alreadyNotified || isSplitStepTxn) return
       const placeLabel = String(
         input.tableLabel ||
           input.orderLabel ||
@@ -7546,6 +7560,8 @@ export default function PosTerminalPage() {
       kbankManualCancelPendingRef.current = false
       const qrAmount = Math.max(0, Number(payment?.paymentQr || 0))
       if (qrAmount <= 0) return { ok: true as const }
+      const splitStep = context?.splitStep === true
+      const bankOrderId = splitStep ? undefined : context?.orderId
 
       const fromPayload = mapLinesToCustomerDisplayItems(context?.items)
       const fromCart = mapLinesToCustomerDisplayItems(terminalCartLinesRef.current)
@@ -7646,6 +7662,7 @@ export default function PosTerminalPage() {
       const existingPartnerTxnId = String(kbankOpsTxnUid || '').trim()
       const canReuseLiveQr =
         Boolean(existingQrPayload && existingPartnerTxnId) &&
+        splitStep === kbankSplitStepTxnIdsRef.current.has(existingPartnerTxnId) &&
         kbankCallbackState === 'waiting' &&
         !kbankManualCancelPendingRef.current &&
         Math.abs(liveKbankQrAmount - qrAmount) < 0.001 &&
@@ -7702,7 +7719,7 @@ export default function PosTerminalPage() {
         amount: qrAmount,
         qrType: requestedQrType,
         storeCode: currentStoreId,
-        orderId: context?.orderId,
+        orderId: bankOrderId,
         partnerTransactionId: partnerTransactionIdSeed,
         reference1: String(context?.orderType || '').slice(0, 20),
         reference2: String(context?.orderLabel || '').slice(0, 20),
@@ -7758,6 +7775,7 @@ export default function PosTerminalPage() {
       const partnerTransactionId = String(generate.partnerTransactionId || partnerTransactionIdSeed)
         .trim()
         .slice(0, 32)
+      if (splitStep) kbankSplitStepTxnIdsRef.current.add(partnerTransactionId)
       const placeLabel = String(
         context?.orderLabel ||
           selectedTable?.name ||
@@ -7808,7 +7826,7 @@ export default function PosTerminalPage() {
       setLiveKbankQrPayload(generatedQrPayload)
       setLiveKbankQrAmount(qrAmount)
       rememberQrDisplayItems()
-      const activeOid = Number(context?.orderId || 0)
+      const activeOid = Number(bankOrderId || 0)
       if (activeOid > 0) kbankActiveOrderIdRef.current = activeOid
       const bankQrMeta = extractKbankQrResponseMeta(data)
       const qrTypeDetails = resolveKbankDisplayQrTypeDetails({
@@ -7881,7 +7899,7 @@ export default function PosTerminalPage() {
           kbankInquiryLastAtRef.current = Date.now()
           const st = await executeKbankCheckStatus({
             storeCode: currentStoreId,
-            orderId: context?.orderId,
+            orderId: bankOrderId,
             partnerTransactionId,
             originalTransactionId: partnerTransactionId,
             payload: {
@@ -7921,6 +7939,10 @@ export default function PosTerminalPage() {
                 kbankManualCancelPendingRef.current = false
                 setKbankCallbackState('failed')
                 setCustomerDisplayPaymentMessage('')
+                if (splitStep) {
+                  kbankSplitStepWaitersRef.current[partnerTransactionId]?.({ ok: false })
+                  return
+                }
                 openKbankOutcomeModal(
                   {
                     kind: 'cancelled',
@@ -8128,10 +8150,15 @@ export default function PosTerminalPage() {
             const cancelAmount = Math.max(0, Number(liveKbankQrAmount || 0))
             const cancelPayMethod =
               liveKbankQrType === 'CREDIT_CARD' ? 'Credit Card QR' : 'PromptPay QR'
+            const cancelledSplitStep = kbankSplitStepTxnIdsRef.current.has(cancelRef)
             purgeKbankPendingFinalize(cancelRef)
             clearKbankQrFromLinkpos()
             await clearUnpaidOrderAfterKbankQrCancel(cancelRef)
             clearKbankQrSession()
+            if (cancelledSplitStep) {
+              setKbankOpsLastResult(`[CANCEL] ${JSON.stringify(out)}`)
+              return
+            }
             openKbankOutcomeModal(
               {
                 kind: 'cancelled',
@@ -8201,6 +8228,66 @@ export default function PosTerminalPage() {
       noteKbankRateLimitResponse,
       lang,
     ]
+  )
+
+  const waitForKbankSplitStepApproval = useCallback(
+    (partnerTxnId: string) =>
+      new Promise<{ ok: boolean; txnNo?: string }>((resolve) => {
+        const key = String(partnerTxnId || '').trim()
+        kbankSplitStepWaitersRef.current[key] = (result) => {
+          delete kbankSplitStepWaitersRef.current[key]
+          resolve(result)
+        }
+        registerPendingKbankFinalize(key, (approval) => {
+          kbankSplitStepWaitersRef.current[key]?.({ ok: true, txnNo: approval.txnNo })
+        })
+      }),
+    [registerPendingKbankFinalize]
+  )
+
+  /** 더치페이 「일부 결제」: 손님 1명분 카드는 EDC, QR은 KBank QR 승인까지 기다린 뒤 돌려준다 */
+  const handleSplitStepExternalSettle = useCallback(
+    async (input: {
+      payment: CartPanelPaymentPayload
+      orderType?: string
+      orderLabel?: string
+    }): Promise<PosSplitExternalSettleResult> => {
+      if (isPosDemo) return { ok: true }
+      const card = Math.max(0, Number(input.payment.paymentCard) || 0)
+      const qr = Math.max(0, Number(input.payment.paymentQr) || 0)
+      let linkposPayment: LinkposPaymentSummary | null = null
+      if (card > 0.005) {
+        const res = await runLinkposPaymentIfNeeded({ ...input.payment, paymentQr: 0 })
+        if (!res.ok) return { ok: false, message: res.message }
+        linkposPayment = res.linkposPayment ?? null
+      }
+      if (qr <= 0.005) return { ok: true, linkposPayment }
+      const qrRes = await runKbankQrPaymentIfNeeded(
+        { ...input.payment, paymentCard: 0, manualEdcConfirm: undefined },
+        { orderType: input.orderType, orderLabel: input.orderLabel, splitStep: true }
+      )
+      const txnId = String((qrRes as { partnerTransactionId?: string }).partnerTransactionId || '').trim()
+      if (qrRes.ok) {
+        const edcQr = (qrRes as { linkposPayment?: LinkposPaymentSummary }).linkposPayment ?? null
+        return {
+          ok: true,
+          linkposPayment: linkposPayment ?? edcQr,
+          ...(txnId ? { kbankPartnerTxnId: txnId } : {}),
+        }
+      }
+      if ((qrRes as { qrPending?: boolean }).qrPending !== true || !txnId) {
+        return { ok: false, message: (qrRes as { message?: string }).message }
+      }
+      const approved = await waitForKbankSplitStepApproval(txnId)
+      if (!approved.ok) return { ok: false, message: 'kbank_qr_not_paid' }
+      return {
+        ok: true,
+        linkposPayment,
+        kbankPartnerTxnId: txnId,
+        ...(approved.txnNo ? { kbankTxnNo: approved.txnNo } : {}),
+      }
+    },
+    [isPosDemo, runLinkposPaymentIfNeeded, runKbankQrPaymentIfNeeded, waitForKbankSplitStepApproval]
   )
 
   const applyKbankManualMemoTag = useCallback(
@@ -9636,6 +9723,8 @@ export default function PosTerminalPage() {
             onStoreChange={() => {}}
             t={t}
             onSplitCashPaymentStep={handleSplitCashPaymentStep}
+            onSplitStepExternalSettle={handleSplitStepExternalSettle}
+            onSplitStepCancelQr={() => void runKbankFollowupAction('cancel')}
             onPaymentModalOpenChange={(open) => {
               setTourPaymentModalOpen(open)
               if (open) {
@@ -9702,15 +9791,16 @@ export default function PosTerminalPage() {
                   if (!isOmniPaymentFastPath) {
                     itemsForPaymentSave = await mergePaymentItemsPreferLocal(existingOrderId, cartItemsForSave)
                   }
-                  const linkpos = await runLinkposPaymentIfNeeded(payload.payment)
+                  const chargePay = paymentForTerminalCharge(payload.payment)
+                  const linkpos = await runLinkposPaymentIfNeeded(chargePay)
                   if (!linkpos.ok) return false
                   rememberPendingCardClose({
                     orderId: existingOrderId,
                     tableName: payload.orderLabel,
-                    paymentCard: payload.payment.paymentCard,
+                    paymentCard: chargePay.paymentCard,
                     linkposPayment: linkpos.linkposPayment,
                   })
-                  const kbankQr = await runKbankQrPaymentIfNeeded(payload.payment, {
+                  const kbankQr = await runKbankQrPaymentIfNeeded(chargePay, {
                     orderType: 'delivery',
                     orderLabel: payload.orderLabel,
                     orderId: existingOrderId,
@@ -9739,7 +9829,10 @@ export default function PosTerminalPage() {
                     ...posOrderCollabDiscountFieldsFromPayload(payload),
                     pointUsed: payload.pointUsed,
                     ...posOrderPaymentFieldsFromSnapshot(payload.payment),
-                    linkposPayment: linkpos.linkposPayment,
+                    linkposPayment: resolveOrderLinkposPayment(
+                      linkpos.linkposPayment,
+                      payload.payment.splitPresettled
+                    ),
                     ...(payload.depositAmt && payload.depositAmt > 0.005
                       ? { depositAmt: payload.depositAmt }
                       : {}),
@@ -9750,7 +9843,7 @@ export default function PosTerminalPage() {
                   if (!updateRes.success) {
                     await alertPaymentSaveFailMaybeEdc(
                       updateRes.message,
-                      Math.max(0, Number(payload.payment.paymentCard) || 0) > 0.005
+                      Math.max(0, Number(chargePay.paymentCard) || 0) > 0.005
                     )
                     return false
                   }
@@ -9900,15 +9993,16 @@ export default function PosTerminalPage() {
                   if (!isOmniPaymentFastPath) {
                     itemsForPaymentSave = await mergePaymentItemsPreferLocal(existingOrderId, cartItemsForSave)
                   }
-                  const linkpos = await runLinkposPaymentIfNeeded(payload.payment)
+                  const chargePay = paymentForTerminalCharge(payload.payment)
+                  const linkpos = await runLinkposPaymentIfNeeded(chargePay)
                   if (!linkpos.ok) return false
                   rememberPendingCardClose({
                     orderId: existingOrderId,
                     tableName: payload.orderLabel,
-                    paymentCard: payload.payment.paymentCard,
+                    paymentCard: chargePay.paymentCard,
                     linkposPayment: linkpos.linkposPayment,
                   })
-                  const kbankQr = await runKbankQrPaymentIfNeeded(payload.payment, {
+                  const kbankQr = await runKbankQrPaymentIfNeeded(chargePay, {
                     orderType: 'takeout',
                     orderLabel: payload.orderLabel,
                     orderId: existingOrderId,
@@ -9937,7 +10031,10 @@ export default function PosTerminalPage() {
                     ...posOrderCollabDiscountFieldsFromPayload(payload),
                     pointUsed: payload.pointUsed,
                     ...posOrderPaymentFieldsFromSnapshot(payload.payment),
-                    linkposPayment: linkpos.linkposPayment,
+                    linkposPayment: resolveOrderLinkposPayment(
+                      linkpos.linkposPayment,
+                      payload.payment.splitPresettled
+                    ),
                     ...(payload.depositAmt && payload.depositAmt > 0.005
                       ? { depositAmt: payload.depositAmt }
                       : {}),
@@ -9948,7 +10045,7 @@ export default function PosTerminalPage() {
                   if (!updateRes.success) {
                     await alertPaymentSaveFailMaybeEdc(
                       updateRes.message,
-                      Math.max(0, Number(payload.payment.paymentCard) || 0) > 0.005
+                      Math.max(0, Number(chargePay.paymentCard) || 0) > 0.005
                     )
                     return false
                   }
@@ -11042,18 +11139,25 @@ export default function PosTerminalPage() {
                 let orderIdToComplete: number | null = null
                 let orderNo: string = ''
                 const pay = payload.payment
-                const linkpos = pay ? await runLinkposPaymentIfNeeded(pay) : { ok: true as const, linkposPayment: null as LinkposPaymentSummary | null }
-                if (!linkpos.ok) return false
-                if (existingOrderId != null && existingOrderId > 0 && pay != null) {
+                const chargePay = pay ? paymentForTerminalCharge(pay) : pay
+                const linkposCharged = chargePay
+                  ? await runLinkposPaymentIfNeeded(chargePay)
+                  : { ok: true as const, linkposPayment: null as LinkposPaymentSummary | null }
+                if (!linkposCharged.ok) return false
+                const linkpos = {
+                  ...linkposCharged,
+                  linkposPayment: resolveOrderLinkposPayment(linkposCharged.linkposPayment, pay?.splitPresettled),
+                }
+                if (existingOrderId != null && existingOrderId > 0 && chargePay != null) {
                   rememberPendingCardClose({
                     orderId: existingOrderId,
                     tableName: payload.tableName,
-                    paymentCard: pay.paymentCard,
-                    linkposPayment: linkpos.linkposPayment,
+                    paymentCard: chargePay.paymentCard,
+                    linkposPayment: linkposCharged.linkposPayment,
                   })
                 }
-                const kbankQr = pay
-                  ? await runKbankQrPaymentIfNeeded(pay, {
+                const kbankQr = chargePay
+                  ? await runKbankQrPaymentIfNeeded(chargePay, {
                       orderType: 'dine_in',
                       orderLabel: payload.tableName,
                       orderId: existingOrderId ?? undefined,
@@ -11112,7 +11216,7 @@ export default function PosTerminalPage() {
                   if (!updateRes.success) {
                     await alertPaymentSaveFailMaybeEdc(
                       updateRes.message,
-                      Math.max(0, Number(pay.paymentCard) || 0) > 0.005
+                      Math.max(0, Number(chargePay?.paymentCard) || 0) > 0.005
                     )
                     return false
                   }
@@ -11687,9 +11791,17 @@ export default function PosTerminalPage() {
                 }
                 let kbankQr: Awaited<ReturnType<typeof runKbankQrPaymentIfNeeded>> = { ok: true as const }
                 if (paymentSumBeforeSave > 0.0001) {
-                  linkpos = await runLinkposPaymentIfNeeded(payload.payment)
+                  const chargePay = payload.payment ? paymentForTerminalCharge(payload.payment) : payload.payment
+                  linkpos = await runLinkposPaymentIfNeeded(chargePay)
                   if (!linkpos.ok) return false
-                  kbankQr = await runKbankQrPaymentIfNeeded(payload.payment, {
+                  linkpos = {
+                    ...linkpos,
+                    linkposPayment: resolveOrderLinkposPayment(
+                      linkpos.linkposPayment,
+                      payload.payment?.splitPresettled
+                    ),
+                  }
+                  kbankQr = await runKbankQrPaymentIfNeeded(chargePay, {
                     orderType: payload.orderType,
                     orderLabel: payload.orderLabel,
                     items: payload.items,

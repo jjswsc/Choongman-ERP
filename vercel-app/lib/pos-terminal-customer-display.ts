@@ -36,6 +36,8 @@ export type KbankQrPaymentDisplayContext = {
   orderLabel?: string
   orderId?: number
   items?: CustomerDisplayOrderLineInput[]
+  /** 더치페이 손님 1명분 QR — 주문 id를 은행 거래에 묶지 않음(웹훅이 주문 전체를 마감하지 않도록) */
+  splitStep?: boolean
 }
 
 export function buildCustomerDisplayPaymentLines(

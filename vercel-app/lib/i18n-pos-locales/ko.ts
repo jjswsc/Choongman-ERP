@@ -2489,6 +2489,27 @@ export const I18N_POS_KO: Record<string, string> = {
     posDutchPayFooterHint:
       '합계가 주문과 다를 때는 수단 탭이 더치 방식(1인분·잔액)으로 채워집니다. 금액을 넣은 뒤 하단 「일부 결제」로 한 명씩 진행하세요.',
     posPartialPaymentButton: '일부 결제',
+    posSplitStepCardQrMixed: '한 손님이 카드와 QR을 함께 낼 수는 없습니다. 인원을 나누어 따로 결제해 주세요.',
+    posSplitStepQrNotPaid: 'QR 결제가 완료되지 않았습니다. 이 손님은 아직 미결제입니다.',
+    posSplitStepRecordFailed:
+      '결제는 완료됐지만 진행 기록 저장에 실패했습니다. 이 창을 닫지 말고 나머지 손님 결제를 이어서 끝내 주세요.',
+    posSplitResumeGuest: '손님',
+    posSplitResumeConfirm: '이 주문에 이미 결제한 손님이 있습니다. 이어서 나머지 손님만 결제할까요?',
+    posSplitResumeMismatch:
+      '이 주문에 이미 결제한 손님이 있지만, 그 뒤 메뉴·금액이 바뀌어 이어서 진행할 수 없습니다.',
+    posSplitAbandonExternalConfirm:
+      '처음부터 다시 결제할까요? 이미 승인된 카드·QR은 자동 취소되지 않습니다. 단말기·은행 앱에서 먼저 취소(환불)한 뒤 진행하세요.',
+    posSplitAbandonConfirm: '이전 일부 결제 기록을 닫고 처음부터 다시 결제할까요?',
+    posSplitStepBusyClose: '손님 결제(카드 단말기·QR)를 처리 중입니다. 완료되거나 QR을 취소한 뒤 닫아 주세요.',
+    posSplitCloseWithSettledConfirm:
+      '이미 결제한 손님이 있습니다. 닫아도 기록은 남고, 이 주문을 다시 열면 이어서 결제할 수 있습니다. 닫을까요?',
+    posSplitCloseWithSettledNewOrderConfirm:
+      '이미 결제한 손님이 있습니다. 저장 전 주문이라 닫으면 이어서 진행할 수 없습니다. 그래도 닫을까요?',
+    posSplitStepWaitingQr: 'QR 결제 대기 중 — 손님이 스캔하면 자동으로 다음 손님으로 넘어갑니다.',
+    posSplitStepWaitingCard: '카드 단말기에서 결제를 진행해 주세요.',
+    posSplitStepCancelQr: 'QR 취소',
+    posSplitStepLockedHint: '이미 결제한 손님이 있어 인원·분할 방식은 바꿀 수 없습니다. 나머지 손님만 이어서 결제하세요.',
+    posSplitStepPersonAlreadyPaid: '이미 결제를 마친 손님입니다. 다른 손님에게 메뉴를 지정해 주세요.',
     posSplitPeople: '인원',
     posPerPersonAmount: '1인 금액',
     posProgress: '진행',

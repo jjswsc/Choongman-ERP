@@ -2,6 +2,7 @@ import type { PosAppliedCoupon } from '@/lib/api-client'
 import type { PosExistingOrderCheckoutDiscount } from '@/lib/pos-existing-order-checkout-discount'
 import type { PosExistingOrderCheckoutMember } from '@/lib/pos-existing-order-checkout-member'
 import type { PosPaymentOtherBreakdown } from '@/lib/pos-payment-other-breakdown'
+import type { PosSplitPresettled } from '@/lib/pos-split-step-settlement'
 
 export type CartOrderType = 'dine-in' | 'delivery' | 'takeout'
 export type CartDeliveryApp = 'grab' | 'lineman' | 'shopee' | (string & {})
@@ -54,6 +55,8 @@ export type CartPanelPaymentPayload = {
   manualEdcConfirm?: boolean
   manualEdcApprovalCode?: string
   manualEdcTraceNo?: string
+  /** 더치페이 「일부 결제」에서 이미 EDC·KBank QR로 승인된 금액 — 최종 결제에서 재청구 금지 */
+  splitPresettled?: PosSplitPresettled
 }
 
 export type CartPanelOrderLinePayload = {

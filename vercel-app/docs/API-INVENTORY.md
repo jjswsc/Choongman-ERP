@@ -3,7 +3,7 @@
 > 이 파일은 `npm run api:inventory`로 생성합니다. 직접 수정하지 마세요.
 > 신규 라우트 규칙: [`.cursor/rules/api-route-conventions.mdc`](../../.cursor/rules/api-route-conventions.mdc) · 검사: `npm run api:check`
 
-- 라우트 수: **937**
+- 라우트 수: **938**
 - 도메인 그룹 수: **178** (평면 camelCase 라우트는 이름에서 동사를 뗀 첫 단어로 추정)
 - 외부 호출(웹훅·크론): **23** — 경로 변경 금지
 
@@ -37,7 +37,7 @@
 
 ## 도메인별
 
-- [pos](#pos) (139)
+- [pos](#pos) (140)
 - [member-portal](#member-portal) (56)
 - [interior](#interior) (41)
 - [store](#store) (33)
@@ -294,6 +294,7 @@
 | `/api/pos/queue-tickets` | GET, POST |  |
 | `/api/pos/queue-tickets/[id]` | POST |  |
 | `/api/pos/sales-by-store-delivery-platform` | GET |  |
+| `/api/pos/split-payments` | OPTIONS, GET, POST, PATCH |  |
 | `/api/posAdvanceCheckIn` | POST |  |
 | `/api/posBusinessDaySettings` | GET, POST |  |
 | `/api/posCancelReasonSummary` | GET |  |

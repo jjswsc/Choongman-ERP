@@ -896,6 +896,27 @@ export const I18N_POS_TH: Record<string, string> = {
     posDutchPayTitle: 'ดัชต์เพย์',
     posDutchPayFooterHint: 'แตะช่องทางเพื่อใส่จำนวน แล้วกด「ชำระบางส่วน」ด้านล่างเพื่อไปทีละคน',
     posPartialPaymentButton: 'ชำระบางส่วน',
+    posSplitStepCardQrMixed: 'ลูกค้า 1 คนจ่ายบัตรกับ QR พร้อมกันไม่ได้ กรุณาแยกเป็นคนละบิล',
+    posSplitStepQrNotPaid: 'การชำระ QR ยังไม่สำเร็จ ลูกค้าคนนี้ยังไม่ได้ชำระ',
+    posSplitStepRecordFailed:
+      'ชำระเงินสำเร็จแล้ว แต่บันทึกความคืบหน้าไม่สำเร็จ ห้ามปิดหน้านี้ ให้ชำระลูกค้าที่เหลือต่อจนจบ',
+    posSplitResumeGuest: 'ลูกค้า',
+    posSplitResumeConfirm: 'ออเดอร์นี้มีลูกค้าที่ชำระไปแล้ว ต้องการชำระต่อเฉพาะลูกค้าที่เหลือหรือไม่',
+    posSplitResumeMismatch:
+      'ออเดอร์นี้มีลูกค้าที่ชำระไปแล้ว แต่เมนูหรือยอดเงินถูกเปลี่ยนภายหลัง จึงชำระต่อไม่ได้',
+    posSplitAbandonExternalConfirm:
+      'เริ่มชำระใหม่ทั้งหมดหรือไม่ บัตร/QR ที่อนุมัติไปแล้วจะไม่ถูกยกเลิกอัตโนมัติ กรุณายกเลิก (คืนเงิน) ที่เครื่อง EDC หรือแอปธนาคารก่อน',
+    posSplitAbandonConfirm: 'ปิดรายการชำระบางส่วนเดิม แล้วเริ่มชำระใหม่หรือไม่',
+    posSplitStepBusyClose: 'กำลังชำระเงินของลูกค้า (เครื่องรูดบัตร / QR) รอให้เสร็จหรือยกเลิก QR ก่อนปิด',
+    posSplitCloseWithSettledConfirm:
+      'มีลูกค้าที่ชำระไปแล้ว ปิดได้โดยข้อมูลยังอยู่ เปิดออเดอร์นี้อีกครั้งเพื่อชำระต่อได้ ต้องการปิดหรือไม่',
+    posSplitCloseWithSettledNewOrderConfirm:
+      'มีลูกค้าที่ชำระไปแล้ว ออเดอร์นี้ยังไม่ถูกบันทึก ถ้าปิดจะชำระต่อไม่ได้ ยืนยันปิดหรือไม่',
+    posSplitStepWaitingQr: 'รอชำระ QR — เมื่อลูกค้าสแกนจ่ายแล้วจะไปลูกค้าคนถัดไปอัตโนมัติ',
+    posSplitStepWaitingCard: 'กรุณาทำรายการที่เครื่องรูดบัตร',
+    posSplitStepCancelQr: 'ยกเลิก QR',
+    posSplitStepLockedHint: 'มีลูกค้าที่ชำระแล้ว จึงเปลี่ยนจำนวนคน/วิธีแยกบิลไม่ได้ ให้ชำระลูกค้าที่เหลือต่อ',
+    posSplitStepPersonAlreadyPaid: 'ลูกค้าคนนี้ชำระแล้ว กรุณาเลือกเมนูให้ลูกค้าคนอื่น',
     posSplitPeople: 'คน',
     posPerPersonAmount: 'ต่อคน',
     posProgress: 'รอบ',

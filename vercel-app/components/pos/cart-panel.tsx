@@ -2,6 +2,18 @@
 import { appAlert, appConfirm } from "@/lib/app-message"
 import { getPosBusinessDateStr } from '@/lib/pos-business-day'
 import { isOvernightBusinessPayment } from '@/lib/pos-unpaid-hall-guard'
+import {
+  buildSplitStepSettlement,
+  canRestoreSplitSession,
+  newSplitPaymentSessionId,
+  splitStepMixesCardAndQr,
+  splitStepNeedsExternalSettle,
+  summarizeSplitPresettled,
+  upsertSplitStepSettlement,
+  type PosSplitExternalSettleResult,
+  type PosSplitSessionState,
+  type PosSplitStepSettlement,
+} from '@/lib/pos-split-step-settlement'
 
 import {
   Fragment,
@@ -67,6 +79,7 @@ import {
   Handshake,
   CheckCircle2,
   Clock3,
+  Loader2,
 } from 'lucide-react'
 import type { Store, Table, OrderItem } from '@/lib/pos-types'
 import { cn, formatBahtNum, formatBahtWhole, formatPosQtyCompact } from '@/lib/utils'
@@ -87,6 +100,10 @@ import {
   getPosDepositHistory,
   upsertPosTaxInvoiceRecipient,
   validatePosCoupons,
+  getOpenPosOrderSplitPayments,
+  recordPosOrderSplitPayment,
+  closePosOrderSplitPaymentSession,
+  type PosOrderSplitPaymentRow,
   type PosAppliedCoupon,
   type PosMenu,
   type PosMenuOption,
@@ -488,6 +505,18 @@ interface CartPanelProps {
    */
   onSplitCashPaymentStep?: (payment: CartPanelPaymentPayload) => void
   /**
+   * 더치페이 「일부 결제」 = 손님 1명분 즉시 결제.
+   * 카드는 EDC 승인, QR은 KBank QR 입금 확인까지 기다린 뒤 결과를 돌려준다.
+   * 지정 시 각 단계를 `pos_order_split_payments`에 기록하고 최종 결제에서 재청구하지 않는다.
+   */
+  onSplitStepExternalSettle?: (input: {
+    payment: CartPanelPaymentPayload
+    orderType?: string
+    orderLabel?: string
+  }) => Promise<PosSplitExternalSettleResult>
+  /** 손님 1명분 QR 대기 중 취소 (은행 QR Cancel) */
+  onSplitStepCancelQr?: () => void
+  /**
    * LinkPOS 단말 승인 매장(수기 아님)일 때
    * 「EDC에서 결제 완료」수동 마감 버튼 표시.
    */
@@ -549,6 +578,8 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
   onTaxInvoiceToggleChange,
   onPaymentComplete,
   onSplitCashPaymentStep,
+  onSplitStepExternalSettle,
+  onSplitStepCancelQr,
   linkposCardTerminalEnabled = false,
   posDineInDemoDefaultGuestCount,
   requireGuestCount = true,
@@ -950,6 +981,17 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
   const [splitCollabJoinByPerson, setSplitCollabJoinByPerson] = useState<boolean[]>([])
   const [splitCaptureTick, setSplitCaptureTick] = useState(0)
   const splitDraftAssignedRef = useRef<{ target: MoveTarget; amount: number; personIdx: number | null } | null>(null)
+  /** 더치 손님별 즉시 결제(카드 EDC·QR 그 자리 승인) — 결제된 손님이 있으면 인원·모드 변경 잠금 */
+  const splitImmediateSettleEnabled = Boolean(onSplitStepExternalSettle)
+  const splitSessionIdRef = useRef('')
+  const splitStepsRef = useRef<PosSplitStepSettlement[]>([])
+  const splitLockedRef = useRef(false)
+  const [splitSettledStepCount, setSplitSettledStepCount] = useState(0)
+  const [splitStepInFlight, setSplitStepInFlight] = useState<null | 'card' | 'qr'>(null)
+  const splitStepBusyRef = useRef(false)
+  const splitPersistPendingRef = useRef<Promise<unknown>[]>([])
+  const splitRestoreCheckedForOrderRef = useRef<number | null>(null)
+  const splitSessionLocked = splitImmediateSettleEnabled && splitSettledStepCount > 0
   const [menuNameTooltipOpen, setMenuNameTooltipOpen] = useState<string | null>(null)
   const [editingNoteItemId, setEditingNoteItemId] = useState<string | null>(null)
   const [editingCustomerMemo, setEditingCustomerMemo] = useState(false)
@@ -1102,6 +1144,8 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
   }, [showPaymentModal, orderType, pendingOrderId, isExistingOrderCheckout])
 
   const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const subtotalRef = useRef(subtotal)
+  subtotalRef.current = subtotal
   useEffect(() => {
     const migrateUnitKeyToLine = (
       key: string,
@@ -1830,11 +1874,13 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
     for (const snap of splitPaymentsByPersonRef.current) {
       if (snap && paymentSnapshotHasAmount(snap)) captures.push(snap)
     }
-    return mergeSplitOrderPaymentForSubmit({
+    const merged = mergeSplitOrderPaymentForSubmit({
       captures,
       current: buildPaymentSnapshot(),
       orderTotal: total,
     })
+    const splitPresettled = summarizeSplitPresettled(splitSessionIdRef.current, splitStepsRef.current)
+    return splitPresettled ? { ...merged, splitPresettled } : merged
   }, [buildPaymentSnapshot, total])
 
   /** 고객용 모니터·터미널 상위 리렌더가 결제 입력 포커스를 끊지 않도록: 타이핑 중 push 보류 */
@@ -2108,6 +2154,8 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
   /** 더치: 현재 손님 결제 입력을 영수증용 스냅샷에 반영(인원 탭 전환·일부 결제 공통) */
   const tryCommitCurrentSplitGuestPaymentCapture = useCallback((): boolean => {
     if (!showSplit || !showPaymentModal) return false
+    // 즉시 결제 모드: 카드·QR 승인 없이 탭 전환만으로 결제 확정되면 안 됨 — 「일부 결제」로만 확정
+    if (splitImmediateSettleEnabled) return false
     const count = Math.max(1, Number(splitCount) || 1)
     const idx =
       splitMode === 'menu' ? menuSplitTargetPersonIndex : amountSplitTargetPersonIndex
@@ -2154,6 +2202,7 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
     buildPaymentSnapshot,
     captureSplitPaymentForPerson,
     showPostCashChangeForSplitStepIfNeeded,
+    splitImmediateSettleEnabled,
   ])
 
   /** 현재 인원 분이 결제 입력에 반영됐는지(수단 전환 후 remaining=0이어도 일부 결제 가능해야 함) */
@@ -3038,6 +3087,13 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
       if (!showSplit || splitMode !== 'menu') return
       const count = Math.max(1, Number(splitCount) || 1)
       const safeIdx = Math.min(Math.max(0, personIdx), count - 1)
+      // 이미 즉시 결제한 손님에게 메뉴를 더 얹으면 승인 기록이 덮어써진다
+      if (splitStepsRef.current.some((s) => s.personIndex === safeIdx)) {
+        void appAlert(
+          tr('posSplitStepPersonAlreadyPaid', '이미 결제를 마친 손님입니다. 다른 손님에게 메뉴를 지정해 주세요.')
+        )
+        return
+      }
       const pendingSnapshot = { ...menuSplitPendingQty }
       const pendingFillAmount = menuSplitPendingAmount
       let committed = false
@@ -3139,8 +3195,131 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
     menuSplitTargetPersonIndex,
   ])
 
+  /**
+   * 즉시 결제 모드: 손님 1명분 카드는 EDC, QR은 KBank 승인까지 그 자리에서 받는다.
+   * 승인 실패·취소면 ok:false — 호출부는 단계 진행을 멈춘다.
+   */
+  const settleSplitGuestPayment = async (
+    personIdx: number,
+    cap: number
+  ): Promise<{ ok: boolean; step?: PosSplitStepSettlement }> => {
+    if (!splitImmediateSettleEnabled) return { ok: true }
+    let snap = buildPaymentSnapshot()
+    if (!paymentSnapshotHasAmount(snap)) return { ok: true }
+    if (cap > 0.005) snap = capCartPanelPaymentSnapshot(snap, cap)
+    if (splitStepMixesCardAndQr(snap)) {
+      await appAlert(
+        tr(
+          'posSplitStepCardQrMixed',
+          '한 손님이 카드와 QR을 함께 낼 수는 없습니다. 인원을 나누어 따로 결제해 주세요.'
+        )
+      )
+      return { ok: false }
+    }
+    let external: Extract<PosSplitExternalSettleResult, { ok: true }> | null = null
+    if (splitStepNeedsExternalSettle(snap) && onSplitStepExternalSettle) {
+      splitStepBusyRef.current = true
+      setSplitStepInFlight((Number(snap.paymentQr) || 0) > 0.005 ? 'qr' : 'card')
+      try {
+        const res = await onSplitStepExternalSettle({
+          payment: snap,
+          orderType: orderType === 'dine-in' ? 'dine_in' : orderType,
+          orderLabel: paymentTableNameOverride || selectedTable?.name || '',
+        })
+        if (!res.ok) {
+          if (res.message === 'kbank_qr_not_paid') {
+            await appAlert(
+              tr('posSplitStepQrNotPaid', 'QR 결제가 완료되지 않았습니다. 이 손님은 아직 미결제입니다.')
+            )
+          }
+          return { ok: false }
+        }
+        external = res
+      } finally {
+        splitStepBusyRef.current = false
+        setSplitStepInFlight(null)
+      }
+    }
+    if (!splitSessionIdRef.current) splitSessionIdRef.current = newSplitPaymentSessionId()
+    const step = buildSplitStepSettlement({ personIndex: personIdx, snapshot: snap, external })
+    splitStepsRef.current = upsertSplitStepSettlement(splitStepsRef.current, step)
+    splitLockedRef.current = true
+    setSplitSettledStepCount(splitStepsRef.current.length)
+    return { ok: true, step }
+  }
+
+  /** 단계 결제 1건을 DB에 남긴다 — 새로고침 후 같은 주문을 열면 이어서 진행 */
+  const persistSplitStep = (
+    step: PosSplitStepSettlement,
+    next: { menuPaid: number[]; amountPaid: number[]; paidSteps: number },
+    alertOnFail = true
+  ) => {
+    if (!splitImmediateSettleEnabled || !currentStoreId) return
+    const sessionId = splitSessionIdRef.current
+    if (!sessionId) return
+    const count = Math.max(1, Number(splitCount) || 1)
+    const splitState: PosSplitSessionState = {
+      splitMode,
+      splitCount: count,
+      splitPaidSteps: next.paidSteps,
+      menuSplitAssigned,
+      menuSplitPaidByPerson: next.menuPaid,
+      amountSplitPaidByPerson: next.amountPaid,
+      splitPaymentsByPerson: splitPaymentsByPersonRef.current.map((p) => p ?? null),
+      splitMemberIdByPerson: padSplitPersonIds(splitMemberIdByPerson, count),
+      splitCollabJoinByPerson: padSplitPersonFlags(splitCollabJoinByPerson, count, true),
+      cartItemIds: cartItemsRef.current.map((i) => i.id),
+      total: subtotal,
+    }
+    const snapshot = splitPaymentsByPersonRef.current[step.personIndex] ?? null
+    const pending = recordPosOrderSplitPayment({
+      storeCode: currentStoreId,
+      orderId: normalizeExistingPosOrderId(checkoutExistingPosOrderIdRef.current),
+      orderLabel: paymentTableNameOverride || selectedTable?.name || '',
+      sessionId,
+      personIndex: step.personIndex,
+      personCount: count,
+      splitMode,
+      amount: step.amount,
+      paymentCash: step.paymentCash,
+      paymentCard: step.paymentCard,
+      paymentQr: step.paymentQr,
+      paymentOther: step.paymentOther,
+      paymentSnapshot: snapshot,
+      linkposPayment: step.linkposPayment ?? null,
+      kbankPartnerTxnId: step.kbankPartnerTxnId,
+      kbankTxnNo: step.kbankTxnNo,
+      splitState,
+    }).then(async (res) => {
+      if (res.success) {
+        step.recordId = res.id ?? null
+        return
+      }
+      if (String(res.message || '').includes('table missing')) {
+        console.warn('[pos split] pos_order_split_payments 테이블 없음 — 단계 결제 복원 불가')
+        return
+      }
+      if (!alertOnFail) return
+      await appAlert(
+        tr(
+          'posSplitStepRecordFailed',
+          '결제는 완료됐지만 진행 기록 저장에 실패했습니다. 이 창을 닫지 말고 나머지 손님 결제를 이어서 끝내 주세요.'
+        )
+      )
+    })
+    splitPersistPendingRef.current = [...splitPersistPendingRef.current, pending]
+  }
+
+  const nextSplitPaidArray = (prev: number[], idx: number, paid: number) => {
+    const count = Math.max(1, Number(splitCount) || 1)
+    const next = Array.from({ length: count }, (_, i) => Math.max(0, Number(prev[i] || 0)))
+    next[idx] = round2(Number(prev[idx] || 0) + paid)
+    return next
+  }
+
   /** 더치페이 「일부 결제」: 진행만 누적 (금액은 탭 클릭으로 이미 입력됨). 패널 없이도 일부 결제만으로 단계 증가 가능 */
-  const confirmSplitStep = () => {
+  const confirmSplitStep = async () => {
+    if (splitStepBusyRef.current) return
     if (showSplit) {
       const count = Math.max(1, Number(splitCount) || 1)
       if (splitPaidSteps >= count) return
@@ -3151,25 +3330,33 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
         const due = Math.max(0, Number(menuSplitDueByPerson[idx] || 0))
         if (due <= 0.009 || paymentSum < remaining - 0.009) return
         const paidThisStep = round2(Math.min(remaining, paymentSum))
+        const settled = await settleSplitGuestPayment(idx, paidThisStep)
+        if (!settled.ok) return
         captureSplitPaymentForPerson(idx, paidThisStep)
         showPostCashChangeForSplitStepIfNeeded()
-        let nextFillIdx = -1
-        let nextFillAmount = 0
-        setMenuSplitPaidByPerson((prev) => {
-          const next = Array.from({ length: count }, (_, i) => Math.max(0, Number(prev[i] || 0)))
-          next[idx] = round2(Number(prev[idx] || 0) + paidThisStep)
-          nextFillIdx = next.findIndex(
-            (_, i) =>
-              round2(Math.max(0, Number(menuSplitDueByPerson[i] || 0) - Number(next[i] || 0))) > 0.009
-          )
-          if (nextFillIdx >= 0) {
-            nextFillAmount = round2(
-              Math.max(0, Number(menuSplitDueByPerson[nextFillIdx] || 0) - Number(next[nextFillIdx] || 0))
-            )
-            setMenuSplitTargetPerson(nextFillIdx)
-          }
-          return next
-        })
+        const nextMenuPaid = nextSplitPaidArray(menuSplitPaidByPerson, idx, paidThisStep)
+        const nextFillIdx = nextMenuPaid.findIndex(
+          (_, i) =>
+            round2(Math.max(0, Number(menuSplitDueByPerson[i] || 0) - Number(nextMenuPaid[i] || 0))) > 0.009
+        )
+        const nextFillAmount =
+          nextFillIdx >= 0
+            ? round2(
+                Math.max(
+                  0,
+                  Number(menuSplitDueByPerson[nextFillIdx] || 0) - Number(nextMenuPaid[nextFillIdx] || 0)
+                )
+              )
+            : 0
+        setMenuSplitPaidByPerson(nextMenuPaid)
+        if (nextFillIdx >= 0) setMenuSplitTargetPerson(nextFillIdx)
+        if (settled.step) {
+          persistSplitStep(settled.step, {
+            menuPaid: nextMenuPaid,
+            amountPaid: amountSplitPaidByPerson,
+            paidSteps: Math.min(count, splitPaidSteps + 1),
+          })
+        }
         resetPaymentInputs()
         setSplitPaidSteps((prev) => Math.min(count, prev + 1))
         setMenuSplitPendingQty({})
@@ -3199,25 +3386,33 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
       }
       if (paymentSum < remaining - 0.009) return
       const paidThisStep = round2(Math.min(remaining, paymentSum))
+      const settled = await settleSplitGuestPayment(completedIdx, paidThisStep)
+      if (!settled.ok) return
       captureSplitPaymentForPerson(completedIdx, paidThisStep)
       showPostCashChangeForSplitStepIfNeeded()
-      let nextFillIdx = -1
-      let nextFillAmount = 0
-      setAmountSplitPaidByPerson((prev) => {
-        const next = Array.from({ length: count }, (_, i) => Math.max(0, Number(prev[i] || 0)))
-        next[completedIdx] = round2(Number(prev[completedIdx] || 0) + paidThisStep)
-        nextFillIdx = next.findIndex(
-          (_, i) =>
-            round2(Math.max(0, Number(amountSplitDueByPerson[i] || 0) - Number(next[i] || 0))) > 0.009
-        )
-        if (nextFillIdx >= 0) {
-          nextFillAmount = round2(
-            Math.max(0, Number(amountSplitDueByPerson[nextFillIdx] || 0) - Number(next[nextFillIdx] || 0))
-          )
-          setAmountSplitTargetPerson(nextFillIdx)
-        }
-        return next
-      })
+      const nextAmountPaid = nextSplitPaidArray(amountSplitPaidByPerson, completedIdx, paidThisStep)
+      const nextFillIdx = nextAmountPaid.findIndex(
+        (_, i) =>
+          round2(Math.max(0, Number(amountSplitDueByPerson[i] || 0) - Number(nextAmountPaid[i] || 0))) > 0.009
+      )
+      const nextFillAmount =
+        nextFillIdx >= 0
+          ? round2(
+              Math.max(
+                0,
+                Number(amountSplitDueByPerson[nextFillIdx] || 0) - Number(nextAmountPaid[nextFillIdx] || 0)
+              )
+            )
+          : 0
+      setAmountSplitPaidByPerson(nextAmountPaid)
+      if (nextFillIdx >= 0) setAmountSplitTargetPerson(nextFillIdx)
+      if (settled.step) {
+        persistSplitStep(settled.step, {
+          menuPaid: menuSplitPaidByPerson,
+          amountPaid: nextAmountPaid,
+          paidSteps: Math.min(count, splitPaidSteps + 1),
+        })
+      }
       resetPaymentInputs()
       setSplitPaidSteps((prev) => Math.min(count, prev + 1))
       splitDraftAssignedRef.current = null
@@ -3288,8 +3483,58 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
     }
   }
 
+  /**
+   * 「결제 완료」에서 마지막 손님 입력분(일부 결제 생략)도 카드·QR이면 먼저 승인받는다.
+   * 그래야 최종 저장 단계에서 EDC·QR을 다시 청구하지 않는다.
+   */
+  const settleLastSplitGuestBeforeComplete = async (): Promise<{
+    ok: boolean
+    step?: PosSplitStepSettlement
+    next?: { menuPaid: number[]; amountPaid: number[]; paidSteps: number }
+  }> => {
+    if (!showSplit || !splitImmediateSettleEnabled) return { ok: true }
+    const count = Math.max(1, Number(splitCount) || 1)
+    const remainingOf = (i: number) =>
+      splitMode === 'menu'
+        ? Math.max(0, Number(menuSplitRemainingByPerson[i] || 0))
+        : Math.max(0, Number(amountSplitRemainingByPerson[i] || 0))
+    const hasCapture = (i: number) => {
+      const c = splitPaymentsByPersonRef.current[i]
+      return Boolean(c && paymentSnapshotHasAmount(c))
+    }
+    let idx =
+      splitMode === 'menu'
+        ? Math.min(menuSplitTargetPersonIndex, count - 1)
+        : Math.min(amountSplitTargetPersonIndex, count - 1)
+    if (hasCapture(idx) || remainingOf(idx) <= SPLIT_AMOUNT_EPS) {
+      idx = Array.from({ length: count }, (_, i) => i).findIndex((i) => remainingOf(i) > SPLIT_AMOUNT_EPS)
+    }
+    if (idx < 0 || hasCapture(idx)) return { ok: true }
+    const remaining = remainingOf(idx)
+    if (remaining <= SPLIT_AMOUNT_EPS) return { ok: true }
+    const snapSum = round2(sumCartPanelPaymentSnapshot(buildPaymentSnapshot()))
+    if (snapSum <= SPLIT_AMOUNT_EPS) return { ok: true }
+    const cap = round2(Math.min(remaining, snapSum))
+    const settled = await settleSplitGuestPayment(idx, cap)
+    if (!settled.ok) return { ok: false }
+    if (!settled.step) return { ok: true }
+    return {
+      ok: true,
+      step: settled.step,
+      next: {
+        menuPaid:
+          splitMode === 'menu' ? nextSplitPaidArray(menuSplitPaidByPerson, idx, cap) : menuSplitPaidByPerson,
+        amountPaid:
+          splitMode === 'amount' ? nextSplitPaidArray(amountSplitPaidByPerson, idx, cap) : amountSplitPaidByPerson,
+        paidSteps: Math.min(count, splitPaidSteps + 1),
+      },
+    }
+  }
+
   useEffect(() => {
     if (!showPaymentModal) return
+    // 이미 카드·QR로 결제된 손님이 있으면 진행 상태를 지우지 않는다(이중 청구 방지)
+    if (splitLockedRef.current) return
     setSplitPaidSteps(0)
     splitPaymentsByPersonRef.current = []
     setAmountSplitPaidByPerson([])
@@ -3317,8 +3562,189 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
       memberFieldCouponAutoRef.current = null
       setSplitMemberIdByPerson([])
       setSplitCollabJoinByPerson([])
+      splitSessionIdRef.current = ''
+      splitStepsRef.current = []
+      splitPersistPendingRef.current = []
+      splitLockedRef.current = false
+      splitRestoreCheckedForOrderRef.current = null
+      setSplitSettledStepCount(0)
     }
   }, [showPaymentModal])
+
+  const applySplitSessionRestore = (
+    state: PosSplitSessionState,
+    sessionId: string,
+    rows: PosOrderSplitPaymentRow[]
+  ) => {
+    const count = Math.max(1, Number(state.splitCount) || 1)
+    splitLockedRef.current = true
+    splitSessionIdRef.current = sessionId
+    splitStepsRef.current = rows.reduce<PosSplitStepSettlement[]>(
+      (acc, r) =>
+        upsertSplitStepSettlement(
+          acc,
+          buildSplitStepSettlement({
+            personIndex: r.person_index,
+            snapshot: {
+              paymentCash: Number(r.payment_cash) || 0,
+              paymentCard: Number(r.payment_card) || 0,
+              paymentQr: Number(r.payment_qr) || 0,
+              paymentOther: Number(r.payment_other) || 0,
+            } as CartPanelPaymentPayload,
+            external: {
+              ok: true,
+              linkposPayment: r.linkpos_payment,
+              ...(r.kbank_partner_txn_id ? { kbankPartnerTxnId: r.kbank_partner_txn_id } : {}),
+              ...(r.kbank_txn_no ? { kbankTxnNo: r.kbank_txn_no } : {}),
+            },
+            recordId: r.id,
+          })
+        ),
+      []
+    )
+    setSplitSettledStepCount(splitStepsRef.current.length)
+    const captures = (Array.isArray(state.splitPaymentsByPerson) ? state.splitPaymentsByPerson : []).map(
+      (p) => p ?? undefined
+    )
+    splitPaymentsByPersonRef.current = captures
+    const firstOpen = Array.from({ length: count }, (_, i) => i).find((i) => {
+      const c = captures[i]
+      return !(c && paymentSnapshotHasAmount(c))
+    })
+    splitModePrevRef.current = state.splitMode
+    setShowSplit(true)
+    setSplitMode(state.splitMode)
+    setSplitCount(count)
+    setSplitCountDraft(null)
+    setMenuSplitAssigned(state.menuSplitAssigned || {})
+    setMenuSplitPendingQty({})
+    setMenuSplitPaidByPerson(Array.isArray(state.menuSplitPaidByPerson) ? state.menuSplitPaidByPerson : [])
+    setAmountSplitPaidByPerson(Array.isArray(state.amountSplitPaidByPerson) ? state.amountSplitPaidByPerson : [])
+    setSplitPaidSteps(Math.min(count, Math.max(0, Number(state.splitPaidSteps) || 0)))
+    setSplitMemberIdByPerson(padSplitPersonIds(state.splitMemberIdByPerson || [], count))
+    setSplitCollabJoinByPerson(padSplitPersonFlags(state.splitCollabJoinByPerson || [], count, true))
+    if (firstOpen != null) {
+      if (state.splitMode === 'menu') setMenuSplitTargetPerson(firstOpen)
+      else setAmountSplitTargetPerson(firstOpen)
+    }
+    resetPaymentInputs()
+    splitDraftAssignedRef.current = null
+    menuSplitAutoAppliedKeyRef.current = ''
+    setSplitCaptureTick((t) => t + 1)
+  }
+
+  /** 같은 주문에 저장된 단계 결제(카드·QR 승인 완료분)가 있으면 이어서 진행하도록 묻는다 */
+  const restoreOpenSplitSession = async (orderId: number, isStale: () => boolean) => {
+    if (!currentStoreId) return
+    const rows = await getOpenPosOrderSplitPayments({ storeCode: currentStoreId, orderId })
+    if (rows.length === 0 || isStale()) return
+    const sessionId = rows[rows.length - 1].session_id
+    const sessionRows = rows.filter((r) => r.session_id === sessionId)
+    const methodLabel = (r: PosOrderSplitPaymentRow) => {
+      if (Number(r.payment_card) > 0.005) return t('posPaymentCard') || 'Card'
+      if (Number(r.payment_qr) > 0.005) return tr('posPaymentQrCode', 'QR Code')
+      if (Number(r.payment_cash) > 0.005) return t('posPaymentCash') || 'Cash'
+      return t('posPaymentOther') || 'Other'
+    }
+    const summary = sessionRows
+      .map(
+        (r) =>
+          `${tr('posSplitResumeGuest', '손님')} ${r.person_index + 1} · ${methodLabel(r)} ฿${formatBahtAmountForField(Number(r.amount) || 0)}`
+      )
+      .join('\n')
+    const state = [...sessionRows].reverse().find((r) => r.split_state)?.split_state as
+      | PosSplitSessionState
+      | undefined
+    const canRestore = canRestoreSplitSession(state, {
+      cartItemIds: cartItemsRef.current.map((i) => i.id),
+      total: subtotalRef.current,
+    })
+    if (canRestore && state) {
+      const ok = await appConfirm(
+        `${tr('posSplitResumeConfirm', '이 주문에 이미 결제한 손님이 있습니다. 이어서 나머지 손님만 결제할까요?')}\n\n${summary}`
+      )
+      if (isStale()) return
+      if (ok) {
+        applySplitSessionRestore(state, sessionId, sessionRows)
+        return
+      }
+    } else {
+      await appAlert(
+        `${tr(
+          'posSplitResumeMismatch',
+          '이 주문에 이미 결제한 손님이 있지만, 그 뒤 메뉴·금액이 바뀌어 이어서 진행할 수 없습니다.'
+        )}\n\n${summary}`
+      )
+      if (isStale()) return
+    }
+    const hasExternal = sessionRows.some(
+      (r) => Number(r.payment_card) > 0.005 || Number(r.payment_qr) > 0.005
+    )
+    const abandon = await appConfirm(
+      hasExternal
+        ? tr(
+            'posSplitAbandonExternalConfirm',
+            '처음부터 다시 결제할까요? 이미 승인된 카드·QR은 자동 취소되지 않습니다. 단말기·은행 앱에서 먼저 취소(환불)한 뒤 진행하세요.'
+          )
+        : tr('posSplitAbandonConfirm', '이전 일부 결제 기록을 닫고 처음부터 다시 결제할까요?')
+    )
+    if (isStale()) return
+    if (abandon) {
+      await closePosOrderSplitPaymentSession({
+        storeCode: currentStoreId,
+        sessionId,
+        action: 'abandon',
+        orderId,
+      })
+      return
+    }
+    setShowPaymentModal(false)
+  }
+
+  /** 카드·QR 승인 중이거나 이미 결제한 손님이 있으면 닫기 전에 확인 */
+  const requestClosePaymentModal = async (): Promise<boolean> => {
+    if (splitStepBusyRef.current) {
+      await appAlert(
+        tr(
+          'posSplitStepBusyClose',
+          '손님 결제(카드 단말기·QR)를 처리 중입니다. 완료되거나 QR을 취소한 뒤 닫아 주세요.'
+        )
+      )
+      return false
+    }
+    if (splitImmediateSettleEnabled && splitStepsRef.current.length > 0) {
+      const hasOrder = normalizeExistingPosOrderId(checkoutExistingPosOrderIdRef.current) != null
+      const ok = await appConfirm(
+        hasOrder
+          ? tr(
+              'posSplitCloseWithSettledConfirm',
+              '이미 결제한 손님이 있습니다. 닫아도 기록은 남고, 이 주문을 다시 열면 이어서 결제할 수 있습니다. 닫을까요?'
+            )
+          : tr(
+              'posSplitCloseWithSettledNewOrderConfirm',
+              '이미 결제한 손님이 있습니다. 저장 전 주문이라 닫으면 이어서 진행할 수 없습니다. 그래도 닫을까요?'
+            )
+      )
+      if (!ok) return false
+    }
+    return true
+  }
+
+  useEffect(() => {
+    if (!showPaymentModal || !splitImmediateSettleEnabled || !currentStoreId) return
+    const orderId = normalizeExistingPosOrderId(checkoutExistingPosOrderIdRef.current)
+    if (orderId == null || splitRestoreCheckedForOrderRef.current === orderId) return
+    let stale = false
+    // 기존 주문 품목이 카트에 채워진 뒤 비교
+    const timer = window.setTimeout(() => {
+      splitRestoreCheckedForOrderRef.current = orderId
+      void restoreOpenSplitSession(orderId, () => stale)
+    }, 350)
+    return () => {
+      stale = true
+      window.clearTimeout(timer)
+    }
+  }, [showPaymentModal, splitImmediateSettleEnabled, currentStoreId])
 
   useEffect(() => {
     if (!showSplit) return
@@ -3333,6 +3759,7 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
    */
   useEffect(() => {
     if (!showPaymentModal || !showSplit) return
+    if (splitLockedRef.current) return
     resetPaymentInputs()
     setSplitPaidSteps(0)
     setMenuSplitPaidByPerson([])
@@ -3352,6 +3779,7 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
     }
     const prevMode = splitModePrevRef.current
     splitModePrevRef.current = splitMode
+    if (splitLockedRef.current) return
     if (prevMode !== 'amount' && splitMode === 'amount') {
       setAmountSplitPaidByPerson([])
       setAmountSplitTargetPerson(0)
@@ -3820,7 +4248,12 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
       paymentTableNameOverride || '',
       dineInMultiFloorLayout
     )
+    const lastGuestSettled = showSplit ? await settleLastSplitGuestBeforeComplete() : { ok: true }
+    if (!lastGuestSettled.ok) return
     finalizeSplitPaymentsForReceipt()
+    if (lastGuestSettled.step && lastGuestSettled.next) {
+      persistSplitStep(lastGuestSettled.step, lastGuestSettled.next, false)
+    }
     if (showSplit) {
       resetPaymentInputs()
       splitDraftAssignedRef.current = null
@@ -4034,6 +4467,19 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
     }
 
     if (!paymentOk) return
+
+    if (splitImmediateSettleEnabled && splitSessionIdRef.current && splitStepsRef.current.length > 0 && currentStoreId) {
+      const storeCode = currentStoreId
+      const sessionId = splitSessionIdRef.current
+      void Promise.allSettled(splitPersistPendingRef.current).then(() =>
+        closePosOrderSplitPaymentSession({
+          storeCode,
+          sessionId,
+          action: 'finalize',
+          orderId: resolvedExistingCheckoutId ?? null,
+        })
+      )
+    }
 
     const cashPayRecorded = resolvedPayment.paymentCash || 0
     const tenderChangeRounded = round2(Math.max(0, cashChangeAmountForTendered))
@@ -6167,6 +6613,12 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
       onOpenChange={(open) => {
         if (!open && lockPaymentModalForTour) return
         if (!open && (couponQrScannerOpen || isCouponQrScannerOverlayActive())) return
+        if (!open && (splitStepBusyRef.current || splitStepsRef.current.length > 0)) {
+          void requestClosePaymentModal().then((ok) => {
+            if (ok) setShowPaymentModal(false)
+          })
+          return
+        }
         if (!open && orderType === 'delivery' && checkoutExistingPosOrderIdRef.current != null) {
           handleClearCart()
         }
@@ -6208,7 +6660,11 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
                 variant="secondary"
                 size="icon"
                 className="h-10 w-10 shrink-0 rounded-xl"
-                onClick={() => setShowPaymentModal(false)}
+                onClick={() => {
+                  void requestClosePaymentModal().then((ok) => {
+                    if (ok) setShowPaymentModal(false)
+                  })
+                }}
               >
                 <X className="h-5 w-5" />
               </Button>
@@ -7122,6 +7578,7 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
             <Collapsible
               open={showSplit}
               onOpenChange={(open) => {
+                if (splitLockedRef.current || splitStepBusyRef.current) return
                 setShowSplit(open)
                 if (open) {
                   const count = Math.max(1, Number(splitCount) || 1)
@@ -7163,6 +7620,7 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
                       variant={splitMode === 'amount' ? 'default' : 'outline'}
                       className="h-9 shrink-0"
                       data-tour="pos-tour-dutch-mode-amount"
+                      disabled={splitSessionLocked || splitStepInFlight != null}
                       onClick={() => {
                         setSplitMode('amount')
                       }}
@@ -7175,6 +7633,7 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
                       variant={splitMode === 'menu' ? 'default' : 'outline'}
                       className="h-9 shrink-0"
                       data-tour="pos-tour-dutch-mode-menu"
+                      disabled={splitSessionLocked || splitStepInFlight != null}
                       onClick={() => {
                         setSplitMode('menu')
                       }}
@@ -7194,6 +7653,7 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
                         inputMode="numeric"
                         autoComplete="off"
                         value={splitCountDraft ?? String(splitCount)}
+                        disabled={splitSessionLocked || splitStepInFlight != null}
                         onChange={(e) => {
                           const raw = e.target.value.replace(/\D/g, '').slice(0, 2)
                           setSplitCountDraft(raw)
@@ -7757,10 +8217,44 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
             </div>
 
             <DialogFooter className="shrink-0 flex-col gap-2 border-t border-border/60 bg-card/95 px-5 py-4 backdrop-blur-md supports-[backdrop-filter]:bg-card/85 sm:flex-row sm:flex-wrap sm:justify-end sm:gap-3">
+              {splitStepInFlight && (
+                <div className="flex w-full items-center justify-between gap-3 rounded-xl border border-violet-500/40 bg-violet-500/10 px-3 py-2 text-sm font-medium text-violet-900 dark:text-violet-100 sm:basis-full">
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                    {splitStepInFlight === 'qr'
+                      ? tr('posSplitStepWaitingQr', 'QR 결제 대기 중 — 손님이 스캔하면 자동으로 다음 손님으로 넘어갑니다.')
+                      : tr('posSplitStepWaitingCard', '카드 단말기에서 결제를 진행해 주세요.')}
+                  </span>
+                  {splitStepInFlight === 'qr' && onSplitStepCancelQr && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() => onSplitStepCancelQr()}
+                    >
+                      {tr('posSplitStepCancelQr', 'QR 취소')}
+                    </Button>
+                  )}
+                </div>
+              )}
+              {splitSessionLocked && !splitStepInFlight && (
+                <p className="w-full text-xs text-muted-foreground sm:basis-full">
+                  {tr(
+                    'posSplitStepLockedHint',
+                    '이미 결제한 손님이 있어 인원·분할 방식은 바꿀 수 없습니다. 나머지 손님만 이어서 결제하세요.'
+                  )}
+                </p>
+              )}
               <Button
                 variant="secondary"
                 className="h-12 w-full rounded-xl sm:w-auto sm:min-w-[7rem]"
-                onClick={() => setShowPaymentModal(false)}
+                disabled={splitStepInFlight != null}
+                onClick={() => {
+                  void requestClosePaymentModal().then((ok) => {
+                    if (ok) setShowPaymentModal(false)
+                  })
+                }}
               >
                 {t('posCancel') || '취소'}
               </Button>
@@ -7789,11 +8283,13 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
                   'h-12 w-full rounded-xl border-violet-500/40 font-semibold sm:w-auto sm:min-w-[9rem]',
                   partialPayDisabled ? 'opacity-60' : ''
                 )}
-                disabled={partialPayDisabled}
-                onClick={confirmSplitStep}
+                disabled={partialPayDisabled || splitStepInFlight != null || paymentSubmitInFlight}
+                onClick={() => void confirmSplitStep()}
                 data-tour="pos-tour-payment-partial"
               >
-                {tr('posPartialPaymentButton', '일부 결제')}
+                {splitStepInFlight
+                  ? t('posPaymentProcessing') || '처리 중…'
+                  : tr('posPartialPaymentButton', '일부 결제')}
               </Button>
               <Button
                 className={cn(
@@ -7802,7 +8298,13 @@ export const CartPanel = forwardRef<CartPanelHandle, CartPanelProps>(function Ca
                     ? 'bg-muted text-muted-foreground hover:bg-muted'
                     : 'shadow-md'
                 )}
-                disabled={!splitReadyForComplete || taxInvoiceInvalid || posBackendActionInFlight || paymentSubmitInFlight}
+                disabled={
+                  !splitReadyForComplete ||
+                  taxInvoiceInvalid ||
+                  posBackendActionInFlight ||
+                  paymentSubmitInFlight ||
+                  splitStepInFlight != null
+                }
                 onClick={() => void handlePaymentComplete()}
                 data-tour="pos-tour-payment-confirm"
               >
