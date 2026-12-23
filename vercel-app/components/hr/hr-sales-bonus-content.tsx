@@ -38,6 +38,8 @@ import { useT } from "@/lib/i18n"
 import { useStoreList } from "@/lib/use-store-list"
 import { getBangkokTodayDateString } from "@/lib/bangkok-time"
 import { useAuth } from "@/lib/auth-context"
+import { useAppBrandConfig } from "@/components/app-brand-provider"
+import { filterSalesBonusStoreOptions } from "@/lib/sales-bonus/store-scope"
 import { getAdminEmployeeList } from "@/lib/api-client/employees-core"
 import {
   getSalesBonusPreview,
@@ -139,6 +141,7 @@ export function HrSalesBonusContent() {
   const { lang } = useLang()
   const t = useT(lang)
   const { auth } = useAuth()
+  const brand = useAppBrandConfig()
   const { stores, storeLabels, loading: storesLoading } = useStoreList()
   const [tab, setTab] = useState("query")
   const [settingsStore, setSettingsStore] = useState("")
@@ -173,11 +176,21 @@ export function HrSalesBonusContent() {
   const [statusOk, setStatusOk] = useState(false)
 
   const storeOptions = useMemo(() => {
-    return (stores || []).filter((s) => {
+    const operational = (stores || []).filter((s) => {
       const lo = s.toLowerCase()
       return !/office|본사|오피스|hq|test/.test(lo)
     })
-  }, [stores])
+    return filterSalesBonusStoreOptions(
+      operational,
+      {
+        role: auth?.role,
+        store: auth?.store,
+        allowedStores: auth?.allowedStores,
+        canViewStorePayroll: auth?.canViewStorePayroll,
+      },
+      brand.key
+    )
+  }, [stores, auth?.role, auth?.store, auth?.allowedStores, auth?.canViewStorePayroll, brand.key])
 
   const labelOf = useCallback((code: string) => storeLabels?.[code] || code, [storeLabels])
 

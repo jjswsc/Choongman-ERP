@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/verify-auth'
-import { forbidUnlessAdminPayroll } from '@/lib/payroll-admin-gate'
+import { forbidUnlessSalesBonus } from '@/lib/sales-bonus-admin-gate'
+import { salesBonusStoreAllowed } from '@/lib/sales-bonus/store-scope'
+import { forbidUnlessSalesBonusStore } from '@/lib/sales-bonus/store-scope-server'
 import {
   getSalesBonusBatchWithLines,
   listSalesBonusBatches,
@@ -20,7 +22,7 @@ export async function GET(request: NextRequest) {
       authResult.errorResponse.headers.set('Access-Control-Allow-Origin', '*')
       return authResult.errorResponse
     }
-    const gate = forbidUnlessAdminPayroll(authResult.auth, headers)
+    const gate = forbidUnlessSalesBonus(authResult.auth, headers)
     if (gate) return gate
 
     const sp = request.nextUrl.searchParams
@@ -30,14 +32,22 @@ export async function GET(request: NextRequest) {
       if (!got) {
         return NextResponse.json({ success: false, msg: '배치를 찾을 수 없습니다.' }, { status: 404, headers })
       }
+      const storeGate = forbidUnlessSalesBonusStore(authResult.auth, got.batch.store_code, headers)
+      if (storeGate) return storeGate
       return NextResponse.json({ success: true, batch: got.batch, lines: got.lines }, { headers })
     }
 
-    const list = await listSalesBonusBatches({
+    const storeCode = sp.get('store') || sp.get('storeCode') || undefined
+    if (storeCode) {
+      const storeGate = forbidUnlessSalesBonusStore(authResult.auth, storeCode, headers)
+      if (storeGate) return storeGate
+    }
+
+    const list = (await listSalesBonusBatches({
       salesMonth: sp.get('salesMonth') || sp.get('month') || undefined,
-      storeCode: sp.get('store') || sp.get('storeCode') || undefined,
+      storeCode,
       status: sp.get('status') || undefined,
-    })
+    })).filter((row) => salesBonusStoreAllowed(authResult.auth, row.store_code))
     return NextResponse.json({ success: true, list }, { headers })
   } catch (e) {
     console.error('GET sales-bonus/batches:', e)
@@ -58,7 +68,7 @@ export async function POST(request: NextRequest) {
       authResult.errorResponse.headers.set('Access-Control-Allow-Origin', '*')
       return authResult.errorResponse
     }
-    const gate = forbidUnlessAdminPayroll(authResult.auth, headers)
+    const gate = forbidUnlessSalesBonus(authResult.auth, headers)
     if (gate) return gate
 
     const body = await request.json()
@@ -69,6 +79,12 @@ export async function POST(request: NextRequest) {
       if (!batchId) {
         return NextResponse.json({ success: false, msg: 'batchId가 필요합니다.' }, { status: 400, headers })
       }
+      const existing = await getSalesBonusBatchWithLines(batchId)
+      if (!existing) {
+        return NextResponse.json({ success: false, msg: '배치를 찾을 수 없습니다.' }, { status: 404, headers })
+      }
+      const storeGate = forbidUnlessSalesBonusStore(authResult.auth, existing.batch.store_code, headers)
+      if (storeGate) return storeGate
       const batch = await submitSalesBonusBatch({
         batchId,
         userName: authResult.auth.name,
@@ -77,6 +93,8 @@ export async function POST(request: NextRequest) {
     }
 
     const storeCode = String(body.storeCode || body.store || '').trim()
+    const storeGate = forbidUnlessSalesBonusStore(authResult.auth, storeCode, headers)
+    if (storeGate) return storeGate
     const salesMonth = String(body.salesMonth || body.month || '').slice(0, 7)
     const got = await upsertDraftSalesBonusBatch({
       companyKey: String(body.companyKey || body.company || '').trim(),

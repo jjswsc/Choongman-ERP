@@ -1,5 +1,6 @@
 import {
   canAccessAdminPayroll,
+  canAccessSalesBonus,
   canAccessAiCenter,
   canViewMobileStoreSales,
   canAccessPosCostAnalysis,
@@ -75,6 +76,9 @@ export function isErpNavHrefAccessible(href: string, ctx: ErpNavAccessContext): 
     return canAccessAdminPayroll(role, brandKey, { canViewStorePayroll })
   }
   if (href === "/admin/hr-sales-bonus" || href.startsWith("/admin/hr-sales-bonus/")) {
+    return canAccessSalesBonus(role, brandKey, { canViewStorePayroll })
+  }
+  if (href.startsWith("/admin/payroll?")) {
     return canAccessAdminPayroll(role, brandKey, { canViewStorePayroll })
   }
   return true
@@ -92,9 +96,12 @@ export function filterErpNavSectionItems(
     .filter((item) => {
       if (!(isManager && ERP_NAV_MANAGER_HIDDEN_HREFS.has(item.href))) return true
       // Omni 점주·허용 매니저: 급여는 HIDDEN 예외 (canAccessAdminPayroll)
+      if (item.href === "/admin/payroll" && canAccessAdminPayroll(ctx.role, ctx.brandKey, payrollOpts)) {
+        return true
+      }
       if (
-        (item.href === "/admin/payroll" || item.href === "/admin/hr-sales-bonus") &&
-        canAccessAdminPayroll(ctx.role, ctx.brandKey, payrollOpts)
+        item.href === "/admin/hr-sales-bonus" &&
+        canAccessSalesBonus(ctx.role, ctx.brandKey, payrollOpts)
       ) {
         return true
       }

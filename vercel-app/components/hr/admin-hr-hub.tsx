@@ -11,7 +11,7 @@ import { useAuth } from "@/lib/auth-context"
 import { getAdminDashboardStats, getAdminEmployeeList } from "@/lib/api-client"
 import { buildHrCalendarEvents } from "@/lib/hr-calendar-events"
 import { addBangkokCalendarDays, getBangkokTodayDateString } from "@/lib/bangkok-time"
-import { canAccessAdminPayroll } from "@/lib/permissions"
+import { canAccessAdminPayroll, canAccessSalesBonus } from "@/lib/permissions"
 import { useAppBrandConfig } from "@/components/app-brand-provider"
 
 export function AdminHrHub() {
@@ -24,9 +24,9 @@ export function AdminHrHub() {
   const [attPending, setAttPending] = useState(0)
   const [weekEvents, setWeekEvents] = useState(0)
 
-  const canAccessPayroll = canAccessAdminPayroll(auth?.role || "", brand.key, {
-    canViewStorePayroll: auth?.canViewStorePayroll === true,
-  })
+  const payrollOpts = { canViewStorePayroll: auth?.canViewStorePayroll === true }
+  const canAccessPayroll = canAccessAdminPayroll(auth?.role || "", brand.key, payrollOpts)
+  const canAccessBonus = canAccessSalesBonus(auth?.role || "", brand.key, payrollOpts)
 
   const weekRangeLabel = useMemo(() => {
     const today = getBangkokTodayDateString()
@@ -113,11 +113,15 @@ export function AdminHrHub() {
             icon: Wallet,
             className: "border-emerald-500/40",
           },
+        ]
+      : []),
+    ...(canAccessBonus
+      ? [
           {
             label: t("hr_hub_sales_bonus"),
             value: "→",
             sub: t("hr_hub_sales_bonus_sub"),
-            href: "/admin/payroll?tab=sales_bonus",
+            href: "/admin/hr-sales-bonus",
             cta: t("hr_hub_go_sales_bonus"),
             icon: Gift,
             className: "border-violet-500/40",

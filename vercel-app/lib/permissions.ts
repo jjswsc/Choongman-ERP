@@ -408,6 +408,31 @@ export function canViewEmployeePayrollFields(
   return canAccessAdminPayroll(role, brandKey, opts)
 }
 
+/**
+ * 매출 보너스 화면·API.
+ * - 급여 관리 권한이 있으면 허용
+ * - Omni 매장 매니저·가맹점주는 급여 조회 플래그와 무관하게 허용
+ * - 충만 매장 매니저·가맹점주는 불가
+ */
+export function canAccessSalesBonus(
+  role: string,
+  brandKey?: PermissionBrandKey,
+  opts?: PayrollAccessOpts
+): boolean {
+  if (canAccessAdminPayroll(role, brandKey, opts)) return true
+  if (resolvePermissionBrandKey(brandKey) !== "omnifoodtech") return false
+  return isFranchiseeRole(role) || roleTextMatchesManager(role)
+}
+
+/** 매출 보너스 전 매장 조회 — 본사·회계·슈퍼바이저 */
+export function canAccessAllSalesBonusStores(
+  role: string,
+  brandKey?: PermissionBrandKey
+): boolean {
+  void brandKey
+  return isNativeOfficeRole(role) || isAccountingRole(role) || isSupervisorRole(role)
+}
+
 /** 해당 경로에 매니저 접근 불가 여부 */
 const MANAGER_DENIED_PATHS = [
   "/admin/items",
@@ -427,13 +452,13 @@ export function canManagerAccessPath(
   if (!p.startsWith("/admin")) return true
   const isPayrollPath = p === "/admin/payroll" || p.startsWith("/admin/payroll/")
   const isSalesBonusPath = p === "/admin/hr-sales-bonus" || p.startsWith("/admin/hr-sales-bonus/")
-  if (
-    (isPayrollPath || isSalesBonusPath) &&
-    resolvePermissionBrandKey(brandKey) === "omnifoodtech"
-  ) {
+  if (resolvePermissionBrandKey(brandKey) === "omnifoodtech") {
     const role = String(opts?.role || "")
-    if (isFranchiseeRole(role)) return true
-    if (roleTextMatchesManager(role) && opts?.canViewStorePayroll === true) return true
+    if (isSalesBonusPath && canAccessSalesBonus(role, brandKey, opts)) return true
+    if (isPayrollPath) {
+      if (isFranchiseeRole(role)) return true
+      if (roleTextMatchesManager(role) && opts?.canViewStorePayroll === true) return true
+    }
   }
   return !MANAGER_DENIED_PATHS.some((denied) => p === denied || p.startsWith(denied + "/"))
 }

@@ -27,6 +27,8 @@ import { useT } from "@/lib/i18n"
 import { useStoreList } from "@/lib/use-store-list"
 import { getBangkokTodayDateString } from "@/lib/bangkok-time"
 import { useAuth } from "@/lib/auth-context"
+import { useAppBrandConfig } from "@/components/app-brand-provider"
+import { filterSalesBonusStoreOptions } from "@/lib/sales-bonus/store-scope"
 import { appAlert, appConfirm } from "@/lib/app-message"
 import {
   approveSalesBonusBatch,
@@ -85,11 +87,21 @@ export function HrSalesBonusBatchPanel() {
     return !v || v === key ? fallback : v
   }
   const { auth } = useAuth()
+  const brand = useAppBrandConfig()
   const { stores } = useStoreList()
-  const storeOptions = useMemo(
-    () => (stores || []).map((s: string) => String(s).trim()).filter(Boolean).sort(),
-    [stores]
-  )
+  const storeOptions = useMemo(() => {
+    const operational = (stores || []).map((s: string) => String(s).trim()).filter(Boolean).sort()
+    return filterSalesBonusStoreOptions(
+      operational,
+      {
+        role: auth?.role,
+        store: auth?.store,
+        allowedStores: auth?.allowedStores,
+        canViewStorePayroll: auth?.canViewStorePayroll,
+      },
+      brand.key
+    )
+  }, [stores, auth?.role, auth?.store, auth?.allowedStores, auth?.canViewStorePayroll, brand.key])
 
   const [storeCode, setStoreCode] = useState(ALL_STORES)
   const [salesMonth, setSalesMonth] = useState(currentMonthYm)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   canAccessAdminPayroll,
+  canAccessSalesBonus,
   canManagerAccessPath,
   canViewEmployeePayrollFields,
 } from '@/lib/permissions'
@@ -45,6 +46,24 @@ describe('canAccessAdminPayroll', () => {
   })
 })
 
+describe('canAccessSalesBonus', () => {
+  it('allows office, accounting, and supervisor', () => {
+    expect(canAccessSalesBonus('officer')).toBe(true)
+    expect(canAccessSalesBonus('accounting')).toBe(true)
+    expect(canAccessSalesBonus('supervisor')).toBe(true)
+  })
+
+  it('denies Choongman store manager and franchisee', () => {
+    expect(canAccessSalesBonus('manager', 'choongman')).toBe(false)
+    expect(canAccessSalesBonus('franchisee', 'choongman')).toBe(false)
+  })
+
+  it('allows Omni manager and franchisee without payroll flag', () => {
+    expect(canAccessSalesBonus('manager', 'omnifoodtech')).toBe(true)
+    expect(canAccessSalesBonus('franchisee', 'omnifoodtech')).toBe(true)
+  })
+})
+
 describe('canManagerAccessPath payroll', () => {
   it('blocks manager path /admin/payroll on Choongman', () => {
     expect(canManagerAccessPath('/admin/payroll', 'choongman', { role: 'manager' })).toBe(false)
@@ -70,5 +89,20 @@ describe('canManagerAccessPath payroll', () => {
         canViewStorePayroll: true,
       })
     ).toBe(true)
+  })
+
+  it('allows Omni manager and franchisee sales bonus path without payroll flag', () => {
+    expect(canManagerAccessPath('/admin/hr-sales-bonus', 'omnifoodtech', { role: 'manager' })).toBe(
+      true
+    )
+    expect(
+      canManagerAccessPath('/admin/hr-sales-bonus', 'omnifoodtech', { role: 'franchisee' })
+    ).toBe(true)
+  })
+
+  it('blocks Choongman manager sales bonus path', () => {
+    expect(canManagerAccessPath('/admin/hr-sales-bonus', 'choongman', { role: 'manager' })).toBe(
+      false
+    )
   })
 })

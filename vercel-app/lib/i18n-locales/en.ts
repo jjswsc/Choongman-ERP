@@ -1820,7 +1820,7 @@ Only matters the employee must handle personally on a working day:
   adminHrPoliciesSub: 'Create, publish, and track read/acknowledgment (re-ack) for HR policies.',
   adminHrSalesBonus: 'Sales bonus',
   adminHrSalesBonusSub:
-    'Set store sales tiers, absence penalty, and manager multiplier. Query totals and per-employee payouts; enabled stores auto-apply to payroll.',
+    'Set store sales tiers, absence penalty, and multipliers. Query totals and per-employee payouts. Paid separately from payroll.',
   hrSalesBonus_store: 'Store',
   hrSalesBonus_tab_settings: 'Settings',
   hrSalesBonus_tab_preview: 'Monthly preview',
@@ -1914,15 +1914,15 @@ Only matters the employee must handle personally on a working day:
   hrSalesBonus_settings_overview: 'Store enable & designee overview',
   hrSalesBonus_settings_overview_hint:
     'See which stores are enabled and who the designee is. Click a row to open that store’s settings.',
-  hrSalesBonus_no_access: 'Sales bonus requires payroll admin access.',
+  hrSalesBonus_no_access: 'Sales bonus is for HQ, accounting, supervisors, and Omni store managers or franchisees.',
   hr_hub_sales_bonus: 'Sales bonus',
   hr_hub_sales_bonus_sub: 'Query, totals, tiers',
   hr_hub_go_sales_bonus: 'Sales bonus',
   pay_sales_bonus: 'Sales bonus',
   helpSum_admin_hr_sales_bonus:
-    'Sales bonus is separate from regular payroll. Compute from calendar-month POS sales (1–EOM), accrue at month-end on approve, pay next month (default day 5). Does not overwrite confirmed payroll.',
+    'Sales bonus is separate from regular payroll. Compute from calendar-month POS sales (1–EOM), accrue at month-end on approve, pay next month (default day 5). Does not overwrite confirmed payroll. Omni store managers and franchisees can use their own store.',
   helpHow_admin_hr_sales_bonus:
-    '① Payroll → Sales bonus: store, sales month, pay date.\n② Calculate/draft → submit → post ledger (EOM accrual) → pay with store bank.\n③ Settings below: tiers, designee, absence %.\n④ Absence penalty: scheduled no-shows + any approved leave (sick/annual/unpaid—none excused). Rest days excluded.\n⑤ Eligibility: exclude resigned/suspended/leave, quit on/before month-end, or zero attendance that month.\n⑥ Records → payout type Sales bonus for pay-month list.\n⑦ Do not create a batch for months already stored in payroll sales_bonus (duplicate guard).',
+    '① HR → Sales bonus (or Payroll → Sales bonus): store, sales month, pay date.\n② Calculate/draft → submit → post ledger (EOM accrual) → pay with store bank.\n③ Settings below: tiers, designee, absence %.\n④ Absence penalty: scheduled no-shows + any approved leave (sick/annual/unpaid—none excused). Rest days excluded.\n⑤ Eligibility: exclude resigned/suspended/leave, quit on/before month-end, or zero attendance that month.\n⑥ Records → payout type Sales bonus for pay-month list.\n⑦ Do not create a batch for months already stored in payroll sales_bonus (duplicate guard).\n⑧ Access: HQ, accounting, supervisors. On Omni, store managers and franchisees can use their store bonus. Choongman store managers and franchisees cannot.',
   homeSectionHrPolicies: 'HR policies',
   hrPolicyBodyOrFileRequired: 'Please enter the body or attach a file.',
   hrPolicyDefaultBodyWhenFileOnly: 'Please review the attached file. (Body is optional.)',

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/verify-auth'
-import { forbidUnlessAdminPayroll } from '@/lib/payroll-admin-gate'
+import { forbidUnlessSalesBonus } from '@/lib/sales-bonus-admin-gate'
+import { salesBonusStoreAllowed } from '@/lib/sales-bonus/store-scope'
+import { forbidUnlessSalesBonusStore } from '@/lib/sales-bonus/store-scope-server'
 import {
   loadAllStoreSalesBonusSettings,
   loadStoreSalesBonusSettings,
@@ -27,16 +29,20 @@ export async function GET(request: NextRequest) {
     authRes.errorResponse.headers.set('Access-Control-Allow-Origin', '*')
     return authRes.errorResponse
   }
-  const gate = forbidUnlessAdminPayroll(authRes.auth, headers)
+  const gate = forbidUnlessSalesBonus(authRes.auth, headers)
   if (gate) return gate
 
   const store = String(new URL(request.url).searchParams.get('store') || '').trim()
   try {
     if (store) {
+      const storeGate = forbidUnlessSalesBonusStore(authRes.auth, store, headers)
+      if (storeGate) return storeGate
       const settings = await loadStoreSalesBonusSettings(store)
       return NextResponse.json({ success: true, settings }, { headers })
     }
-    const list = await loadAllStoreSalesBonusSettings()
+    const list = (await loadAllStoreSalesBonusSettings()).filter((row) =>
+      salesBonusStoreAllowed(authRes.auth, row.storeCode)
+    )
     return NextResponse.json({ success: true, list }, { headers })
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
@@ -56,7 +62,7 @@ export async function POST(request: NextRequest) {
     authRes.errorResponse.headers.set('Access-Control-Allow-Origin', '*')
     return authRes.errorResponse
   }
-  const gate = forbidUnlessAdminPayroll(authRes.auth, headers)
+  const gate = forbidUnlessSalesBonus(authRes.auth, headers)
   if (gate) return gate
 
   try {
@@ -89,6 +95,8 @@ export async function POST(request: NextRequest) {
     if (!checked.ok) {
       return NextResponse.json({ success: false, msg: checked.msg }, { status: 400, headers })
     }
+    const storeGate = forbidUnlessSalesBonusStore(authRes.auth, checked.value.storeCode, headers)
+    if (storeGate) return storeGate
     const settings = await saveStoreSalesBonusSettings(checked.value)
     return NextResponse.json({ success: true, settings }, { headers })
   } catch (e) {

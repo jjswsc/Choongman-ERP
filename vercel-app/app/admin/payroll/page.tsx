@@ -3,7 +3,7 @@
 
 import { AdminTabsBarWithHelp } from "@/components/erp/admin-tabs-bar-with-help"
 import { Suspense, useEffect, useRef, useState } from "react"
-import { useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useErpPageActiveRef } from "@/lib/erp-page-visibility"
 import { Wallet } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/lang-context"
-import { canAccessAdminPayroll } from "@/lib/permissions"
+import { canAccessAdminPayroll, canAccessSalesBonus } from "@/lib/permissions"
 import { useAppBrandConfig } from "@/components/app-brand-provider"
 import { PayrollHelpContent } from "@/components/admin/payroll-help-content"
 import { HelpSumHowBlocks } from "@/components/erp/help-sum-how-blocks"
@@ -44,10 +44,16 @@ function PayrollPageInner() {
   const { auth } = useAuth()
   const brand = useAppBrandConfig()
   const t = useT(useLang().lang)
+  const router = useRouter()
   const searchParams = useSearchParams()
-  const canAccessPayroll = canAccessAdminPayroll(auth?.role || "", brand.key, {
-    canViewStorePayroll: auth?.canViewStorePayroll === true,
-  })
+  const payrollOpts = { canViewStorePayroll: auth?.canViewStorePayroll === true }
+  const canAccessPayroll = canAccessAdminPayroll(auth?.role || "", brand.key, payrollOpts)
+  const canAccessBonus = canAccessSalesBonus(auth?.role || "", brand.key, payrollOpts)
+
+  useEffect(() => {
+    if (canAccessPayroll || !canAccessBonus) return
+    router.replace("/admin/hr-sales-bonus")
+  }, [canAccessPayroll, canAccessBonus, router])
 
   /** 탭은 URL과 분리. keep-alive 중 다른 메뉴 ?tab=으로 덮지 않음. */
   const [tabValue, setTabValue] = useState<PayrollTab>("calc")
@@ -67,6 +73,13 @@ function PayrollPageInner() {
   }
 
   if (!canAccessPayroll) {
+    if (canAccessBonus) {
+      return (
+        <div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">
+          {t("loading")}
+        </div>
+      )
+    }
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 p-6 text-center max-w-md">
