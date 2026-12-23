@@ -185,6 +185,27 @@ export async function proposeAiAction(payload: AiActionProposalInput): Promise<{
   return JSON.parse(text) as { request: AiActionRequestRow }
 }
 
+/** 답변을 공지 작성·업무일지로 넘길 때 기록만 남긴다. 본문은 sessionStorage로 전달. */
+export async function handoffAiAnswer(input: {
+  kind: "notice" | "task"
+  title: string
+  content: string
+  targetStore?: string
+  dueDate?: string
+}): Promise<{ url: string }> {
+  const res = await apiFetchWithOffline("/api/ai/actions/handoff", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  })
+  const text = await res.text()
+  if (!res.ok) {
+    const parsed = parseAiApiError(text, "넘기기 기록 실패")
+    throw new AiApiError(parsed.message, res.status, parsed.code)
+  }
+  return JSON.parse(text) as { url: string }
+}
+
 export async function approveAiAction(input: {
   requestId: number
   approve: boolean

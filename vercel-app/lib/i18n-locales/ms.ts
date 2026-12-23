@@ -30,7 +30,7 @@ export const I18N_BASE_MS = {
   adminQuickActions: 'Tindakan pantas',
   adminDashboard: 'Papan pemuka',
   aiCenter: 'Pusat AI',
-  aiCenterSubtitle: 'Urus soal jawab, cadangan dan laksana AI selepas kelulusan di satu tempat.',
+  aiCenterSubtitle: 'Tanya data kedai, kemudian jadikan jawapan sebagai notis atau tugasan.',
   aiCenterLlmReady: 'AI model connected (OpenAI API)',
   aiCenterLlmNotConfigured: 'AI model not connected — set OPENAI_API_KEY on Vercel and redeploy. (Rule-based guidance only until then)',
   aiCenterTabQa: 'Soal jawab / Cadangan',
@@ -185,7 +185,7 @@ export const I18N_BASE_MS = {
   helpSum_admin_ai_center:
     'Tanya soalan menggunakan data ERP, pengetahuan dalaman, dan cuaca/cuti; laksana selepas kelulusan di Pusat AI.',
   helpHow_admin_ai_center:
-    '① Q&A: pilih kedai, julat tarikh (Bangkok), intent.\n· Bilangan hadir ialah pekerja unik yang clock-in, bukan bilangan log.\n· Boleh tanya jadual kerja berbanding kehadiran sebenar (tidak hadir, lewat), nisbah kos menu, pesanan kedai, pesanan/pembatalan aplikasi penghantaran, aduan dan beza tutup harian.\n· Kad angka di atas jawapan diambil terus dari ERP; jika jawapan berbeza, ikut kad dan tekan 👎 untuk melapor.\n· Soalan mudah guna model pantas; soalan analisis/perbandingan bertukar ke model lanjutan secara automatik.\n· Selepas jawapan, tanya susulan dalam perbualan yang sama. Setiap jawapan boleh terus jadi draf tugasan/notis.\n· Taklimat pagi di atas meringkaskan jualan semalam (berbanding biasa), kehadiran, lewat, aduan terbuka dan tutup harian yang tiada; dijana 08:00 Bangkok setiap hari.\n② Sambung ke draf tugasan/notis.\n③ Cipta permintaan kelulusan.\n④ Semak draf AI.\n⑤ Muat perbualan terkini dan terus bertanya.\n⑥ Open next step selepas kelulusan.',
+    '① Taip soalan sebagai ayat biasa dan tekan jana jawapan AI. Tidak perlu pilih kedai atau tarikh: kedai dan tarikh dalam soalan diutamakan, jika tiada guna 30 hari terakhir. Buka 「Pilihan soalan」 untuk menukar.\n· AI menyemak sendiri jualan, masa dapur, kehadiran, jadual berbanding kehadiran sebenar (tidak hadir, lewat), stok, kos menu, pesanan kedai, aplikasi penghantaran, aduan dan tutup harian. Bilangan hadir ialah pekerja yang clock-in, bukan bilangan log. Akaun kedai hanya melihat kedai sendiri.\n· Kad angka di atas jawapan diambil terus dari ERP; jika jawapan berbeza, ikut kad dan tekan 👎 untuk melapor.\n② Butang di bawah jawapan: 「Buat notis」 semak kandungan kemudian buka skrin notis untuk dihantar sendiri; 「Buat tugasan」 tambah ke log kerja hari ini; 「Salin」 untuk tampal ke LINE.\n· Selepas jawapan, terus bertanya dalam perbualan yang sama. Perbualan terkini membuka semula perbualan lama.\n③ Taklimat pagi meringkaskan jualan semalam, kehadiran, lewat, aduan terbuka dan tutup harian yang tiada; dijana 08:00 Bangkok.\n④ Tab Urus (ibu pejabat dan perakaunan sahaja) memaparkan penggunaan, kos dan maklum balas jawapan.',
   adminNotices: 'Notis',
   companyHybridDocuments: 'Pengurusan dokumen',
   adminWorkLog: 'Log kerja',

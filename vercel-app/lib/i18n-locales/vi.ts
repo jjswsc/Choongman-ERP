@@ -30,7 +30,7 @@ export const I18N_BASE_VI = {
   adminQuickActions: 'Thao tác nhanh',
   adminDashboard: 'Bảng điều khiển',
   aiCenter: 'Trung tâm AI',
-  aiCenterSubtitle: 'Quản lý hỏi đáp, đề xuất và thực thi AI sau phê duyệt tại một nơi.',
+  aiCenterSubtitle: 'Hỏi về dữ liệu cửa hàng, rồi chuyển câu trả lời thành thông báo hoặc việc cần làm.',
   aiCenterLlmReady: 'AI model connected (OpenAI API)',
   aiCenterLlmNotConfigured: 'AI model not connected — set OPENAI_API_KEY on Vercel and redeploy. (Rule-based guidance only until then)',
   aiCenterTabQa: 'Hỏi đáp / Đề xuất',
@@ -185,7 +185,7 @@ export const I18N_BASE_VI = {
   helpSum_admin_ai_center:
     'Hỏi đáp dựa trên dữ liệu ERP, tri thức nội bộ và thời tiết/ngày nghỉ; thực thi sau phê duyệt tại Trung tâm AI.',
   helpHow_admin_ai_center:
-    '① Q&A: chọn cửa hàng, khoảng ngày (Bangkok), intent rồi tạo câu trả lời AI.\n· Số người vào ca là nhân viên đã chấm công vào, không phải số dòng nhật ký.\n· Có thể hỏi lịch làm so với chấm công thực tế (vắng, trễ), tỷ lệ giá vốn món, đơn đặt hàng cửa hàng, đơn/hủy ứng dụng giao hàng, khiếu nại và chênh lệch chốt ca.\n· Thẻ số liệu phía trên câu trả lời lấy trực tiếp từ ERP; nếu câu trả lời khác, hãy tin thẻ và bấm 👎 để báo.\n· Câu hỏi đơn giản dùng mô hình nhanh; câu hỏi phân tích/so sánh tự chuyển sang mô hình nâng cao.\n· Sau câu trả lời, hỏi tiếp trong cùng hội thoại. Mỗi câu trả lời có thể chuyển thành bản nháp công việc/thông báo.\n· Bản tin buổi sáng ở trên cùng tóm tắt doanh thu hôm qua (so với bình thường), chấm công, đi trễ, khiếu nại chưa xử lý, chưa chốt ca; tự tạo lúc 08:00 Bangkok.\n② Từ kế hoạch đề xuất, tiếp tục sang bản nháp công việc/thông báo.\n③ Action drafts: tạo yêu cầu phê duyệt.\n④ AI drafts: xem bản nháp và liên kết Notices/Work log.\n⑤ Tải hội thoại gần đây và hỏi tiếp.\n⑥ Sau phê duyệt, dùng Open next step để prefill.',
+    '① Gõ câu hỏi như một câu bình thường rồi bấm tạo câu trả lời AI. Không cần chọn cửa hàng hay ngày: cửa hàng và ngày ghi trong câu hỏi được ưu tiên, nếu không có thì dùng 30 ngày gần nhất. Mở 「Điều kiện câu hỏi」 để đổi.\n· AI tự tra doanh thu, thời gian bếp, chấm công, lịch làm so với thực tế (vắng, trễ), tồn kho, giá vốn món, đơn đặt hàng, ứng dụng giao hàng, khiếu nại và chốt ca. Số người vào ca là nhân viên đã chấm công, không phải số dòng nhật ký. Tài khoản cửa hàng chỉ xem cửa hàng mình.\n· Thẻ số liệu phía trên câu trả lời lấy trực tiếp từ ERP; nếu câu trả lời khác, hãy tin thẻ và bấm 👎 để báo.\n② Nút dưới câu trả lời: 「Tạo thông báo」 xem lại nội dung rồi mở màn hình thông báo để tự gửi; 「Tạo việc cần làm」 thêm vào nhật ký công việc hôm nay; 「Sao chép」 để dán vào LINE.\n· Sau câu trả lời, hỏi tiếp trong cùng hội thoại. Hội thoại gần đây mở lại cuộc trò chuyện trước.\n③ Bản tin buổi sáng tóm tắt doanh thu hôm qua, chấm công, đi trễ, khiếu nại chưa xử lý, chưa chốt ca; tự tạo lúc 08:00 Bangkok.\n④ Tab Quản lý (chỉ trụ sở và kế toán) xem mức dùng, chi phí và phản hồi câu trả lời.',
   adminNotices: 'Thông báo',
   companyHybridDocuments: 'Quản lý tài liệu',
   adminWorkLog: 'Nhật ký công việc',

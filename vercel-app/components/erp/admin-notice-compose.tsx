@@ -40,6 +40,7 @@ import {
   emptyBroadcastTargetSelection,
   type BroadcastTargetSelectionState,
 } from "@/lib/broadcast-target-selection"
+import { takeAiNoticeHandoff } from "@/lib/ai/handoff-storage"
 import {
   BroadcastTargetPicker,
   type BroadcastTargetOptionCounts,
@@ -114,14 +115,15 @@ export function AdminNoticeCompose({ compact = false }: Props) {
 
   React.useEffect(() => {
     if (aiPrefillApplied.current) return
-    const prefillTitle = searchParams.get("prefillTitle")
-    const prefillContent = searchParams.get("prefillContent")
-    const prefillStore = searchParams.get("prefillStore")
+    const handoff = searchParams.get("aiHandoff") === "notice" ? takeAiNoticeHandoff() : null
+    const prefillTitle = handoff?.title || searchParams.get("prefillTitle")
+    const prefillContent = handoff?.content || searchParams.get("prefillContent")
+    const prefillStore = handoff?.targetStore || searchParams.get("prefillStore")
     if (!prefillTitle && !prefillContent) return
     aiPrefillApplied.current = true
     if (prefillTitle) setTitle(prefillTitle)
     if (prefillContent) setContent(prefillContent)
-    if (prefillStore?.trim()) {
+    if (prefillStore?.trim() && prefillStore.trim() !== "All") {
       setTargetSelection({
         ...emptyBroadcastTargetSelection(),
         selectedStores: [prefillStore.trim()],

@@ -32,6 +32,7 @@ import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
 import { TranslatedWithOriginal } from "@/components/erp/translated-with-original"
 import { translateApiMessage } from "@/lib/translate-api-message"
+import { takeAiTaskHandoff } from "@/lib/ai/handoff-storage"
 import {
   getWorkLogStaffList,
   getWorkLogData,
@@ -222,11 +223,15 @@ export function WorklogMy({ userName, employeeId }: WorklogMyProps) {
 
   React.useEffect(() => {
     if (aiTaskPrefillApplied.current) return
-    const taskTitle = searchParams.get("aiTaskTitle")
+    const handoff = searchParams.get("aiHandoff") === "task" ? takeAiTaskHandoff() : null
+    const taskTitle = handoff?.title || searchParams.get("aiTaskTitle")
     if (!taskTitle?.trim()) return
     aiTaskPrefillApplied.current = true
-    const taskDesc = searchParams.get("aiTaskDesc") || ""
-    const content = taskDesc.trim() ? `${taskTitle.trim()}\n${taskDesc.trim()}` : taskTitle.trim()
+    const taskDesc = handoff ? handoff.description : searchParams.get("aiTaskDesc") || ""
+    const taskDue = handoff?.dueDate || searchParams.get("aiTaskDue") || ""
+    const content = [taskTitle.trim(), taskDesc.trim(), taskDue.trim() ? `(~${taskDue.trim()})` : ""]
+      .filter(Boolean)
+      .join("\n")
     setLocalToday((prev) => [
       ...prev,
       {

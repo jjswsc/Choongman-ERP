@@ -28,7 +28,7 @@ export const I18N_BASE_KH = {
   adminQuickActions: 'សកម្មភាពរហ័ស',
   adminDashboard: 'ផ្ទាំងគ្រប់គ្រង',
   aiCenter: 'មជ្ឈមណ្ឌល AI',
-  aiCenterSubtitle: 'គ្រប់គ្រងសំណួរ/សំណូមពរ និងការអនុម័ត AI ក្នុងកន្លែងតែមួយ',
+  aiCenterSubtitle: 'Ask about store data, then turn the answer into a notice or a to-do.',
   aiCenterLlmReady: 'AI model connected (OpenAI API)',
   aiCenterLlmNotConfigured: 'AI model not connected — set OPENAI_API_KEY on Vercel and redeploy. (Rule-based guidance only until then)',
   aiCenterTabQa: 'សួរ / សំណូមពរ',
@@ -183,7 +183,7 @@ export const I18N_BASE_KH = {
   helpSum_admin_ai_center:
     'Ask questions using ERP data, internal knowledge, and weather/holidays; run approved actions from one AI hub.',
   helpHow_admin_ai_center:
-    '① On Q&A, set store, Bangkok date range, and intent, then generate an AI answer.\n· Clock-in headcount is unique employees who clocked in, not log row count.\n· Also ask about roster vs. attendance (absent, late), menu cost ratio, store orders, delivery-app orders/cancellations, complaints, and day-close differences.\n· Figure cards above an answer come straight from ERP; if the answer differs, trust the cards and report with 👎.\n· Simple lookups use the fast model; analysis/comparison switches to the advanced model automatically.\n· After an answer, ask a follow-up in the same conversation. Each answer can become a task or notice draft.\n· The Morning briefing at the top summarizes yesterday’s sales vs. usual, attendance, lateness, open complaints, and missing day-close; built daily at 08:00 Bangkok.\n② Continue to follow-up task or notice drafts.\n③ Create approval requests on Action drafts.\n④ Review AI drafts and link to Notices/Work log.\n⑤ Reload from Recent conversations and continue asking.\n⑥ Use Open next step after approval.',
+    '① Type your question as a normal sentence and generate the AI answer. No need to pick store or dates: store and dates written in the question win, otherwise the last 30 days are used. Open Question options to change them.\n· The AI looks up sales, kitchen times, attendance, roster vs. actual (absent, late), stock, menu cost, store orders, delivery apps, complaints, and day-close. Clock-in headcount is employees who clocked in, not log rows. Store accounts only see their own store.\n· Figure cards above an answer come straight from ERP; if the answer differs, trust the cards and report with 👎.\n② Buttons under the answer: Make notice (review, then send it yourself on the notice screen), Make to-do (adds it to today’s work log), Copy (paste into LINE).\n· After an answer, keep asking in the same conversation. Recent conversations reopens an earlier one.\n③ The Morning briefing summarizes yesterday’s sales, attendance, lateness, open complaints, and missing day-close; built daily at 08:00 Bangkok.\n④ The Manage tab (HQ and accounting only) shows usage, cost, and answer feedback.',
   adminNotices: 'សេចក្តីជូនដំណឹង',
   companyHybridDocuments: 'គ្រប់គ្រងឯកសារ',
   adminWorkLog: 'កំណត់ត្រាការងារ',

@@ -6,15 +6,14 @@ import { useRouter, useSearchParams } from "next/navigation"
 import {
   Bot,
   Check,
-  ClipboardList,
+  ChevronDown,
+  Copy,
   Database,
-  FileText,
   Gauge,
   Loader2,
   MessageSquare,
   RefreshCw,
   Sparkles,
-  Zap,
 } from "lucide-react"
 import { AdminTabsBarWithHelp } from "@/components/erp/admin-tabs-bar-with-help"
 import {
@@ -34,6 +33,8 @@ import { AiSimpleMarkdown } from "@/components/ai/ai-simple-markdown"
 import { AiFactTiles } from "@/components/ai/ai-fact-tiles"
 import { AiAnswerFeedback } from "@/components/ai/ai-answer-feedback"
 import { AiDailyBriefingCard } from "@/components/ai/ai-daily-briefing-card"
+import { AiHandoffDialog, type AiHandoffDraft } from "@/components/ai/ai-handoff-dialog"
+import { suggestHandoffTitle } from "@/lib/ai/handoff-storage"
 import {
   AiCenterActionForm,
   buildActionPayloadFromForm,
@@ -90,7 +91,7 @@ import { useStoreList } from "@/lib/use-store-list"
 import { filterPosSalesStoreOptionsForManagement } from "@/lib/pos-sales-test-office"
 import { cn } from "@/lib/utils"
 
-type AiCenterTab = "qa" | "actions" | "approvals" | "drafts" | "metrics"
+type AiCenterTab = "qa" | "manage"
 
 type ThreadTurn = {
   query: string
@@ -105,10 +106,7 @@ type ThreadTurn = {
 
 const TAB_ICONS: Record<AiCenterTab, React.ComponentType<{ className?: string }>> = {
   qa: MessageSquare,
-  actions: Zap,
-  approvals: ClipboardList,
-  drafts: FileText,
-  metrics: Gauge,
+  manage: Gauge,
 }
 
 function aiStatusLabel(t: (k: string) => string, status: string) {
@@ -133,7 +131,7 @@ function normalizeAiActionErrorMessage(t: (k: string) => string, err: unknown): 
 }
 
 function parseTab(raw: string | null): AiCenterTab {
-  if (raw === "actions" || raw === "approvals" || raw === "drafts" || raw === "metrics") return raw
+  if (raw === "manage" || raw === "actions" || raw === "approvals" || raw === "drafts" || raw === "metrics") return "manage"
   return "qa"
 }
 
@@ -167,6 +165,7 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
   const canSelectCrossStore = isOfficeRole(auth?.role || "") || isAccountingRole(auth?.role || "")
   const canSeeBriefing =
     canSelectCrossStore || isManagerRole(auth?.role || "") || isFranchiseeRole(auth?.role || "")
+  const canManage = canSelectCrossStore
 
   const initialStore = React.useMemo(() => {
     if (typeof window !== "undefined" && compact) {
@@ -242,6 +241,10 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
   const [threadTurns, setThreadTurns] = React.useState<ThreadTurn[]>([])
   const [conversationLoadingId, setConversationLoadingId] = React.useState<number | null>(null)
   const [lastContinueUrl, setLastContinueUrl] = React.useState<string | null>(null)
+  const [handoff, setHandoff] = React.useState<AiHandoffDraft | null>(null)
+  const [showAskOptions, setShowAskOptions] = React.useState(false)
+  const [showAdvanced, setShowAdvanced] = React.useState(false)
+  const [copiedKey, setCopiedKey] = React.useState("")
 
   const opsStoreFilter = canSelectCrossStore ? store : auth?.store || AI_CENTER_ALL_STORE
   const suggestedPrompts = React.useMemo(
@@ -570,7 +573,7 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
       setProposalResult(res.request)
       await reloadHistory()
       await reloadMetrics()
-      onTabChange("approvals")
+      onTabChange("manage")
     } catch (e) {
       setProposalResult(null)
       setActionError(normalizeAiActionErrorMessage(t, e))
@@ -609,35 +612,33 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
     syncUrl({ start: r.start, end: r.end })
   }
 
-  const createActionFromAnswer = (type: AiActionType, sourceText: string = displayAnswer) => {
-    onChangeActionType(type)
-    if (type === "create_notice_draft" || type === "create_weather_campaign_draft") {
-      setFormValues({
-        title: t("aiCenterFromAnswerNoticeTitle"),
-        content: sourceText.slice(0, 8000),
-        targetStore: store || AI_CENTER_ALL_STORE,
-      })
-    } else if (type === "create_followup_task" || type === "create_shift_adjustment_draft") {
-      setFormValues({
-        taskTitle: t("aiCenterFromAnswerTaskTitle"),
-        description: sourceText.slice(0, 4000),
-        owner: "",
-        storeScope: store || AI_CENTER_ALL_STORE,
-        dueDate: "",
-      })
+  const openHandoff = (kind: "notice" | "task", answer: string) => {
+    const fallback = kind === "notice" ? t("aiCenterFromAnswerNoticeTitle") : t("aiCenterFromAnswerTaskTitle")
+    setHandoff({
+      kind,
+      title: suggestHandoffTitle(answer, fallback),
+      content: answer.trim(),
+      targetStore: canSelectCrossStore ? store || AI_CENTER_ALL_STORE : auth?.store || AI_CENTER_ALL_STORE,
+    })
+  }
+
+  const copyAnswer = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedKey(key)
+      window.setTimeout(() => setCopiedKey(""), 1500)
+    } catch {
+      /* 클립보드 권한 없음 */
     }
-    onTabChange("actions")
   }
 
   const pending = history.filter((h) => h.status === "pending_approval")
   const openaiConfigured = health?.openaiConfigured ?? null
 
+  const activeTab: AiCenterTab = tab === "manage" && canManage ? "manage" : "qa"
   const tabs: { id: AiCenterTab; label: string; badge?: number }[] = [
     { id: "qa", label: t("aiCenterTabQa") },
-    { id: "actions", label: t("aiCenterTabActions") },
-    { id: "approvals", label: t("aiCenterTabApprovals"), badge: pending.length },
-    { id: "drafts", label: t("aiCenterTabDrafts") },
-    { id: "metrics", label: t("aiCenterTabMetrics") },
+    ...(canManage ? [{ id: "manage" as const, label: t("aiCenterTabManage"), badge: pending.length }] : []),
   ]
 
   return (
@@ -688,7 +689,7 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
         </div>
       ) : null}
 
-      <Tabs value={tab} onValueChange={onTabChange} className={adminTabsRootCn}>
+      <Tabs value={activeTab} onValueChange={onTabChange} className={adminTabsRootCn}>
         <AdminTabsBarWithHelp>
           <TabsList className={adminTabsListRowCn}>
             {tabs.map((item) => {
@@ -713,59 +714,80 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
             {!compact && canSeeBriefing ? (
               <AiDailyBriefingCard t={t} lang={lang} store={opsStoreFilter} onAsk={(prompt) => void onAsk(prompt)} />
             ) : null}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <p className="mb-1 text-xs text-muted-foreground">{t("aiCenterQuestionType")}</p>
-                <Select value={intent} onValueChange={(v) => setIntent(v as AiIntent)}>
-                  <SelectTrigger className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="qa">{t("aiCenterIntentQa")}</SelectItem>
-                    <SelectItem value="reporting">{t("aiCenterIntentReporting")}</SelectItem>
-                    <SelectItem value="ops_recommend">{t("aiCenterIntentOpsRecommend")}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <p className="mb-1 text-xs text-muted-foreground">{t("stockFilterStore")}</p>
-                <AiCenterStoreSelect
-                  value={store}
-                  onChange={(v) => {
-                    setStore(v)
-                    syncUrl({ store: v })
-                  }}
-                  stores={stores}
-                  canSelectAll={canSelectCrossStore}
-                  allLabel={t("aiCenterPlaceholderAll")}
-                  className="h-9"
-                  disabled={!canSelectCrossStore && !!auth?.store}
-                />
-              </div>
-              <div>
-                <p className="mb-1 text-xs text-muted-foreground">{t("aiCenterStartDateBangkok")}</p>
-                <Input type="date" className="h-9" value={start} onChange={(e) => setStart(e.target.value)} />
-              </div>
-              <div>
-                <p className="mb-1 text-xs text-muted-foreground">{t("aiCenterEndDateBangkok")}</p>
-                <Input type="date" className="h-9" value={end} onChange={(e) => setEnd(e.target.value)} />
-              </div>
-            </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  ["today", t("aiCenterDatePresetToday")],
-                  ["last7", t("aiCenterDatePreset7d")],
-                  ["last30", t("aiCenterDatePreset30d")],
-                  ["thisMonth", t("aiCenterDatePresetMonth")],
-                  ["lastMonth", t("aiCenterDatePresetPrevMonth")],
-                ] as const
-              ).map(([id, label]) => (
-                <Button key={id} type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => applyDatePreset(id)}>
-                  {label}
-                </Button>
-              ))}
+            <div className="rounded-lg border bg-muted/10">
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs text-muted-foreground"
+                onClick={() => setShowAskOptions((v) => !v)}
+              >
+                <span>
+                  {t("aiCenterAskOptions")} · {canSelectCrossStore ? store || t("aiCenterPlaceholderAll") : auth?.store} · {start} ~ {end}
+                  <span className="ml-1 opacity-80">{t("aiCenterAskOptionsHint")}</span>
+                </span>
+                <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", showAskOptions && "rotate-180")} />
+              </button>
+              {showAskOptions ? (
+                <div className="space-y-3 border-t px-3 py-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                      <p className="mb-1 text-xs text-muted-foreground">{t("aiCenterQuestionType")}</p>
+                      <Select value={intent} onValueChange={(v) => setIntent(v as AiIntent)}>
+                        <SelectTrigger className="h-9">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="qa">{t("aiCenterIntentQa")}</SelectItem>
+                          <SelectItem value="reporting">{t("aiCenterIntentReporting")}</SelectItem>
+                          <SelectItem value="ops_recommend">{t("aiCenterIntentOpsRecommend")}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <p className="mb-1 text-xs text-muted-foreground">{t("stockFilterStore")}</p>
+                      <AiCenterStoreSelect
+                        value={store}
+                        onChange={(v) => {
+                          setStore(v)
+                          syncUrl({ store: v })
+                        }}
+                        stores={stores}
+                        canSelectAll={canSelectCrossStore}
+                        allLabel={t("aiCenterPlaceholderAll")}
+                        className="h-9"
+                        disabled={!canSelectCrossStore && !!auth?.store}
+                      />
+                    </div>
+                    <div>
+                      <p className="mb-1 text-xs text-muted-foreground">{t("aiCenterStartDateBangkok")}</p>
+                      <Input type="date" className="h-9" value={start} onChange={(e) => setStart(e.target.value)} />
+                    </div>
+                    <div>
+                      <p className="mb-1 text-xs text-muted-foreground">{t("aiCenterEndDateBangkok")}</p>
+                      <Input type="date" className="h-9" value={end} onChange={(e) => setEnd(e.target.value)} />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        ["today", t("aiCenterDatePresetToday")],
+                        ["last7", t("aiCenterDatePreset7d")],
+                        ["last30", t("aiCenterDatePreset30d")],
+                        ["thisMonth", t("aiCenterDatePresetMonth")],
+                        ["lastMonth", t("aiCenterDatePresetPrevMonth")],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <Button key={id} type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => applyDatePreset(id)}>
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <input type="checkbox" checked={useStream} onChange={(e) => setUseStream(e.target.checked)} />
+                    {t("aiCenterStreamToggle")}
+                  </label>
+                </div>
+              ) : null}
             </div>
 
             {conversations.length > 0 || conversationsLoading ? (
@@ -871,23 +893,15 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
                         }}
                       />
                       <div className="flex flex-wrap gap-1.5">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          className="h-7 text-xs"
-                          onClick={() => createActionFromAnswer("create_followup_task", turn.answer)}
-                        >
-                          {t("aiCenterCreateTaskFromAnswer")}
+                        <Button type="button" size="sm" variant="secondary" className="h-7 text-xs" onClick={() => openHandoff("notice", turn.answer)}>
+                          {t("aiCenterHandoffNotice")}
                         </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-7 text-xs"
-                          onClick={() => createActionFromAnswer("create_notice_draft", turn.answer)}
-                        >
-                          {t("aiCenterCreateNoticeFromAnswer")}
+                        <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => openHandoff("task", turn.answer)}>
+                          {t("aiCenterHandoffTask")}
+                        </Button>
+                        <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 text-xs" onClick={() => void copyAnswer(`turn-${i}`, turn.answer)}>
+                          {copiedKey === `turn-${i}` ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                          {copiedKey === `turn-${i}` ? t("aiCenterBriefingCopied") : t("aiCenterCopyAnswer")}
                         </Button>
                       </div>
                     </div>
@@ -938,10 +952,6 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
                   {t("aiCenterNewConversation")}
                 </Button>
               ) : null}
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                <input type="checkbox" checked={useStream} onChange={(e) => setUseStream(e.target.checked)} />
-                {t("aiCenterStreamToggle")}
-              </label>
             </div>
 
             {askError ? <p className="text-sm text-red-600">{askError}</p> : null}
@@ -1041,11 +1051,15 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
                 )}
                 {displayAnswer && !askLoading && !threadTurns.length ? (
                   <div className="flex flex-wrap gap-2 border-t pt-3">
-                    <Button type="button" size="sm" variant="secondary" onClick={() => createActionFromAnswer("create_followup_task")}>
-                      {t("aiCenterCreateTaskFromAnswer")}
+                    <Button type="button" size="sm" variant="secondary" onClick={() => openHandoff("notice", displayAnswer)}>
+                      {t("aiCenterHandoffNotice")}
                     </Button>
-                    <Button type="button" size="sm" variant="outline" onClick={() => createActionFromAnswer("create_notice_draft")}>
-                      {t("aiCenterCreateNoticeFromAnswer")}
+                    <Button type="button" size="sm" variant="outline" onClick={() => openHandoff("task", displayAnswer)}>
+                      {t("aiCenterHandoffTask")}
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" className="gap-1" onClick={() => void copyAnswer("live", displayAnswer)}>
+                      {copiedKey === "live" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedKey === "live" ? t("aiCenterBriefingCopied") : t("aiCenterCopyAnswer")}
                     </Button>
                   </div>
                 ) : null}
@@ -1068,8 +1082,18 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
           </div>
         </TabsContent>
 
-        <TabsContent value="actions" className={adminTabsContentCn}>
+        <TabsContent value="manage" className={adminTabsContentCn}>
+          <button
+            type="button"
+            className="mb-3 flex items-center gap-1 text-sm font-medium"
+            onClick={() => setShowAdvanced((v) => !v)}
+          >
+            <ChevronDown className={cn("h-4 w-4 transition-transform", showAdvanced && "rotate-180")} />
+            {t("aiCenterManageAdvanced")}
+          </button>
+          {showAdvanced ? (
           <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">{t("aiCenterManageAdvancedHint")}</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <p className="mb-1 text-xs text-muted-foreground">{t("aiCenterActionType")}</p>
@@ -1119,9 +1143,10 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
               </div>
             ) : null}
           </div>
+          ) : null}
         </TabsContent>
 
-        <TabsContent value="approvals" className={adminTabsContentCn}>
+        <TabsContent value="manage" className={adminTabsContentCn}>
           <div className="space-y-4">
             {lastContinueUrl ? (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
@@ -1207,7 +1232,7 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
           </div>
         </TabsContent>
 
-        <TabsContent value="drafts" className={adminTabsContentCn}>
+        <TabsContent value="manage" className={adminTabsContentCn}>
           {draftsLoading ? <p className="text-sm text-muted-foreground">{t("loading")}</p> : null}
           <p className="mb-3 text-xs text-muted-foreground">{t("aiCenterDraftsHint")}</p>
           <div className="grid gap-4 lg:grid-cols-2">
@@ -1270,8 +1295,9 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
           </div>
         </TabsContent>
 
-        <TabsContent value="metrics" className={adminTabsContentCn}>
+        <TabsContent value="manage" className={adminTabsContentCn}>
           <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">{t("aiCenterManageIntro")}</p>
             <div className="flex flex-wrap items-center gap-2">
               {canSelectCrossStore ? (
                 <AiCenterStoreSelect
@@ -1348,6 +1374,13 @@ export function AiCenterClient({ compact }: { compact?: boolean }) {
           </div>
         </TabsContent>
       </Tabs>
+      <AiHandoffDialog
+        t={t}
+        draft={handoff}
+        stores={stores}
+        canSelectAllStore={canSelectCrossStore}
+        onClose={() => setHandoff(null)}
+      />
     </div>
   )
 }
