@@ -65,4 +65,71 @@ describe('isPurchasePayableLedgerRowWithBankCategory', () => {
       )
     ).toBe(true)
   })
+
+  it('keeps a purchase_payment bank payment even when the expense register stayed as general expense', () => {
+    const bankCategoryById = new Map<number, string>([[17701, 'purchase_payment']])
+    expect(
+      isPurchasePayableLedgerRowWithBankCategory(
+        {
+          id: 10152,
+          ref_type: 'Payment',
+          amount: -3030,
+          vendor_code: '1028',
+          bank_transaction_id: 17701,
+          expense_accrual_id: 4551,
+        },
+        { purchaseAccrualIds: new Set(), bankCategoryById }
+      )
+    ).toBe(true)
+  })
+
+  it('still drops a general-expense payment when the bank line is also expense', () => {
+    const bankCategoryById = new Map<number, string>([[17701, 'expense']])
+    expect(
+      isPurchasePayableLedgerRowWithBankCategory(
+        {
+          id: 10152,
+          ref_type: 'Payment',
+          amount: -3030,
+          vendor_code: '1028',
+          bank_transaction_id: 17701,
+          expense_accrual_id: 4551,
+        },
+        { purchaseAccrualIds: new Set(), bankCategoryById }
+      )
+    ).toBe(false)
+  })
+
+  it('does not add the general-expense bill itself when the bank line is purchase_payment', () => {
+    const bankCategoryById = new Map<number, string>([[17701, 'purchase_payment']])
+    expect(
+      isPurchasePayableLedgerRowWithBankCategory(
+        {
+          id: 10096,
+          ref_type: 'Expense',
+          amount: 3030,
+          vendor_code: '1028',
+          expense_accrual_id: 4551,
+        },
+        { purchaseAccrualIds: new Set(), bankCategoryById }
+      )
+    ).toBe(false)
+  })
+
+  it('keeps withholding on a purchase_payment bank line even if the accrual is general expense', () => {
+    const bankCategoryById = new Map<number, string>([[88, 'purchase_payment']])
+    expect(
+      isPurchasePayableLedgerRowWithBankCategory(
+        {
+          id: 9,
+          ref_type: 'Withholding',
+          amount: -90,
+          vendor_code: '1028',
+          bank_transaction_id: 88,
+          expense_accrual_id: 4551,
+        },
+        { purchaseAccrualIds: new Set(), bankCategoryById }
+      )
+    ).toBe(true)
+  })
 })

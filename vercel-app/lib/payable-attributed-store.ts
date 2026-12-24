@@ -164,15 +164,27 @@ export async function loadBankCategoryByIdForPayables(
   return out
 }
 
-/** 일반 경비(expense) 통장 연동 지급은 매입채무 원장에서 제외 */
+/**
+ * 일반 경비(expense) 통장 연동 지급은 매입채무 원장에서 제외.
+ * 통장 용도가 매입대금·매입선급이면, 지출등록이 경비로 남아 있어도 지급·원천세는 미지급에서 차감한다.
+ * (청구 Expense 행은 넣지 않는다 — 입고와 이중 계상 방지)
+ */
 export function isPurchasePayableLedgerRowWithBankCategory(
   r: PayableTransactionRow,
   options: PurchasePayableLedgerFilterOptions & { bankCategoryById?: Map<number, string> }
 ): boolean {
-  if (!isPurchasePayableLedgerRow(r, options)) return false
   const bankId = Number(r.bank_transaction_id || 0)
+  const cat = bankId ? String(options.bankCategoryById?.get(bankId) || '').trim().toLowerCase() : ''
+  const refType = String(r.ref_type || '').trim()
+  if (
+    bankId > 0 &&
+    isPurchaseWithdrawalCategory(cat) &&
+    (refType === 'Payment' || refType === 'Withholding')
+  ) {
+    return true
+  }
+  if (!isPurchasePayableLedgerRow(r, options)) return false
   if (!bankId) return true
-  const cat = options.bankCategoryById?.get(bankId) || ''
   if (cat !== 'expense') return true
   const accrualId = Number(r.expense_accrual_id || 0)
   return accrualId > 0 && (options.purchaseAccrualIds?.has(accrualId) ?? false)
