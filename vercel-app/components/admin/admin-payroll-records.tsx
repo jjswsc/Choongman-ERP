@@ -28,7 +28,7 @@ import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
 import { formatTaxFilingYearMonthLabel } from "@/lib/tax-book-display"
 import { useAuth } from "@/lib/auth-context"
-import { isManagerRole } from "@/lib/permissions"
+import { isPayrollStoreScopedRole } from "@/lib/permissions"
 import { buildPayrollStoreSelectOptions } from "@/lib/office-payroll-access"
 import { useSyncOfficePayrollAccess } from "@/lib/use-office-payroll-access"
 import { apiFetch, useStoreList, sendNotice } from "@/lib/api-client"
@@ -126,7 +126,7 @@ export function AdminPayrollRecords() {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const isManager = isManagerRole(auth?.role || "")
+  const isManager = isPayrollStoreScopedRole(auth?.role || "")
   const userStore = (auth?.store || "").trim()
   useSyncOfficePayrollAccess()
 

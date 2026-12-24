@@ -2,16 +2,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseUpsert } from '@/lib/supabase-server'
 import { requireAuth } from '@/lib/verify-auth'
 import { forbidUnlessAdminPayroll } from '@/lib/payroll-admin-gate'
-import { isAccountingRole, isOfficeRole } from '@/lib/permissions'
+import { canEditPayrollRules } from '@/lib/permissions'
 import { loadPayrollHazEvalGradeRules } from '@/lib/payroll-haz-eval-grade-settings'
 import { DEFAULT_PAYROLL_HAZ_EVAL_RULES, EVAL_LETTER_GRADES, parseEvalLetterGrade } from '@/lib/payroll-haz-eval-grade'
 
 const KEY_REQUIRE = 'payroll_haz_require_eval_grade'
 const KEY_MIN = 'payroll_haz_min_eval_grade'
-
-function canEditPayrollRules(role: string): boolean {
-  return isOfficeRole(role) || isAccountingRole(role)
-}
 
 /** GET: 위험수당·평가등급 규칙 (급여 메뉴 열람 권한) */
 export async function GET(req: NextRequest) {

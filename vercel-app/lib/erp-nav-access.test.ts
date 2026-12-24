@@ -94,16 +94,8 @@ describe("Omni vs Choongman manager logistics nav", () => {
     expect(hrefs).toContain("/admin/vendors")
     expect(hrefs).toContain("/admin/inbound")
     expect(hrefs).toContain("/admin/settings")
-    expect(hrefs).not.toContain("/admin/payroll")
-    expect(hrefs).toContain("/admin/hr-sales-bonus")
-  })
-
-  it("shows payroll for Omni manager when canViewStorePayroll", () => {
-    const hrefs = getAccessibleErpNavHrefs({
-      ...managerCtx("omnifoodtech", hrNavOn),
-      canViewStorePayroll: true,
-    })
     expect(hrefs).toContain("/admin/payroll")
+    expect(hrefs).toContain("/admin/hr-sales-bonus")
   })
 
   it("shows payroll for Omni franchisee", () => {

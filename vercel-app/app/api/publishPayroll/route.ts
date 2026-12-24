@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseSelectFilter, supabaseUpdate } from '@/lib/supabase-server'
 import { requireAuth } from '@/lib/verify-auth'
 import { forbidUnlessAdminPayroll } from '@/lib/payroll-admin-gate'
-import { isAccountingRole, isOfficeRole, isOfficeStore } from '@/lib/permissions'
-import { storesMatchForGradeLookup } from '@/lib/grade-store-key-variants'
+import { isOfficeStore } from '@/lib/permissions'
+import { payrollRowInAllowedStores } from '@/lib/payroll-store-scope'
 import { resolveCanManageOfficePayrollAuth } from '@/lib/office-payroll-auth-server'
 import {
   appendSaasTenantFilter,
@@ -153,21 +153,12 @@ export async function POST(request: NextRequest) {
 
     const userStore = (auth.store || '').trim()
     const userRole = (auth.role || '').toLowerCase()
-    const allowedStores = (Array.isArray(auth.allowedStores) ? auth.allowedStores : [])
-      .map((s) => String(s || '').trim())
-      .filter(Boolean)
-      .concat(userStore)
-    const isScopedRole =
-      !isOfficeRole(userRole) &&
-      !isAccountingRole(userRole) &&
-      (userRole.includes('manager') || userRole.includes('franchisee'))
-
-    let scopedTargets = targets
-    if (isScopedRole) {
-      scopedTargets = targets.filter((t) =>
-        allowedStores.some((s) => storesMatchForGradeLookup(s, String(t.store || '')))
+    const scopedTargets = targets.filter((t) =>
+      payrollRowInAllowedStores(
+        { role: userRole, store: userStore, allowedStores: auth.allowedStores },
+        String(t.store || '')
       )
-    }
+    )
 
     const payrollAuth = await resolveCanManageOfficePayrollAuth(auth)
     const officePayrollAllowed = payrollAuth.canManageOfficePayroll === true

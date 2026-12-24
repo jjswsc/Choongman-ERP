@@ -28,21 +28,10 @@ describe('canAccessAdminPayroll', () => {
     expect(canViewEmployeePayrollFields('franchisee', 'omnifoodtech')).toBe(true)
   })
 
-  it('allows Omni manager only when store payroll flag is on', () => {
-    expect(canAccessAdminPayroll('manager', 'omnifoodtech')).toBe(false)
-    expect(canAccessAdminPayroll('manager', 'omnifoodtech', { canViewStorePayroll: false })).toBe(
-      false
-    )
-    expect(canAccessAdminPayroll('manager', 'omnifoodtech', { canViewStorePayroll: true })).toBe(
-      true
-    )
-    expect(
-      canViewEmployeePayrollFields('manager', 'omnifoodtech', { canViewStorePayroll: true })
-    ).toBe(true)
-  })
-
-  it('does not treat Omni manager as automatic Officer for payroll', () => {
-    expect(canAccessAdminPayroll('manager', 'omnifoodtech')).toBe(false)
+  it('allows Omni manager payroll without a store flag', () => {
+    expect(canAccessAdminPayroll('manager', 'omnifoodtech')).toBe(true)
+    expect(canAccessAdminPayroll('Manager', 'omnifoodtech')).toBe(true)
+    expect(canViewEmployeePayrollFields('manager', 'omnifoodtech')).toBe(true)
   })
 })
 
@@ -79,16 +68,10 @@ describe('canManagerAccessPath payroll', () => {
     ).toBe(true)
   })
 
-  it('allows Omni manager payroll path only with flag', () => {
+  it('allows Omni manager payroll path', () => {
     expect(canManagerAccessPath('/admin/payroll', 'omnifoodtech', { role: 'manager' })).toBe(
-      false
+      true
     )
-    expect(
-      canManagerAccessPath('/admin/payroll', 'omnifoodtech', {
-        role: 'manager',
-        canViewStorePayroll: true,
-      })
-    ).toBe(true)
   })
 
   it('allows Omni manager and franchisee sales bonus path without payroll flag', () => {

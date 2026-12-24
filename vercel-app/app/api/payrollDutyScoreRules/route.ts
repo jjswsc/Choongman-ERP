@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseUpsert } from '@/lib/supabase-server'
 import { requireAuth } from '@/lib/verify-auth'
 import { forbidUnlessAdminPayroll } from '@/lib/payroll-admin-gate'
-import { isAccountingRole, isOfficeRole } from '@/lib/permissions'
+import { canEditPayrollRules } from '@/lib/permissions'
 import { EVAL_LETTER_GRADES, parseEvalLetterGrade } from '@/lib/payroll-haz-eval-grade'
 import {
   DEFAULT_PAYROLL_DUTY_SCORE_RULES,
@@ -11,10 +11,6 @@ import {
   type PayrollDutyScoreRules,
 } from '@/lib/payroll-duty-score-settings'
 import { DEFAULT_DUTY_ALLOW_MULTIPLIERS } from '@/lib/daily-plan-score'
-
-function canEditPayrollRules(role: string): boolean {
-  return isOfficeRole(role) || isAccountingRole(role)
-}
 
 function readBool(v: unknown, defaultVal: boolean): boolean {
   if (v === false || v === 0 || v === '0' || v === 'false') return false

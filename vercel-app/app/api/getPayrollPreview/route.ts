@@ -16,8 +16,7 @@ import { hazAllowEligibleWithEvalGrade } from '@/lib/payroll-haz-eval-grade'
 import { loadPayrollHazEvalGradeRules } from '@/lib/payroll-haz-eval-grade-settings'
 import { requireAuth } from '@/lib/verify-auth'
 import { forbidUnlessAdminPayroll } from '@/lib/payroll-admin-gate'
-import { isAccountingRole, isOfficeRole } from '@/lib/permissions'
-import { storesMatchForGradeLookup } from '@/lib/grade-store-key-variants'
+import { resolveScopedPayrollStoreFilter } from '@/lib/payroll-store-scope'
 import { isOfficePayrollStoreFilter } from '@/lib/office-payroll-access'
 import { resolveCanManageOfficePayrollAuth } from '@/lib/office-payroll-auth-server'
 import {
@@ -284,29 +283,19 @@ export async function GET(request: NextRequest) {
   const monthStr = String(searchParams.get('month') || searchParams.get('monthStr') || '').trim()
   let storeFilter = String(searchParams.get('store') || '').trim()
   const userRole = String(auth.role || '').toLowerCase()
-  const allowedStores =
-    (Array.isArray(auth.allowedStores) ? auth.allowedStores : [])
-      .map((s) => String(s || '').trim())
-      .filter(Boolean)
-      .concat(String(auth.store || '').trim())
 
   if (!monthStr || !/^\d{4}-\d{2}$/.test(monthStr)) {
     return NextResponse.json({ success: false, list: [], msg: 'Invalid month (use yyyy-MM)' }, { headers })
   }
 
-  if (storeFilter === 'All' || storeFilter === '전체') storeFilter = ''
-
-  const isOfficeLevel = isOfficeRole(userRole) || isAccountingRole(userRole)
-  if (!isOfficeLevel) {
-    if (!storeFilter) {
-      storeFilter = String(allowedStores[0] || '').trim()
-    } else {
-      const allowed = allowedStores.some((s) => storesMatchForGradeLookup(s, storeFilter))
-      if (!allowed) {
-        return NextResponse.json({ success: false, list: [], msg: 'FORBIDDEN_STORE_SCOPE' }, { status: 403, headers })
-      }
-    }
+  const scopedStore = resolveScopedPayrollStoreFilter(
+    { role: userRole, store: auth.store, allowedStores: auth.allowedStores },
+    storeFilter
+  )
+  if (!scopedStore.ok) {
+    return NextResponse.json({ success: false, list: [], msg: 'FORBIDDEN_STORE_SCOPE' }, { status: 403, headers })
   }
+  storeFilter = scopedStore.storeFilter
 
   const payrollAuth = await resolveCanManageOfficePayrollAuth(auth)
   const canSeeOffice = payrollAuth.canManageOfficePayroll === true

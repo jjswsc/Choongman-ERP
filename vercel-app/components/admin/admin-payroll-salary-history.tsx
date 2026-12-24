@@ -15,7 +15,7 @@ import {
 import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
 import { useAuth } from "@/lib/auth-context"
-import { isManagerRole } from "@/lib/permissions"
+import { isPayrollStoreScopedRole } from "@/lib/permissions"
 import { buildPayrollStoreSelectOptions } from "@/lib/office-payroll-access"
 import { useSyncOfficePayrollAccess } from "@/lib/use-office-payroll-access"
 import { apiFetch, useStoreList } from "@/lib/api-client"
@@ -61,7 +61,7 @@ export function AdminPayrollSalaryHistory() {
   const { auth } = useAuth()
   const { lang } = useLang()
   const t = useT(lang)
-  const isManager = isManagerRole(auth?.role || "")
+  const isManager = isPayrollStoreScopedRole(auth?.role || "")
   const userStore = (auth?.store || "").trim()
   useSyncOfficePayrollAccess()
 

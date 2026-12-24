@@ -373,30 +373,45 @@ export function canAccessSettings(role: string, brandKey?: PermissionBrandKey): 
 }
 
 export type PayrollAccessOpts = {
-  /** employees.can_view_store_payroll — Omni 매니저만 사용 */
+  /** 예전 Omni 매니저 급여 플래그. 지금은 매니저 전원 허용이라 쓰지 않음 */
   canViewStorePayroll?: boolean
 }
 
 /**
  * 관리자 「급여 관리」 메뉴·API 접근.
  * - 본사(Director/Officer/Secretary)·회계·슈퍼바이저: 항상 허용
- * - Omni 점주(franchisee): 허용(자기 매장)
- * - Omni 매니저: canViewStorePayroll=true 일 때만 (점주가 직원 카드에서 지정)
+ * - Omni 점주·매니저: 허용(자기 매장)
  * - 충만 매니저·점주: 불가 (시재 Manager PIN과 분리)
- * ※ 급여만 Officer 승격에서 제외 — Omni 매니저 전원 자동 허용하지 않음.
  */
 export function canAccessAdminPayroll(
   role: string,
   brandKey?: PermissionBrandKey,
   opts?: PayrollAccessOpts
 ): boolean {
+  void opts
   if (isNativeOfficeRole(role) || isAccountingRole(role) || isSupervisorRole(role)) return true
   const brand = resolvePermissionBrandKey(brandKey)
   if (brand === "omnifoodtech") {
     if (isFranchiseeRole(role)) return true
-    if (roleTextMatchesManager(role)) return opts?.canViewStorePayroll === true
+    if (roleTextMatchesManager(role)) return true
   }
   return false
+}
+
+/** 급여 전 매장 조회 — 실제 본사·회계·슈퍼바이저. Omni 매니저·점주는 자기 매장만 */
+export function canViewAllPayrollStores(role: string): boolean {
+  return isNativeOfficeRole(role) || isAccountingRole(role) || isSupervisorRole(role)
+}
+
+/** 급여 화면·API를 자기 매장(허용 매장)으로 고정할 역할 */
+export function isPayrollStoreScopedRole(role: string): boolean {
+  if (canViewAllPayrollStores(role)) return false
+  return roleTextMatchesManager(role) || isFranchiseeRole(role)
+}
+
+/** 급여 주기·수당 규칙 수정 — Omni 매니저 Officer 승격과 분리 */
+export function canEditPayrollRules(role: string): boolean {
+  return isNativeOfficeRole(role) || isAccountingRole(role)
 }
 
 /** 직원 카드의 급여·수당·급여계좌 열람 — 관리자 급여와 동일 기준 */
@@ -455,10 +470,7 @@ export function canManagerAccessPath(
   if (resolvePermissionBrandKey(brandKey) === "omnifoodtech") {
     const role = String(opts?.role || "")
     if (isSalesBonusPath && canAccessSalesBonus(role, brandKey, opts)) return true
-    if (isPayrollPath) {
-      if (isFranchiseeRole(role)) return true
-      if (roleTextMatchesManager(role) && opts?.canViewStorePayroll === true) return true
-    }
+    if (isPayrollPath && canAccessAdminPayroll(role, brandKey, opts)) return true
   }
   return !MANAGER_DENIED_PATHS.some((denied) => p === denied || p.startsWith(denied + "/"))
 }

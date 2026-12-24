@@ -29,10 +29,10 @@ import {
 } from '@/lib/attendance-adjustment-utils'
 import { hasOneYearTenureAsOf } from '@/lib/annual-leave'
 import { isSubstituteHolidayLeaveType } from '@/lib/leave-request-utils'
-import { isAccountingRole, isOfficeRole, isOfficeStore } from '@/lib/permissions'
+import { isOfficeStore } from '@/lib/permissions'
+import { resolveScopedPayrollStoreFilter } from '@/lib/payroll-store-scope'
 import { isOfficePayrollStoreFilter } from '@/lib/office-payroll-access'
 import { resolveCanManageOfficePayrollAuth } from '@/lib/office-payroll-auth-server'
-import { storesMatchForGradeLookup } from '@/lib/grade-store-key-variants'
 import {
   addDayBangkok,
   attendanceOvernightOutFetchEndExclusiveUtcIso,
@@ -787,31 +787,17 @@ export async function GET(request: NextRequest) {
   let storeFilter = String(searchParams.get('storeFilter') || searchParams.get('store') || '').trim()
   const userStore = (auth.store || '').trim()
   const userRole = (auth.role || '').toLowerCase()
-  const allowedStores =
-    (Array.isArray(auth.allowedStores) ? auth.allowedStores : [])
-      .map((s) => String(s || '').trim())
-      .filter(Boolean)
-      .concat(userStore)
-  const isScopedRole =
-    !isOfficeRole(userRole) && !isAccountingRole(userRole) &&
-    (userRole.includes('manager') || userRole.includes('franchisee'))
-  if (isScopedRole) {
-    if (storeFilter && storeFilter !== 'All' && storeFilter !== '전체') {
-      const allowed = allowedStores.some((s) => storesMatchForGradeLookup(s, storeFilter))
-      if (!allowed) {
-        return NextResponse.json(
-          { success: false, msg: '허용되지 않은 매장 접근입니다.' },
-          { status: 403, headers }
-        )
-      }
-    } else {
-      const fallbackStore = String(allowedStores[0] || '').trim()
-      if (!fallbackStore) {
-        return NextResponse.json({ success: false, msg: '매장 접근 권한이 없습니다.' }, { status: 403, headers })
-      }
-      storeFilter = fallbackStore
-    }
+  const scopedStore = resolveScopedPayrollStoreFilter(
+    { role: userRole, store: userStore, allowedStores: auth.allowedStores },
+    storeFilter
+  )
+  if (!scopedStore.ok) {
+    return NextResponse.json(
+      { success: false, msg: '허용되지 않은 매장 접근입니다.' },
+      { status: 403, headers }
+    )
   }
+  storeFilter = scopedStore.storeFilter
 
   if (!monthStr || monthStr.length < 7) {
     return NextResponse.json(

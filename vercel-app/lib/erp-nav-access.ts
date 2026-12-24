@@ -95,7 +95,7 @@ export function filterErpNavSectionItems(
   return section.items
     .filter((item) => {
       if (!(isManager && ERP_NAV_MANAGER_HIDDEN_HREFS.has(item.href))) return true
-      // Omni 점주·허용 매니저: 급여는 HIDDEN 예외 (canAccessAdminPayroll)
+      // Omni 점주·매니저: 급여는 HIDDEN 예외 (canAccessAdminPayroll)
       if (item.href === "/admin/payroll" && canAccessAdminPayroll(ctx.role, ctx.brandKey, payrollOpts)) {
         return true
       }

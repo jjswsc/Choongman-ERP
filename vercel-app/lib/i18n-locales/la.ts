@@ -2099,7 +2099,7 @@ orderItemQty: 'ຈຳນວນ',
   pay_help_intro: 'ຂໍ້ມູນການມາສາຍ/ກັບກ່ອນ/OT ສົ່ງຜົນຕໍ່ເງິນເດືອນດັ່ງນີ້',
   pay_help_access_title: 'Who can open Payroll',
   pay_help_access_body:
-    '1. HQ, accounting, supervisors.\n2. Omni franchisees.\n3. Omni managers with Allow payroll view.\n4. Choongman managers/franchisees cannot open this menu.',
+    '1. HQ, accounting, supervisors.\n2. Omni franchisees and managers can view their store payroll.\n3. Choongman managers/franchisees cannot open this menu.',
   pay_help_ops_title: 'Owner / manager steps',
   pay_help_ops_body:
     'Prep attendance and leave → Calc month → Calculate → review → Save draft or Save to DB.',

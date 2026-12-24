@@ -4,9 +4,8 @@ import { appendStoreNameFilter } from '@/lib/accounting-ledger-store-filter'
 import { supabaseSelectFilterAllPages } from '@/lib/supabase-server'
 import { buildTaxMonthPostgrestFilter, filingPeriodFromSearchParams } from '@/lib/thai-tax-period'
 import { requireAuth } from '@/lib/verify-auth'
-import { isAccountingRole, isOfficeRole } from '@/lib/permissions'
 import { forbidUnlessAdminPayroll } from '@/lib/payroll-admin-gate'
-import { storesMatchForGradeLookup } from '@/lib/grade-store-key-variants'
+import { resolveScopedPayrollStoreFilter } from '@/lib/payroll-store-scope'
 
 type WhtRow = {
   id?: number
@@ -55,26 +54,14 @@ export async function GET(request: NextRequest) {
     .toLowerCase()
   const periodType = periodTypeRaw === 'annual' || periodTypeRaw === 'half_year' ? periodTypeRaw : 'monthly'
   const requestedStoreFilter = String(searchParams.get('storeFilter') || '').trim()
-  const allowedStores =
-    (Array.isArray(auth.allowedStores) ? auth.allowedStores : [])
-      .map((s) => String(s || '').trim())
-      .filter(Boolean)
-      .concat(String(auth.store || '').trim())
-  const isOfficeLevel = isOfficeRole(userRole) || isAccountingRole(userRole)
-  let storeFilter = requestedStoreFilter
-  if (!isOfficeLevel) {
-    if (!requestedStoreFilter || requestedStoreFilter === 'All') {
-      storeFilter = String(allowedStores[0] || '').trim()
-      if (!storeFilter) {
-        return NextResponse.json({ error: 'FORBIDDEN_STORE_SCOPE' }, { status: 403, headers })
-      }
-    } else {
-      const allowed = allowedStores.some((s) => storesMatchForGradeLookup(s, requestedStoreFilter))
-      if (!allowed) {
-        return NextResponse.json({ error: 'FORBIDDEN_STORE_SCOPE' }, { status: 403, headers })
-      }
-    }
+  const scopedStore = resolveScopedPayrollStoreFilter(
+    { role: userRole, store: auth.store, allowedStores: auth.allowedStores },
+    requestedStoreFilter
+  )
+  if (!scopedStore.ok) {
+    return NextResponse.json({ error: 'FORBIDDEN_STORE_SCOPE' }, { status: 403, headers })
   }
+  const storeFilter = scopedStore.storeFilter
 
   try {
     assertCanManageAccountingCompliance(userRole)

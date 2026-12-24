@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseSelectFilter } from '@/lib/supabase-server'
 import { requireAuth } from '@/lib/verify-auth'
 import { forbidUnlessAdminPayroll } from '@/lib/payroll-admin-gate'
+import { resolveScopedPayrollStoreFilter } from '@/lib/payroll-store-scope'
 import { filterPayrollRowsHidingOffice } from '@/lib/office-payroll-access'
 import { resolveCanManageOfficePayrollAuth } from '@/lib/office-payroll-auth-server'
 import {
@@ -52,7 +53,14 @@ export async function GET(request: NextRequest) {
 
   const userStore = (auth.store || '').trim()
   const userRole = (auth.role || '').toLowerCase()
-  if (userRole.includes('manager') && userStore) storeFilter = userStore
+  const scopedStore = resolveScopedPayrollStoreFilter(
+    { role: userRole, store: userStore, allowedStores: auth.allowedStores },
+    storeFilter
+  )
+  if (!scopedStore.ok) {
+    return NextResponse.json({ success: false, list: [], msg: '허용되지 않은 매장 접근입니다.' }, { status: 403, headers })
+  }
+  storeFilter = scopedStore.storeFilter
 
   try {
     const parts: string[] = []

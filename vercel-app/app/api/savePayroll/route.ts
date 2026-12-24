@@ -14,8 +14,8 @@ import { storeRowFilter, upsertRowsTenantStore } from '@/lib/saas-store-conflict
 import { requireAuth } from '@/lib/verify-auth'
 import { forbidUnlessAdminPayroll } from '@/lib/payroll-admin-gate'
 import { parseOr400, savePayrollSchema } from '@/lib/api-validate'
-import { isAccountingRole, isOfficeRole, isOfficeStore } from '@/lib/permissions'
-import { storesMatchForGradeLookup } from '@/lib/grade-store-key-variants'
+import { isOfficeStore } from '@/lib/permissions'
+import { payrollRowInAllowedStores } from '@/lib/payroll-store-scope'
 import { resolveCanManageOfficePayrollAuth } from '@/lib/office-payroll-auth-server'
 import { shiftYearMonth } from '@/lib/payroll-utils'
 import { findOverlappingNeighborPeriod } from '@/lib/payroll-cycle'
@@ -317,20 +317,12 @@ export async function POST(request: NextRequest) {
     let list = rawList as unknown as PayrollSaveRow[]
     const userStore = (auth.store || '').trim()
     const userRole = (auth.role || '').toLowerCase()
-    const allowedStores =
-      (Array.isArray(auth.allowedStores) ? auth.allowedStores : [])
-        .map((s) => String(s || '').trim())
-        .filter(Boolean)
-        .concat(userStore)
-    const isScopedRole =
-      !isOfficeRole(userRole) && !isAccountingRole(userRole) &&
-      (userRole.includes('manager') || userRole.includes('franchisee'))
-    if (isScopedRole) {
-      list = list.filter((r) => {
-        const rowStore = String(r.store || '').trim()
-        return allowedStores.some((s) => storesMatchForGradeLookup(s, rowStore))
-      })
-    }
+    list = list.filter((r) =>
+      payrollRowInAllowedStores(
+        { role: userRole, store: userStore, allowedStores: auth.allowedStores },
+        String(r.store || '')
+      )
+    )
     const payrollAuth = await resolveCanManageOfficePayrollAuth(auth)
     const officePayrollAllowed = payrollAuth.canManageOfficePayroll === true
     const officeRows = list.filter((r) => isOfficeStore(String(r.store || '')))

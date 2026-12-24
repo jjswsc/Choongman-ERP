@@ -17,6 +17,7 @@ import { hazAllowEligibleWithEvalGrade } from '@/lib/payroll-haz-eval-grade'
 import { loadPayrollHazEvalGradeRules } from '@/lib/payroll-haz-eval-grade-settings'
 import { requireAuth } from '@/lib/verify-auth'
 import { forbidUnlessAdminPayroll } from '@/lib/payroll-admin-gate'
+import { resolveScopedPayrollStoreFilter } from '@/lib/payroll-store-scope'
 import {
   appendSaasTenantFilter,
   isSaasTenantQueryBlocked,
@@ -253,6 +254,18 @@ export async function GET(request: NextRequest) {
   const monthStr = String(searchParams.get('monthStr') || searchParams.get('month') || '').trim().slice(0, 7)
   let storeFilter = String(searchParams.get('store') || '').trim()
   if (storeFilter === 'All' || storeFilter === '전체') storeFilter = ''
+  const scopedStore = resolveScopedPayrollStoreFilter(
+    {
+      role: authResult.auth.role,
+      store: authResult.auth.store,
+      allowedStores: authResult.auth.allowedStores,
+    },
+    storeFilter
+  )
+  if (!scopedStore.ok) {
+    return NextResponse.json({ success: false, list: [], message: '허용되지 않은 매장 접근입니다.' }, { status: 403, headers })
+  }
+  storeFilter = scopedStore.storeFilter
 
   if (!monthStr || monthStr.length < 7) {
     return NextResponse.json({ success: false, list: [], message: '월(yyyy-MM)을 선택해주세요.' }, { headers })

@@ -7,7 +7,7 @@ export type PayrollGateAuth = {
   canViewStorePayroll?: boolean | null
 }
 
-/** 관리자 급여 API — 비권한 403 (Omni 점주·허용 매니저 포함) */
+/** 관리자 급여 API — 비권한 403 (Omni 점주·매니저 포함) */
 export function forbidUnlessAdminPayroll(
   authOrRole: string | PayrollGateAuth | undefined | null,
   headers?: Headers

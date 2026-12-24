@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/verify-auth'
 import { forbidUnlessAdminPayroll } from '@/lib/payroll-admin-gate'
-import { isAccountingRole, isOfficeRole } from '@/lib/permissions'
+import { canEditPayrollRules } from '@/lib/permissions'
 import { supabaseSelectFilter } from '@/lib/supabase-server'
 import {
   defaultPayrollMonthForCycle,
@@ -21,10 +21,6 @@ import {
   markSaasTenantColumnMissing,
   resolveSaasTenantScope,
 } from '@/lib/saas-tenant-scope'
-
-function canEditPayrollRules(role: string): boolean {
-  return isOfficeRole(role) || isAccountingRole(role)
-}
 
 async function loadConfirmedPayrollMonths(
   tenantScope: Awaited<ReturnType<typeof resolveSaasTenantScope>>
