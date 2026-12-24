@@ -4,6 +4,7 @@ import { memberToProfileForm } from '@/components/member-portal/portal-ui'
 import { memberPortalProfileError } from '@/lib/member-portal-i18n'
 import {
   buildMemberPortalProfileUpdate,
+  linePhoneOnlySaveDecision,
   memberPortalProfileSaveErrorCode,
 } from '@/lib/member-portal-profile-update'
 
@@ -113,6 +114,18 @@ describe('buildMemberPortalProfileUpdate', () => {
   it('asks for a name only when there is no saved name either', () => {
     const result = buildMemberPortalProfileUpdate({ name: '', phone: '' }, { name: '', phone: '' })
     expect(result).toEqual({ ok: false, code: 'missing_name' })
+  })
+})
+
+describe('linePhoneOnlySaveDecision', () => {
+  it('saves a new phone without a birth date', () => {
+    expect(linePhoneOnlySaveDecision([], 4)).toBe('save')
+    expect(linePhoneOnlySaveDecision([{ id: 4, status: 'active' }], 4)).toBe('save')
+    expect(linePhoneOnlySaveDecision([{ id: 9, status: 'inactive' }], 4)).toBe('save')
+  })
+
+  it('asks for a birth date when another active member already has the phone', () => {
+    expect(linePhoneOnlySaveDecision([{ id: 9, status: 'active' }], 4)).toBe('need_birth')
   })
 })
 

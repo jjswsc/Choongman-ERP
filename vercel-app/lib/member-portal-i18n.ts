@@ -362,6 +362,7 @@ export type MemberPortalKey =
   | 'noPoints'
   | 'profileTitle'
   | 'profileSub'
+  | 'profilePhoneHint'
   | 'profileSaved'
   | 'profile_duplicate_phone'
   | 'profile_invalid_phone'
@@ -474,6 +475,8 @@ export type MemberPortalKey =
   | 'month11'
   | 'month12'
   | 'login_missing_phone'
+  | 'login_invalid_phone'
+  | 'login_need_birth_to_link'
   | 'login_missing_birth'
   | 'login_rate_limited'
   | 'login_not_found'
@@ -608,9 +611,9 @@ const MS: Record<MemberPortalKey, Dict> = {
     ko: '회원 정보 연결',
   },
   linePhoneLinkDesc: {
-    en: 'Enter the phone number and birth date you used before to sync your points and membership.',
-    th: 'กรอกเบอร์โทรและวันเกิดที่เคยสมัครไว้ เพื่อดึงแต้มและข้อมูลสมาชิกเดิมมาใช้',
-    ko: '기존에 등록한 전화번호와 생년월일을 입력하면 포인트·회원 정보가 연결됩니다.',
+    en: 'Enter a mobile number to save it. Birth date is optional — add it only if this number is already a membership.',
+    th: 'ใส่เบอร์มือถือแล้วบันทึกได้เลย วันเกิดไม่บังคับ ใส่เมื่อเบอร์นี้เคยเป็นสมาชิกอยู่แล้ว',
+    ko: '휴대폰 번호만 넣어도 저장됩니다. 생년월일은 선택이며, 이 번호가 이미 회원일 때만 입력하세요.',
   },
   linePhoneLinkBtn: {
     en: 'Link and continue',
@@ -1655,6 +1658,11 @@ const MS: Record<MemberPortalKey, Dict> = {
   pointsHistory: { en: 'Points history', th: 'ประวัติแต้ม', ko: '포인트 내역' },
   noPoints: { en: 'No points history', th: 'ยังไม่มีประวัติแต้ม', ko: '포인트 내역 없음' },
   profileTitle: { en: 'Member profile', th: 'โปรไฟล์สมาชิก', ko: '회원 프로필' },
+  profilePhoneHint: {
+    en: 'Add or change your mobile number here. Other fields can stay empty.',
+    th: 'เพิ่มหรือแก้เบอร์มือถือที่นี่ได้ ช่องอื่นว่างไว้ก็ได้',
+    ko: '여기서 휴대폰 번호를 추가하거나 고칠 수 있습니다. 다른 칸은 비워도 됩니다.',
+  },
   profileSaved: {
     en: 'Your profile was saved.',
     th: 'บันทึกข้อมูลแล้ว',
@@ -1916,6 +1924,16 @@ const MS: Record<MemberPortalKey, Dict> = {
     en: 'Please enter your phone number.',
     th: 'กรุณากรอกเบอร์โทรศัพท์',
     ko: '전화번호를 입력해 주세요.',
+  },
+  login_invalid_phone: {
+    en: 'Enter a mobile number like 0812345678.',
+    th: 'กรอกเบอร์มือถือ เช่น 0812345678',
+    ko: '0812345678 형식의 휴대폰 번호를 입력해 주세요.',
+  },
+  login_need_birth_to_link: {
+    en: 'This phone is already a member. Enter that membership’s birth date to link it.',
+    th: 'เบอร์นี้เป็นสมาชิกอยู่แล้ว กรุณาเลือกวันเกิดของสมาชิกนั้นเพื่อเชื่อม',
+    ko: '이 번호는 이미 회원입니다. 그 회원의 생년월일을 입력해야 연결됩니다.',
   },
   login_missing_birth: {
     en: 'Please select your birth date.',
