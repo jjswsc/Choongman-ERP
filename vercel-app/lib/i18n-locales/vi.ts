@@ -1976,6 +1976,7 @@ export const I18N_BASE_VI = {
   btnPrev: 'Trước',
   btnNext: 'Tiếp',
   outWhUnspecified: '(Chưa chỉ định)',
+  outWhPrintPreviewHint: 'If the print dialog does not appear, tap Print on this preview.',
   attQrHelp: 'Bấm nút rồi quét QR chấm công của cửa hàng.',
   visitQrHelp: 'Quét QR chấm công của cửa hàng khi bắt đầu và kết thúc chuyến đi.',
   expenseDocOcrAutoFill: 'Tự điền khi tải lên',

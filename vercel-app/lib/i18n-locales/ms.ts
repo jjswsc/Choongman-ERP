@@ -1998,6 +1998,7 @@ export const I18N_BASE_MS = {
   btnPrev: 'Sebelum',
   btnNext: 'Seterusnya',
   outWhUnspecified: '(Tidak ditetapkan)',
+  outWhPrintPreviewHint: 'If the print dialog does not appear, tap Print on this preview.',
   attQrHelp: 'Tekan butang, kemudian imbas QR kehadiran kedai.',
   visitQrHelp: 'Imbas QR kehadiran kedai semasa mula dan tamat lawatan.',
   expenseDocOcrAutoFill: 'Isi automatik semasa muat naik',
