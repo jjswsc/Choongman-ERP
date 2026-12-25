@@ -1413,7 +1413,7 @@ Only matters the employee must handle personally on a working day:
   helpSum_admin_outbound:
     'Ship from HQ warehouse to stores or sales accounts. Force outbound items confirmed together (same date, destination, Reference No.) share one IVF sheet; order outbound stays one IV per order. Tax invoices, e-Tax, and billing use delivered (including partial) rows only; history totals split billable vs all outbound.',
   helpHow_admin_outbound:
-    '① Outbound Entry: set dates, destination, and required Reference No., add items, then Confirm. Matching date/destination/reference print as one invoice.\n② History: search the period, then print Invoice, delete, or export Excel. Excel is one row per invoice (bill total), not per line item. The green total is billable (delivered) VAT; the gray line is all warehouse outbound including in transit. In-transit rows cannot print tax invoices or e-Tax. Expand a Force row to see grouped items.\n③ Invoice Settings: Payment Terms is Cash / Credit 7·14·30 Days. On the tax invoice print screen, choosing terms fills Due Date from Issue Date; you can still edit Due Date by hand.\n④ Some tabs may be hidden by role.',
+    '① Outbound Entry: set dates, destination, and required Reference No., add items, then Confirm. Matching date/destination/reference print as one invoice.\n② History: search the period, then print Invoice, delete, or export Excel. Excel is one row per invoice (bill total), not per line item. The green total is billable (delivered) VAT; the gray line is all warehouse outbound including in transit. In-transit rows cannot print tax invoices or e-Tax. Expand a Force row to see grouped items.\n③ Invoice Settings: Payment Terms is Cash / Credit 7·14·30 Days. On the tax invoice print screen, choosing terms fills Due Date from Issue Date; you can still edit Due Date by hand.\n④ Outbound by Warehouse: query, then Print PO to open the packing list preview. On phone or iPad, tap Print on the preview. Allow pop-ups if the preview is blocked.\n⑤ Some tabs may be hidden by role.',
   helpSum_admin_notices:
     'Compose and send staff notices, review history and unread lists, and manage auto alerts. Unread stats match the staff app (expired / not-yet-scheduled excluded). Allowance+bonus exclusion is auto or manual (default auto, 3 days); excluded staff show as red rows.',
   helpHow_admin_notices:
@@ -1692,6 +1692,7 @@ Only matters the employee must handle personally on a working day:
   outWhItemCountLabel: 'Item count',
   outWhTotalQtyLabel: 'Total qty',
   outSelectWarehouseForPrint: 'Select warehouse(s) to print.',
+  outWhPrintPreviewHint: 'If the print dialog does not appear, tap Print on this preview.',
   outSelectWarehouseForExcel: 'Select warehouse(s) to export to Excel.',
   outTabOrderStatus: 'Order Status',
   outOrderDate: 'Outbound Date',
@@ -1770,6 +1771,7 @@ Only matters the employee must handle personally on a working day:
   outSaveFailed: 'Outbound failed',
   outProcessFail: 'Outbound process failed',
   invLoadFailed: 'Invoice load failed',
+  outPrintPopoverBlocked: 'The pop-up may be blocked. Allow pop-ups and try again.',
   outColPhoto: 'Receive Photo',
   outPhotoView: 'Receive confirmation photo',
   outColInvNo: 'Invoice',
