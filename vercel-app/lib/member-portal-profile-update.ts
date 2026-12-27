@@ -80,6 +80,22 @@ export function buildMemberPortalProfileUpdate(
   return { ok: true, patch }
 }
 
+/**
+ * 생일 없이 번호만 저장할 때.
+ * 다른 활성 회원이 그 번호를 쓰면 생일을 받아 기존 계정과 맞춘다.
+ */
+export function linePhoneOnlySaveDecision(
+  otherRows: Array<{ id?: number; status?: string | null }>,
+  selfId: number
+): 'save' | 'need_birth' {
+  const blocked = otherRows.some((row) => {
+    const id = Number(row.id || 0)
+    if (!id || id === selfId) return false
+    return String(row.status || 'active').trim().toLowerCase() !== 'inactive'
+  })
+  return blocked ? 'need_birth' : 'save'
+}
+
 /** updateMember 중복 전화(MemberSaveError DUPLICATE_PHONE) → 포털 에러 코드 */
 export function memberPortalProfileSaveErrorCode(error: unknown): 'duplicate_phone' | 'save_failed' {
   if (error && typeof error === 'object' && (error as { code?: string }).code === 'DUPLICATE_PHONE') {
