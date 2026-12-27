@@ -117,3 +117,11 @@ grant select, insert, update, delete on table public.pos_option_groups to anon, 
 grant select, insert, update, delete on table public.pos_option_group_items to anon, authenticated;
 grant select, insert, update, delete on table public.pos_menu_option_group_links to anon, authenticated;
 grant usage, select on all sequences in schema public to anon, authenticated;
+
+DO $$ BEGIN
+  IF to_regclass('public.sql_applied_log') IS NOT NULL THEN
+    INSERT INTO public.sql_applied_log (file_name) VALUES ('pos_option_groups_master_and_menu_links.sql')
+    ON CONFLICT (file_name) DO UPDATE
+    SET last_applied_at = now(), run_count = public.sql_applied_log.run_count + 1;
+  END IF;
+END $$;

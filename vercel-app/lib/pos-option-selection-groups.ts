@@ -66,6 +66,33 @@ export type ResolvedPosOptionSelectionGroupConfig = {
   maxSelect: number
 }
 
+/**
+ * Dosirak / Chicken Rice 등 선택 추가(스프) 단계.
+ * 메뉴 설정이 비어 있어도 기본은 비필수(건너뛰기 가능)로 둔다.
+ */
+export function isPosOptionalAddonSelectionGroupKey(key: string | null | undefined): boolean {
+  const k = String(key ?? "")
+    .trim()
+    .toLowerCase()
+  return k === "add" || k === "soup"
+}
+
+/**
+ * 옵션 단계 필수 여부.
+ * - `required === false` → 선택
+ * - `required === true` → 필수
+ * - 미설정: `add`/`soup`는 선택, 그 외는 필수
+ */
+export function resolvePosOptionGroupRequired(
+  groupKey: string,
+  cfg?: { required?: boolean } | null
+): boolean {
+  if (cfg?.required === false) return false
+  if (cfg?.required === true) return true
+  if (isPosOptionalAddonSelectionGroupKey(groupKey)) return false
+  return true
+}
+
 /** 단계 키 순서에 맞춰 option_selection_config 행을 맞춘다(누락 키는 기본값). */
 export function syncOptionSelectionConfigToGroupKeys(
   groups: string[],
@@ -79,7 +106,7 @@ export function syncOptionSelectionConfigToGroupKeys(
   }
   return groups.map((key) => {
     const prev = byKey.get(key)
-    const required = prev?.required !== false
+    const required = resolvePosOptionGroupRequired(key, prev)
     const audience =
       prev?.audience === "delivery" || prev?.audience === "hall" ? prev.audience : "all"
     const minFromPrev = prev?.minSelect

@@ -27,6 +27,7 @@ import {
   filterOptionSelectionGroupsForAudience,
   filterPosOptionsForVisibleGroups,
   inferOptionSelectionGroupsFromOptions,
+  resolvePosOptionGroupRequired,
   resolveStepAudienceFromOrderType,
 } from "@/lib/pos-option-selection-groups"
 
@@ -396,7 +397,7 @@ export function resolveChickenOptionPickerPlan(params: {
   } else if (useMultiStep) {
     const groupKey = activeStepGroups[optionPickerStep]
     const groupCfg = groupConfigMap.get(groupKey)
-    const groupRequired = groupCfg?.required !== false
+    const groupRequired = resolvePosOptionGroupRequired(groupKey, groupCfg)
     const stepValues = collectPosOptionPickerStepValues({
       groupKey,
       groups: activeStepGroups,

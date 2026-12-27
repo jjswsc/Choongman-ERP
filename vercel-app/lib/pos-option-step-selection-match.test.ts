@@ -14,6 +14,16 @@ describe("posOptionRowMatchesPickerSelections", () => {
     expect(matches).toBe(false)
   })
 
+  it("treats add as optional even when config map omits the key", () => {
+    const matches = posOptionRowMatchesPickerSelections(
+      { add: "Small Kimchi Soup" },
+      ["add"],
+      {},
+      new Map()
+    )
+    expect(matches).toBe(false)
+  })
+
   it("skipped optional group matches rows with empty step value for that group", () => {
     const matches = posOptionRowMatchesPickerSelections({ add: "" }, ["add"], {}, optionalAddConfig)
     expect(matches).toBe(true)
