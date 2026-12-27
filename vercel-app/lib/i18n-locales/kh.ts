@@ -2016,6 +2016,7 @@ export const I18N_BASE_KH = {
   btnPrev: 'មុន',
   btnNext: 'បន្ទាប់',
   outWhUnspecified: '(មិនបានបញ្ជាក់)',
+  outWhPrintPreviewHint: 'If the print dialog does not appear, tap Print on this preview.',
   attQrHelp: 'ចុចប៊ូតុង រួចស្កេន QR ចូលធ្វើការនៅហាង។',
   visitQrHelp: 'ស្កេន QR ចូលធ្វើការនៅហាងពេលចាប់ផ្តើម និងបញ្ចប់ការទៅហាង។',
   expenseDocOcrAutoFill: 'បំពេញស្វ័យប្រវត្តិពេលផ្ទុក',

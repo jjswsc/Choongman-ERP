@@ -43,6 +43,12 @@ import {
   reserveInvoicePrintWindow,
 } from "@/lib/open-invoice-print-window"
 import {
+  openBrowserPrintWindow,
+  shouldAutoPrintBrowserWindow,
+  wrapHtmlForBrowserPrint,
+  writeHtmlToPrintWindow,
+} from "@/lib/print-html-browser-window"
+import {
   resolveInvoiceClientForTarget,
   resolveInvoiceClientFromBillToCandidates,
 } from "@/lib/invoice-client-resolve"
@@ -863,6 +869,12 @@ export default function OutboundPage() {
       await appAlert(whFilteredData.order.length === 0 ? t("outWhNoDataHint") : t("outSelectWarehouseForPrint"))
       return
     }
+    // 클릭 직후 창을 열어야 iPad/Safari 팝업 차단을 피한다. HTML 작성 뒤에 열면 제스처가 끊길 수 있다.
+    const printWindow = openBrowserPrintWindow()
+    if (!printWindow) {
+      await appAlert(t("outPrintPopoverBlocked"))
+      return
+    }
     const filterLabel = whData.filterBy === "delivery" ? t("outWhFilterDelivery") : t("outWhFilterOrder")
     const _title = `${t("outTabByWarehouse")} [${filterLabel}] (${whData.period.start} ~ ${whData.period.end})`
     const colCheck = t("store_check")
@@ -879,8 +891,6 @@ export default function OutboundPage() {
     const itemCountLabel = t("outWhItemCountLabel")
     const totalQtyLabel = t("outWhTotalQtyLabel")
     const checkBoxHtml = '<span style="display:inline-block;width:16px;height:16px;border:2px solid #475569;border-radius:3px;background:#fff;vertical-align:middle;"></span>'
-    const printWindow = window.open("", "_blank")
-    if (!printWindow) return
     const escape = (s: string) => (s || "").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     const sections: string[] = []
     const tableStyle = "width:100%; border-collapse:collapse; margin:12px 0; font-size:12px; box-shadow:0 1px 3px rgba(0,0,0,0.06); border-radius:4px; overflow:hidden;"
@@ -999,7 +1009,8 @@ export default function OutboundPage() {
         }
       }
     }
-    printWindow.document.write(`
+    const printHtml = wrapHtmlForBrowserPrint(
+      `
       <!DOCTYPE html>
       <html><head><meta charset="utf-8"/><title>${escape(packingListTitle)}</title>
       <style>
@@ -1017,13 +1028,24 @@ export default function OutboundPage() {
       </style>
       </head><body>
         ${sections.join("")}
-      </body></html>`)
-    printWindow.document.close()
-    printWindow.focus()
-    setTimeout(() => {
-      printWindow.print()
-      printWindow.close()
-    }, 300)
+      </body></html>`,
+      {
+        print: t("adminInvoicePrintPrint"),
+        close: t("adminInvoicePrintClose"),
+        hint: t("outWhPrintPreviewHint"),
+      }
+    )
+    const wrote = writeHtmlToPrintWindow(printWindow, printHtml, {
+      autoPrint: shouldAutoPrintBrowserWindow(),
+    })
+    if (!wrote) {
+      try {
+        printWindow.close()
+      } catch {
+        /* ignore */
+      }
+      await appAlert(t("outPrintPopoverBlocked"))
+    }
   }
 
   const handleWarehouseExcel = async () => {
