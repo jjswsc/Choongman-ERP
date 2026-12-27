@@ -20,7 +20,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { normalizeErpDecimalInput, roundErp3 } from "@/lib/utils"
+import { cn, normalizeErpDecimalInput, roundErp3 } from "@/lib/utils"
 import {
   Select,
   SelectContent,
@@ -709,9 +709,65 @@ export function ItemForm({ formData, setFormData, isEditing, onSave, onReset, on
           />
         </div>
 
+        <div className="rounded-lg border border-amber-200/80 bg-amber-50/80 px-3 py-2 dark:border-amber-900/50 dark:bg-amber-950/30">
+          <p className="text-[11px] leading-relaxed text-amber-950 dark:text-amber-100">
+            {t("itemsPriceCostVatBasisNotice") ||
+              "판매가·원가는 항상 공급가(부가세 제외)로 저장됩니다. 세금계산서에 VAT 포함 금액이 있으면 아래「VAT 포함」을 고른 뒤 그 금액을 입력하세요. 저장 시 자동으로 공급가로 환산됩니다."}
+          </p>
+        </div>
+
         <div className="grid grid-cols-2 gap-4">
           <div className="flex flex-col gap-2">
-            <label className="text-xs font-semibold text-foreground">{t("itemsPrice")}</label>
+            <label className="text-xs font-semibold text-foreground">
+              {t("itemsPrice")}
+              <span className="ml-1.5 font-normal text-muted-foreground">
+                ({t("itemsPriceCostStoredExcl") || "저장=VAT제외"})
+              </span>
+            </label>
+            {formData.taxType === "taxable" && (
+              <div className="flex overflow-hidden rounded-md border border-input" role="group" aria-label={t("itemsPriceVatInputMode") || "판매가 입력 기준"}>
+                <button
+                  type="button"
+                  className={cn(
+                    "h-8 flex-1 text-[11px] font-semibold transition-colors",
+                    !formData.priceInputVatIncluded ? "bg-sky-500 text-white" : "bg-background text-muted-foreground hover:bg-muted/50"
+                  )}
+                  onClick={() => {
+                    if (!formData.priceInputVatIncluded) return
+                    setFormData((prev) => {
+                      const num = Number(prev.price) || 0
+                      return {
+                        ...prev,
+                        priceInputVatIncluded: false,
+                        price: String(Math.round((num / 1.07) * 100) / 100),
+                      }
+                    })
+                  }}
+                >
+                  {t("itemsVatInputExcl") || "VAT 제외"}
+                </button>
+                <button
+                  type="button"
+                  className={cn(
+                    "h-8 flex-1 border-l text-[11px] font-semibold transition-colors",
+                    formData.priceInputVatIncluded ? "bg-sky-500 text-white" : "bg-background text-muted-foreground hover:bg-muted/50"
+                  )}
+                  onClick={() => {
+                    if (formData.priceInputVatIncluded) return
+                    setFormData((prev) => {
+                      const num = Number(prev.price) || 0
+                      return {
+                        ...prev,
+                        priceInputVatIncluded: true,
+                        price: String(Math.round(num * 1.07 * 100) / 100),
+                      }
+                    })
+                  }}
+                >
+                  {t("itemsVatInputIncl") || "VAT 포함"}
+                </button>
+              </div>
+            )}
             <div className="relative">
               <Input
                 type="number"
@@ -723,33 +779,71 @@ export function ItemForm({ formData, setFormData, isEditing, onSave, onReset, on
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">฿</span>
             </div>
             {formData.taxType === "taxable" && (
-              <>
-                <label className="flex items-center gap-2 text-[11px] text-muted-foreground cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={!!formData.priceInputVatIncluded}
-                    onChange={(e) => {
-                      const checked = e.target.checked
-                      setFormData((prev) => {
-                        const num = Number(prev.price) || 0
-                        const next = { ...prev, priceInputVatIncluded: checked }
-                        if (checked) next.price = String(Math.round(num * 1.07 * 100) / 100)
-                        else next.price = String(Math.round((num / 1.07) * 100) / 100)
-                        return next
-                      })
-                    }}
-                    className="rounded border-input"
-                  />
-                  {t("itemsPriceVatIncluded")}
-                </label>
-                <p className="text-[10px] text-muted-foreground">
-                  {formData.priceInputVatIncluded ? (t("itemsPriceVatIncludedHint") || "저장 시 공급가(부가세 제외)로 환산됩니다.") : t("itemsPriceVatExclHint")}
-                </p>
-              </>
+              <p className="text-[10px] leading-snug text-muted-foreground">
+                {formData.priceInputVatIncluded
+                  ? (() => {
+                      const raw = Number(formData.price) || 0
+                      const excl = Math.round((raw / 1.07) * 100) / 100
+                      return (t("itemsPriceVatIncludedHintWithValue") || "저장될 공급가(VAT제외): {amount} ฿").replace(
+                        "{amount}",
+                        excl.toLocaleString(undefined, { maximumFractionDigits: 2 })
+                      )
+                    })()
+                  : t("itemsPriceVatExclHint")}
+              </p>
             )}
           </div>
           <div className="flex flex-col gap-2">
-            <label className="text-xs font-semibold text-foreground">{t("itemsCost")}</label>
+            <label className="text-xs font-semibold text-foreground">
+              {t("itemsCost")}
+              <span className="ml-1.5 font-normal text-muted-foreground">
+                ({t("itemsPriceCostStoredExcl") || "저장=VAT제외"})
+              </span>
+            </label>
+            {formData.taxType === "taxable" && (
+              <div className="flex overflow-hidden rounded-md border border-input" role="group" aria-label={t("itemsCostVatInputMode") || "원가 입력 기준"}>
+                <button
+                  type="button"
+                  className={cn(
+                    "h-8 flex-1 text-[11px] font-semibold transition-colors",
+                    !formData.costInputVatIncluded ? "bg-sky-500 text-white" : "bg-background text-muted-foreground hover:bg-muted/50"
+                  )}
+                  onClick={() => {
+                    if (!formData.costInputVatIncluded) return
+                    setFormData((prev) => {
+                      const num = Number(prev.cost) || 0
+                      return {
+                        ...prev,
+                        costInputVatIncluded: false,
+                        cost: String(roundErp3(num / 1.07)),
+                      }
+                    })
+                  }}
+                >
+                  {t("itemsVatInputExcl") || "VAT 제외"}
+                </button>
+                <button
+                  type="button"
+                  className={cn(
+                    "h-8 flex-1 border-l text-[11px] font-semibold transition-colors",
+                    formData.costInputVatIncluded ? "bg-sky-500 text-white" : "bg-background text-muted-foreground hover:bg-muted/50"
+                  )}
+                  onClick={() => {
+                    if (formData.costInputVatIncluded) return
+                    setFormData((prev) => {
+                      const num = Number(prev.cost) || 0
+                      return {
+                        ...prev,
+                        costInputVatIncluded: true,
+                        cost: String(roundErp3(num * 1.07)),
+                      }
+                    })
+                  }}
+                >
+                  {t("itemsVatInputIncl") || "VAT 포함"}
+                </button>
+              </div>
+            )}
             <div className="relative">
               <Input
                 type="text"
@@ -762,29 +856,18 @@ export function ItemForm({ formData, setFormData, isEditing, onSave, onReset, on
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">฿</span>
             </div>
             {formData.taxType === "taxable" && (
-              <>
-                <label className="flex items-center gap-2 text-[11px] text-muted-foreground cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={!!formData.costInputVatIncluded}
-                    onChange={(e) => {
-                      const checked = e.target.checked
-                      setFormData((prev) => {
-                        const num = Number(prev.cost) || 0
-                        const next = { ...prev, costInputVatIncluded: checked }
-                        if (checked) next.cost = String(roundErp3(num * 1.07))
-                        else next.cost = String(roundErp3(num / 1.07))
-                        return next
-                      })
-                    }}
-                    className="rounded border-input"
-                  />
-                  {t("itemsCostVatIncluded")}
-                </label>
-                <p className="text-[10px] text-muted-foreground">
-                  {formData.costInputVatIncluded ? (t("itemsCostVatIncludedHint") || "저장 시 공급가(부가세 제외)로 환산됩니다.") : (t("itemsCostVatExclHint") || "원가는 부가세 제외 기준.")}
-                </p>
-              </>
+              <p className="text-[10px] leading-snug text-muted-foreground">
+                {formData.costInputVatIncluded
+                  ? (() => {
+                      const raw = Number(formData.cost) || 0
+                      const excl = roundErp3(raw / 1.07)
+                      return (t("itemsCostVatIncludedHintWithValue") || "저장될 공급가(VAT제외): {amount} ฿").replace(
+                        "{amount}",
+                        excl.toLocaleString(undefined, { maximumFractionDigits: 3 })
+                      )
+                    })()
+                  : t("itemsCostVatExclHint") || "원가는 부가세 제외 기준."}
+              </p>
             )}
           </div>
         </div>
