@@ -34,6 +34,7 @@ import { isSaasPartnerLoginStoreClient } from "@/lib/saas-partner-login-defaults
 import { inspectPosHybridPrintHealth } from "@/lib/pos-hybrid-print-health"
 import { sendPosHealthAlert } from "@/lib/pos-health-alert-client"
 import { getPosPrinterSettings } from "@/lib/api-client"
+import { markPosClientBooted } from "@/lib/pos-boot-watchdog"
 
 const POS_TOPBAR_HIDDEN_KEY = "cm-pos-topbar-hidden"
 const POS_PRINT_STARTUP_ALERT_KEY = "cm-pos-print-startup-health-alert-v1"
@@ -200,6 +201,7 @@ export function PosLayoutClient({ children }: { children: React.ReactNode }) {
   }, [brand.posWindowTitle])
 
   useEffect(() => {
+    markPosClientBooted()
     setShellUpdateAvailable(typeof window.cmPosShell?.checkForUpdates === "function")
     setShellExitFullscreenAvailable(
       typeof window.cmPosShell?.exitKioskOrFullscreen === "function"

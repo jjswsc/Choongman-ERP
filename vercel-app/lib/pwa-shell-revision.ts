@@ -4,8 +4,9 @@
  * 로그인·홈 셸 HTML을 반드시 다시 받게 할 때만 이 문자열을 올린다.
  * 2026-09-11: Windows POS는 SW를 끄고, 해시 JS는 HTML 오류 페이지를 캐시하지 않는다.
  * (JS 청크는 파일 해시가 바뀌면 그대로 갱신된다.)
+ * 2026-12-27: /pos 프리캐시 HTML에 부팅 워치독 인라인 스크립트(`pos-boot-watchdog`)를 넣기 위해 1회 갱신.
  */
-export const PWA_SHELL_REVISION = '2026-09-11'
+export const PWA_SHELL_REVISION = '2026-12-27'
 
 /**
  * 회원앱 `/m` 은 2026-10-01 이후 프리캐시하지 않음(스피너 고착 방지).

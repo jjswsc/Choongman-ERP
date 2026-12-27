@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import { PosLayoutClient } from "@/components/pos/pos-layout-client"
 import { getServerAppBrandConfig } from "@/lib/app-brand-server"
+import { posBootWatchdogInlineScript } from "@/lib/pos-boot-watchdog"
 
 /** /pos/* 에서는 PWA 설치·시작 URL이 ERP 전체가 아닌 POS로 잡히도록 전용 manifest 연결 */
 export async function generateMetadata(): Promise<Metadata> {
@@ -35,5 +36,11 @@ export default function PosLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  return <PosLayoutClient>{children}</PosLayoutClient>
+  return (
+    <>
+      {/* JS 청크가 안 떠서 SSR 스피너만 남으면 React 쪽 복구가 돌지 않는다 */}
+      <script dangerouslySetInnerHTML={{ __html: posBootWatchdogInlineScript() }} />
+      <PosLayoutClient>{children}</PosLayoutClient>
+    </>
+  )
 }
