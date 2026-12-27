@@ -18,6 +18,10 @@ import { useLang } from "@/lib/lang-context"
 import { useT } from "@/lib/i18n"
 import { getAppData, getItemCategories, getStockUsageAggregate, type AppItem } from "@/lib/api-client"
 import { isManagerRole } from "@/lib/permissions"
+import {
+  CANONICAL_OFFICE_STORE,
+  canonicalOfficeStore,
+} from "@/lib/office-store-canonical"
 import { AdminFilterBar, AdminFilterField } from "@/components/erp/admin-filter-bar"
 import { LogisticsEmptyState, LogisticsTableSkeleton } from "@/components/erp/logistics-ui"
 
@@ -79,6 +83,18 @@ export function StockReorderAssist({
   const [categoryFilter, setCategoryFilter] = React.useState("")
   const [suggestOnly, setSuggestOnly] = React.useState(false)
   const [itemCategories, setItemCategories] = React.useState<string[]>([])
+  /** 첫 조회 전: CM Office 고정. 조회 성공 후 다른 매장 선택 가능 */
+  const [hasReorderSearched, setHasReorderSearched] = React.useState(false)
+  const lockStoreToOffice =
+    !storeSelectDisabled &&
+    !hasReorderSearched &&
+    stores.some((s) => canonicalOfficeStore(s) === CANONICAL_OFFICE_STORE)
+
+  React.useEffect(() => {
+    if (!lockStoreToOffice) return
+    if (canonicalOfficeStore(storeFilter) === CANONICAL_OFFICE_STORE) return
+    setStoreFilter(CANONICAL_OFFICE_STORE)
+  }, [lockStoreToOffice, storeFilter, setStoreFilter])
 
   React.useEffect(() => {
     let cancelled = false
@@ -145,6 +161,7 @@ export function StockReorderAssist({
       }
       list.sort((a, b) => b.suggested - a.suggested || a.code.localeCompare(b.code))
       setRows(list)
+      setHasReorderSearched(true)
       if (usageRes.startYmd && usageRes.endYmd) {
         const consumptionBasis =
           usageRes.consumptionBasis === 'hq_outbound' ? 'hq_outbound' : 'store_usage'
@@ -194,7 +211,7 @@ export function StockReorderAssist({
           <Select
             value={storeFilter || "all"}
             onValueChange={(v) => setStoreFilter(v === "all" ? "" : v)}
-            disabled={storeSelectDisabled}
+            disabled={storeSelectDisabled || lockStoreToOffice}
           >
             <SelectTrigger className="h-9 w-40 text-xs">
               <SelectValue />
