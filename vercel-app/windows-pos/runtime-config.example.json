@@ -1,6 +1,10 @@
 {
   "posUrl": "https://choongman-erp.vercel.app/pos/login",
   "allowedOrigin": "https://choongman-erp.vercel.app",
+  "_comment_localUi": "false = current remote POS. true = keep cloud origin, serve cached POS UI so restart works offline. First run needs internet. Rollback: set false and restart.",
+  "localUi": false,
+  "_comment_lanHub": "true = main POS LAN hub on port 17881 for hall tablets when internet is down. Default follows localUi if omitted.",
+  "lanHub": false,
   "openDevtools": false,
   "kiosk": "1",
   "mainLoadTimeoutMs": 45000,

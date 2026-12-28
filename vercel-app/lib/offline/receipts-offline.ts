@@ -107,11 +107,11 @@ export async function getPosOrdersWithCache(params: {
           const byId = new Map<number, PosOrder>()
           for (const row of cached) {
             const id = Number(row.id)
-            if (Number.isFinite(id) && id > 0) byId.set(id, row)
+            if (Number.isFinite(id) && id !== 0) byId.set(id, row)
           }
           for (const row of data) {
             const id = Number(row.id)
-            if (Number.isFinite(id) && id > 0) byId.set(id, row)
+            if (Number.isFinite(id) && id !== 0) byId.set(id, row)
           }
           rows = Array.from(byId.values())
         }

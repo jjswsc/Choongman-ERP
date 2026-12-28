@@ -4,6 +4,7 @@
  */
 
 import { getAllPending, removeFromQueue, updateQueueItem, type PendingRequest } from './queue'
+import { syntheticOrderId } from './pending-pos-orders-from-queue'
 
 export async function findPendingSavePosOrderByLocalOrderNo(
   localOrderNo: string
@@ -49,4 +50,43 @@ export async function mergeQueuedSavePosOrderByLocalOrderNo(
     return true
   }
   return false
+}
+
+export async function findPendingSavePosOrderBySyntheticId(
+  syntheticId: number
+): Promise<PendingRequest | null> {
+  const want = Number(syntheticId)
+  if (!Number.isFinite(want) || want >= 0) return null
+  const list = await getAllPending()
+  for (const item of list) {
+    if (item.api !== '/api/savePosOrder') continue
+    if (syntheticOrderId(item.id, item.createdAt) === want) return item
+  }
+  return null
+}
+
+export async function removeQueuedSavePosOrderBySyntheticId(syntheticId: number): Promise<boolean> {
+  const item = await findPendingSavePosOrderBySyntheticId(syntheticId)
+  if (!item) return false
+  await removeFromQueue(item.id)
+  return true
+}
+
+export async function mergeQueuedSavePosOrderBySyntheticId(
+  syntheticId: number,
+  merge: (body: Record<string, unknown>) => Record<string, unknown>
+): Promise<boolean> {
+  const item = await findPendingSavePosOrderBySyntheticId(syntheticId)
+  if (!item) return false
+  const localOrderNo = String(item.metadata?.localOrderNo ?? '').trim()
+  if (localOrderNo) return mergeQueuedSavePosOrderByLocalOrderNo(localOrderNo, merge)
+  let body: Record<string, unknown>
+  try {
+    body = JSON.parse(item.body || '{}') as Record<string, unknown>
+  } catch {
+    return false
+  }
+  const next = merge(body)
+  await updateQueueItem(item.id, { body: JSON.stringify(next) })
+  return true
 }

@@ -3,6 +3,9 @@
  */
 import { apiFetch } from '../api/fetch'
 import { apiFetchWithOffline } from '../api/fetch-offline'
+import { isPosSyntheticQueueOrderId } from '../pos-order-server-id'
+import { newPosWriteIdempotencyKey } from '../pos-write-idempotency'
+import { mergeLanHubPosOrders, tryLanHubPosWrite } from '../pos-lan-hub-client'
 import { fetchPosCatalogCached } from '../offline/pos-catalog-offline'
 import { POS_BUSINESS_DAY_DEFAULT_START, POS_BUSINESS_DAY_DEFAULT_HOURS } from '../pos-business-day'
 import { jsonAsArray } from '../safe-api-json'
@@ -305,7 +308,7 @@ export async function getPosOrders(params?: {
   includeAdvancePending?: boolean
 }): Promise<PosOrder[]> {
   const q = new URLSearchParams()
-  if (params?.orderId != null && params.orderId > 0) q.set('orderId', String(params.orderId))
+  if (params?.orderId != null && params.orderId !== 0) q.set('orderId', String(params.orderId))
   if (params?.startStr) q.set('startStr', params.startStr)
   if (params?.endStr) q.set('endStr', params.endStr)
   if (params?.posBizDayScope) q.set('posBizDayScope', '1')
@@ -321,11 +324,22 @@ export async function getPosOrders(params?: {
   if (params?.pollHeads) q.set('pollHeads', '1')
   else if (params?.pollMinimal) q.set('pollMinimal', '1')
   if (params?.includeAdvancePending) q.set('includeAdvancePending', '1')
-  const res = await apiFetchWithOffline('/api/getPosOrders?' + q.toString())
-  if (res.status === 204) return []
-  const data = await res.json().catch(() => null)
-  if (!Array.isArray(data)) return []
-  return data as PosOrder[]
+  try {
+    const res = await apiFetchWithOffline('/api/getPosOrders?' + q.toString())
+    if (res.status === 204) return mergeLanHubPosOrders([])
+    const data = await res.json().catch(() => null)
+    const apiErr = String(res.headers.get('X-Pos-Orders-Error') || '').trim()
+    if (!res.ok || apiErr || !Array.isArray(data)) {
+      const merged = await mergeLanHubPosOrders(Array.isArray(data) && !apiErr ? (data as PosOrder[]) : [])
+      if (merged.length > 0) return merged
+      throw new Error(apiErr || (res.ok ? 'getPosOrders failed' : `HTTP ${res.status}`))
+    }
+    return mergeLanHubPosOrders(data as PosOrder[])
+  } catch (e) {
+    const merged = await mergeLanHubPosOrders([])
+    if (merged.length > 0) return merged
+    throw e
+  }
 }
 
 export type PosBusinessDayStartDto = { hour: number; minute: number }
@@ -528,15 +542,49 @@ export async function updatePosOrder(params: {
     feeStackOrder?: Array<'vat' | 'service' | 'other'>
     paymentTotalRoundingMode?: 'round' | 'floor' | 'none'
   }
-}) {
+}): Promise<{
+  success: boolean
+  message?: string
+  queued?: boolean
+  pointEarned?: number
+  memberId?: number
+  memberNo?: string
+  memberPhone?: string
+  memberTierCode?: string
+  memberPointBalance?: number
+  splitLoyalty?: Array<{
+    key: string
+    memberId: number
+    memberNo?: string
+    memberPhone?: string
+    memberTierCode?: string
+    pointEarned: number
+    pointBalanceExcludingEarn?: number
+  }>
+}> {
   const body: Record<string, unknown> = { ...params }
   if (params.skipPostPaymentSideEffects) {
     /** Omni settleFast는 items를 무시. pricingAdjustments는 QR·합석 합계 재계산에 필요. */
     delete body.items
   }
+  if (isPosSyntheticQueueOrderId(params.id)) {
+    const { mergeQueuedSavePosOrderBySyntheticId } = await import('../offline/merge-queued-save-pos-order')
+    const merged = await mergeQueuedSavePosOrderBySyntheticId(params.id, (prev) => ({
+      ...prev,
+      ...body,
+      localOrderNo: prev.localOrderNo ?? prev.local_order_no,
+    }))
+    if (merged) {
+      return { success: true, queued: true }
+    }
+    const hub = await tryLanHubPosWrite('/api/updatePosOrder', body)
+    if (hub) return hub as { success: boolean; message?: string; queued?: boolean }
+    return { success: false, message: '오프라인 주문을 찾지 못했습니다. 테이블을 다시 선택한 뒤 시도해 주세요.' }
+  }
+  const idem = newPosWriteIdempotencyKey(`upd-${params.id}`)
   const res = await apiFetchWithOffline('/api/updatePosOrder', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Idempotency-Key': idem },
     body: JSON.stringify(body),
   })
   return res.json() as Promise<{
@@ -746,9 +794,28 @@ export async function updatePosOrderStatus(params: {
   depositPhone?: string
   guestPhone?: string
 }) {
+  if (isPosSyntheticQueueOrderId(params.id)) {
+    const st = String(params.status || '').trim().toLowerCase()
+    if (st === 'cancelled' || st === 'canceled') {
+      const { removeQueuedSavePosOrderBySyntheticId } = await import('../offline/merge-queued-save-pos-order')
+      const removed = await removeQueuedSavePosOrderBySyntheticId(params.id)
+      if (removed) return { success: true, queued: true } as PosOrderStatusUpdateResult
+    }
+    const { mergeQueuedSavePosOrderBySyntheticId } = await import('../offline/merge-queued-save-pos-order')
+    const merged = await mergeQueuedSavePosOrderBySyntheticId(params.id, (prev) => ({
+      ...prev,
+      closeStatus: st || prev.closeStatus,
+      status: params.status,
+    }))
+    if (merged) return { success: true, queued: true } as PosOrderStatusUpdateResult
+    const hub = await tryLanHubPosWrite('/api/updatePosOrderStatus', params as unknown as Record<string, unknown>)
+    if (hub) return hub as PosOrderStatusUpdateResult
+    return { success: false, message: '오프라인 주문을 찾지 못했습니다.' } as PosOrderStatusUpdateResult
+  }
+  const idem = newPosWriteIdempotencyKey(`st-${params.id}-${params.status}`)
   const res = await apiFetchWithOffline('/api/updatePosOrderStatus', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Idempotency-Key': idem },
     body: JSON.stringify(params),
   })
   return res.json() as Promise<PosOrderStatusUpdateResult>

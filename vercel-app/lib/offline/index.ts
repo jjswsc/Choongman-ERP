@@ -35,7 +35,10 @@ export {
   type SyncPendingOptions,
 } from './sync'
 export { savePosOrderWithOffline } from './pos-order-sync'
-export { mergeQueuedSavePosOrderByLocalOrderNo } from './merge-queued-save-pos-order'
+export {
+  mergeQueuedSavePosOrderByLocalOrderNo,
+  mergeQueuedSavePosOrderBySyntheticId,
+} from './merge-queued-save-pos-order'
 export { savePosSettlementWithOffline } from './pos-settlement-sync'
 export {
   getStoreListWithCache,

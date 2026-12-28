@@ -9,7 +9,9 @@ export const HYBRID_SW_CLEARED_SESSION_KEY = "cm-erp-hybrid-sw-cleared"
 export function shouldRegisterPosServiceWorker(opts: {
   isProduction: boolean
   isHybridShell?: boolean
+  localUi?: boolean
 }): boolean {
+  if (opts.localUi) return false
   return opts.isProduction === true
 }
 

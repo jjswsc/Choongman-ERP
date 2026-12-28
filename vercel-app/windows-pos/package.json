@@ -1,6 +1,6 @@
 {
   "name": "choongman-pos-windows",
-  "version": "0.1.23",
+  "version": "0.1.24",
   "private": true,
   "author": "Choongman",
   "description": "Windows installed hybrid POS shell (Electron)",
@@ -42,6 +42,9 @@
       "offline-i18n.js",
       "pos-shell-recovery.js",
       "escpos-raster.js",
+      "local-pos-ui-cache.js",
+      "local-pos-protocol.js",
+      "lan-pos-hub.js",
       "runtime-config.json",
       "linkpos-bridge-server.js",
       {

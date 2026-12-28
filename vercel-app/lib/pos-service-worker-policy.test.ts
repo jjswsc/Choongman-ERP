@@ -10,6 +10,7 @@ describe("shouldRegisterPosServiceWorker", () => {
     expect(shouldRegisterPosServiceWorker({ isProduction: true, isHybridShell: true })).toBe(true)
     expect(shouldRegisterPosServiceWorker({ isProduction: false, isHybridShell: false })).toBe(false)
     expect(shouldRegisterPosServiceWorker({ isProduction: false, isHybridShell: true })).toBe(false)
+    expect(shouldRegisterPosServiceWorker({ isProduction: true, isHybridShell: true, localUi: true })).toBe(false)
   })
 })
 

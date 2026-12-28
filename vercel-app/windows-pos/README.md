@@ -76,6 +76,9 @@ explorer $env:APPDATA\choongman-pos-windows
 
 - `posUrl`: POS 접속 URL
 - `allowedOrigin`: 허용 오리진(외부 이동 차단 기준)
+- `localUi`: 기본 `false`. `true`이면 클라우드 origin을 유지한 채 POS 화면 묶음을 이 PC에 캐시해, 인터넷 없이 재실행해도 로그인·터미널이 열린다. 첫 실행은 온라인이 필요하다. 문제 시 `false`로 되돌리고 POS를 재시작한다. 영업 중 강제 전환은 하지 않는다.
+- `lanHub`: 메인 POS LAN 허브(포트 17881). 생략 시 `localUi`와 같다. 홀 태블릿은 인터넷이 없을 때 메뉴의 LAN hub 주소로 연다.
+- 로컬 모드로 바꾸기 전, 해당 기기에서 오프라인 큐가 남아 있으면 **온라인에서 전송을 끝낸 뒤** 전환한다. 영업 중 플래그를 바꾸지 않는다.
 - `kiosk`: `1`(기본) 키오스크 / `0` 일반창
 - `posLiveBlankPollMs`: 영업 중 흰 화면 검사 간격(ms). 기본 **5000**. 연속 2회 비어 있으면 **온라인**일 때는 Clear Cache 후 새로고침, **오프라인**일 때는 캐시로 다시 연다(캐시를 지우지 않음). 3분에 3번 넘으면 `offline.html`(터치 가능한 다시 시도)로 떨어진다. Windows POS는 서비스워커로 오프라인 셸을 유지한다. 배포 직후 JS 섞임은 CacheFirst(해시 JS)와 오프라인 시 캐시 비우기 금지로 막는다.
 - `uiLang`(0.1.23+): POS 웹 UI 언어(`cm_lang`)를 `runtime-config.json`에 동기화. `offline.html`이 한국어 고정이 아니라 해당 언어(th/en/…)로 표시된다. 웹 배포(LangProvider→`setUiLang`) + Windows POS 재설치가 모두 필요하다.

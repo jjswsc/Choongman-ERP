@@ -7,6 +7,7 @@
 ## 2) 코드 기준점
 - Capacitor 설정 파일: `capacitor.config.ts`
 - 앱 시작 경로: `CAPACITOR_POS_URL` (예: `https://your-domain/pos/login`)
+- 홀 오프라인: 기본은 원격 POS 유지. 인터넷이 없으면 메인 POS 메뉴의 LAN 허브 주소로 연다. APK가 `http://` 허브에 붙어야 하면 `CAPACITOR_ALLOW_LAN_HUB=1` 로 sync 한다.
 - 오프라인 동기화: `lib/offline/sync.ts`
 - 오프라인 상태 배너: `components/offline-banner.tsx`
 

@@ -89,6 +89,7 @@ import { isLinkposCardApiEnabled, shouldSkipLinkposTerminalForCard } from '@/lib
 import { shouldSkipKbankApiForQr } from '@/lib/kbank-qr-api-enabled'
 import { isKbankQrEnabledForStore } from '@/lib/kbank-pilot-stores'
 import { mergeQueuedSavePosOrderByLocalOrderNo, savePosOrderWithOffline } from '@/lib/offline'
+import { isPosLocalClientOrderNo, isPosSyntheticQueueOrderId } from '@/lib/pos-order-server-id'
 import {
   clearPendingEdcClose,
   findPendingEdcCloseForTable,
@@ -10170,7 +10171,7 @@ export default function PosTerminalPage() {
               let existingOrder = selectedTable?.order ?? null
               const explicitExistingOrderId = Number((payload as { existingOrderId?: unknown }).existingOrderId ?? 0)
               let existingOrderId =
-                Number.isFinite(explicitExistingOrderId) && explicitExistingOrderId > 0
+                Number.isFinite(explicitExistingOrderId) && explicitExistingOrderId !== 0
                   ? explicitExistingOrderId
                   : Number(existingOrder?.id ?? 0)
               const pendingExistingOrderId = Number(pendingDineInOrderId ?? 0)
@@ -10238,10 +10239,12 @@ export default function PosTerminalPage() {
                 return true
               }
               const isEligibleExistingDineInOrder = (
-                row: { id?: unknown; tableName?: unknown; orderType?: unknown; status?: unknown; items?: unknown[] } | null | undefined
+                row: { id?: unknown; orderNo?: unknown; tableName?: unknown; orderType?: unknown; status?: unknown; items?: unknown[] } | null | undefined
               ): boolean => {
                 const oid = Number(row?.id ?? 0)
-                if (!(Number.isFinite(oid) && oid > 0)) return false
+                const localOk =
+                  isPosSyntheticQueueOrderId(oid) || isPosLocalClientOrderNo(String(row?.orderNo ?? ''))
+                if (!(Number.isFinite(oid) && (oid > 0 || localOk))) return false
                 const rt = String(row?.orderType ?? 'dine_in').trim().toLowerCase()
                 if (rt && rt !== 'dine_in') return false
                 const rowItems = Array.isArray(row?.items) ? row.items : []
@@ -10256,6 +10259,7 @@ export default function PosTerminalPage() {
               }
               if (!isEligibleExistingDineInOrder(existingOrder as unknown as {
                 id?: unknown
+                orderNo?: unknown
                 tableName?: unknown
                 orderType?: unknown
                 status?: unknown
@@ -10312,6 +10316,7 @@ export default function PosTerminalPage() {
                     }
                     if (!isEligibleExistingDineInOrder({
                       id: hit.id,
+                      orderNo: hit.orderNo,
                       tableName: hit.tableName,
                       orderType: hit.orderType,
                       status: hit.status,
@@ -10325,7 +10330,10 @@ export default function PosTerminalPage() {
                   console.warn('lookup existing dine-in order failed:', e)
                 }
               }
-              const isAddOrder = existingOrder != null && Number.isFinite(existingOrderId) && existingOrderId > 0
+              const isAddOrder =
+                existingOrder != null &&
+                Number.isFinite(existingOrderId) &&
+                (existingOrderId > 0 || isPosSyntheticQueueOrderId(existingOrderId))
               if (isAddOrder && existingOrderId > 0) {
                 /** Omni: 로컬 테이블 주문 줄이 있으면 추가 getPosOrders 생략 */
                 const localItemsOk =
@@ -10595,7 +10603,7 @@ export default function PosTerminalPage() {
                   if (queued) {
                     await notifyQueuedSave(savedOrderNo, queued)
                   }
-                  if (queued && savedOrderNo.startsWith('LOCAL-')) queuedLocalOrderNo = savedOrderNo
+                  if (queued && isPosLocalClientOrderNo(savedOrderNo)) queuedLocalOrderNo = savedOrderNo
                   queuedWithoutServerId = queued && !(savedOrderId != null && savedOrderId > 0)
                   if (queuedWithoutServerId) {
                     upsertOptimisticOrder({
@@ -11232,12 +11240,12 @@ export default function PosTerminalPage() {
                   }
                 } else if (pay != null) {
                   const localNoCandidate =
-                    (pendingReceiptOrderNo?.startsWith('LOCAL-') ? pendingReceiptOrderNo : null) ??
-                    (servingTable?.order?.orderNo?.startsWith('LOCAL-')
-                      ? servingTable.order.orderNo
+                    (isPosLocalClientOrderNo(pendingReceiptOrderNo) ? pendingReceiptOrderNo : null) ??
+                    (isPosLocalClientOrderNo(servingTable?.order?.orderNo)
+                      ? servingTable?.order?.orderNo ?? null
                       : null) ??
-                    (selectedTable?.order?.orderNo?.startsWith('LOCAL-')
-                      ? selectedTable.order.orderNo
+                    (isPosLocalClientOrderNo(selectedTable?.order?.orderNo)
+                      ? selectedTable?.order?.orderNo ?? null
                       : null)
                   let mergedLocal = false
                   if (localNoCandidate) {
@@ -11882,7 +11890,7 @@ export default function PosTerminalPage() {
                   void appAlert(stampMsg)
                 }
                 let queuedLocalOrderNo: string | null =
-                  queued && orderNo.startsWith('LOCAL-') ? orderNo : null
+                  queued && isPosLocalClientOrderNo(orderNo) ? orderNo : null
                 const markQueuedLocalPrintedIfNeeded = () => {
                   if (!queuedLocalOrderNo) return
                   registerLocallyPrintedQueuedOrderNo(queuedLocalOrderNo)

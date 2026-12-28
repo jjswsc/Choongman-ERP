@@ -64,6 +64,17 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
   const headers = new Headers(init?.headers)
   const auth = getAuthHeaders()
   Object.entries(auth).forEach(([k, v]) => headers.set(k, v))
+  if (typeof window !== 'undefined' && window.location.port === '17881') {
+    try {
+      const token =
+        new URLSearchParams(window.location.search).get('hubToken') ||
+        window.localStorage.getItem('cm_pos_lan_hub_token') ||
+        ''
+      if (token) headers.set('X-CM-Lan-Hub', token)
+    } catch {
+      /* ignore */
+    }
+  }
   const url = resolveUrl(input)
   const res = await fetch(url, { ...init, headers, credentials: 'include' })
   if (res.status === 401 && typeof window !== 'undefined') {

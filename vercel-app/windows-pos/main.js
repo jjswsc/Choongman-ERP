@@ -20,6 +20,8 @@ const { resolveDeployPublicOrigin } = requireDeployPublicOrigin();
 const DEPLOY_ORIGIN = resolveDeployPublicOrigin();
 const posShellRecovery = require("./pos-shell-recovery");
 const { renderHiddenWindowToEscPosRaster } = require("./escpos-raster");
+const localPosProtocol = require("./local-pos-protocol");
+const { createLanPosHub } = require("./lan-pos-hub");
 
 let linkposBridgeApi = null;
 try {
@@ -551,6 +553,8 @@ function buildDefaultUserRuntimeConfigText() {
       {
         posUrl: `${origin}/pos/login`,
         allowedOrigin: origin,
+        localUi: false,
+        lanHub: false,
         openDevtools: false,
         updateManifestUrl: resolveDefaultUpdateManifestUrl(origin),
         kiosk: "1",
@@ -627,8 +631,34 @@ function ensureUserRuntimeConfigSeeded() {
       }
     }
     ensureLinkposRuntimeConfigMerged(userPath);
+    ensureLocalUiRuntimeConfigMerged(userPath);
   } catch (e) {
     console.warn("[cm-pos] ensureUserRuntimeConfigSeeded:", e && e.message ? e.message : e);
+  }
+}
+
+/** 기존 매장 설정에 localUi/lanHub 키가 없으면 꺼 둔 채로 넣는다. 이미 켠 파일럿 값은 유지. */
+function ensureLocalUiRuntimeConfigMerged(userPath) {
+  try {
+    if (!userPath || !fs.existsSync(userPath)) return;
+    let raw = fs.readFileSync(userPath, "utf8");
+    if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return;
+    let changed = false;
+    if (!Object.prototype.hasOwnProperty.call(parsed, "localUi")) {
+      parsed.localUi = false;
+      changed = true;
+    }
+    if (!Object.prototype.hasOwnProperty.call(parsed, "lanHub")) {
+      parsed.lanHub = false;
+      changed = true;
+    }
+    if (!changed) return;
+    fs.writeFileSync(userPath, JSON.stringify(parsed, null, 4) + "\n", "utf8");
+    console.log("[cm-pos] merged default localUi/lanHub=false into runtime-config.json");
+  } catch (e) {
+    console.warn("[cm-pos] ensureLocalUiRuntimeConfigMerged:", e && e.message ? e.message : e);
   }
 }
 
@@ -757,6 +787,21 @@ const POS_LIVE_BLANK_COOLDOWN_MS = 12000;
 
 const POS_URL = process.env.WINDOWS_POS_URL || runtimeConfig.posUrl || DEFAULT_POS_URL;
 const ALLOWED_ORIGIN = process.env.WINDOWS_POS_ALLOWED_ORIGIN || runtimeConfig.allowedOrigin || toOrigin(POS_URL);
+const LOCAL_UI_ENABLED = readConfigBool(
+  process.env.WINDOWS_POS_LOCAL_UI !== undefined && process.env.WINDOWS_POS_LOCAL_UI !== ""
+    ? process.env.WINDOWS_POS_LOCAL_UI
+    : runtimeConfig.localUi,
+  false
+);
+const LAN_HUB_ENABLED = readConfigBool(
+  process.env.WINDOWS_POS_LAN_HUB !== undefined && process.env.WINDOWS_POS_LAN_HUB !== ""
+    ? process.env.WINDOWS_POS_LAN_HUB
+    : runtimeConfig.lanHub,
+  LOCAL_UI_ENABLED
+);
+const POS_UI_CACHE_DIR = path.join(app.getPath("userData"), "pos-ui-cache");
+const LAN_HUB_DATA_DIR = path.join(app.getPath("userData"), "lan-hub");
+let lanPosHub = null;
 const isKiosk = String(process.env.WINDOWS_POS_KIOSK || runtimeConfig.kiosk || "1") !== "0";
 const updateManifestUrl =
   process.env.WINDOWS_UPDATE_MANIFEST_URL ||
@@ -3178,6 +3223,25 @@ function buildAppMenu() {
           },
         },
         {
+          label: LOCAL_UI_ENABLED ? "Local POS UI: ON (remote rollback: set localUi false)" : "Local POS UI: OFF (current remote mode)",
+          enabled: false,
+        },
+        {
+          label: "LAN hub address for hall tablets…",
+          click: () => {
+            const st = lanPosHub ? lanPosHub.getStatus() : { running: false, urls: [] };
+            const detail = st.running
+              ? [`포트: ${st.port}`, ...(st.urls || []), "", "홀 태블릿은 인터넷이 없을 때 위 주소로 엽니다.", "공유기 AP isolation 이 켜져 있으면 연결되지 않습니다."].join("\n")
+              : "LAN 허브가 꺼져 있습니다. runtime-config 에서 lanHub 또는 localUi 를 켠 뒤 POS 를 다시 시작하세요.";
+            dialog.showMessageBox({
+              type: "info",
+              title: "LAN hub",
+              message: st.running ? "홀 태블릿 연결 주소" : "LAN hub off",
+              detail,
+            });
+          },
+        },
+        {
           label: "Open runtime-config.json in Explorer",
           click: () => {
             try {
@@ -3396,7 +3460,7 @@ if (!gotLock) {
     }
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     migrateLegacyPosSettingsIntoUserData();
     ensureUserRuntimeConfigSeeded();
     try {
@@ -3426,6 +3490,44 @@ if (!gotLock) {
     ipcMain.handle("cm-pos-is-system-online", (event) => {
       if (!senderAllowedForTrustedShell(event.sender)) return false;
       return isSystemOnline();
+    });
+
+    ipcMain.handle("cm-pos-local-ui-enabled", (event) => {
+      if (!senderAllowedForTrustedShell(event.sender)) return false;
+      return LOCAL_UI_ENABLED;
+    });
+    ipcMain.on("cm-pos-local-ui-enabled-sync", (event) => {
+      event.returnValue = LOCAL_UI_ENABLED;
+    });
+
+    ipcMain.handle("cm-pos-lan-hub-status", (event) => {
+      if (!senderAllowedForTrustedShell(event.sender)) return { running: false };
+      return lanPosHub ? lanPosHub.getStatus() : { running: false };
+    });
+    ipcMain.handle("cm-pos-lan-hub-list-orders", (event) => {
+      if (!senderAllowedForTrustedShell(event.sender)) return [];
+      return lanPosHub ? lanPosHub.listOrders() : [];
+    });
+    ipcMain.handle("cm-pos-lan-hub-pending-print", (event) => {
+      if (!senderAllowedForTrustedShell(event.sender)) return [];
+      return lanPosHub ? lanPosHub.listPendingPrint() : [];
+    });
+    ipcMain.handle("cm-pos-lan-hub-pending-sync", (event) => {
+      if (!senderAllowedForTrustedShell(event.sender)) return [];
+      return lanPosHub ? lanPosHub.listPendingSync() : [];
+    });
+    ipcMain.handle("cm-pos-lan-hub-mark-synced", (event, payload) => {
+      if (!senderAllowedForTrustedShell(event.sender)) return { ok: false };
+      const localOrderNo = String(payload && payload.localOrderNo ? payload.localOrderNo : "").trim();
+      const serverOrderId = Number(payload && payload.serverOrderId);
+      const ok = lanPosHub ? lanPosHub.markSynced(localOrderNo, serverOrderId) : false;
+      return { ok };
+    });
+    ipcMain.handle("cm-pos-lan-hub-mark-printed", (event, payload) => {
+      if (!senderAllowedForTrustedShell(event.sender)) return { ok: false };
+      const localOrderNo = String(payload && payload.localOrderNo ? payload.localOrderNo : "").trim();
+      const ok = lanPosHub ? lanPosHub.markPrinted(localOrderNo) : false;
+      return { ok };
     });
 
     /** offline.html — 저장된 POS UI 언어 (없으면 null) */
@@ -3919,6 +4021,35 @@ if (!gotLock) {
     });
 
     applySavedCustomerDisplayConfig();
+    if (LOCAL_UI_ENABLED) {
+      try {
+        await localPosProtocol.registerLocalPosProtocol({
+          origin: ALLOWED_ORIGIN || DEPLOY_ORIGIN,
+          rootDir: POS_UI_CACHE_DIR,
+          isOnline: isSystemOnline,
+        });
+        void localPosProtocol.warmupLocalPosUi({
+          origin: ALLOWED_ORIGIN || DEPLOY_ORIGIN,
+          rootDir: POS_UI_CACHE_DIR,
+          isOnline: isSystemOnline,
+        });
+      } catch (e) {
+        console.warn("[cm-pos] local UI protocol failed — falling back to remote URL", e && e.message ? e.message : e);
+      }
+    }
+    if (LAN_HUB_ENABLED) {
+      try {
+        lanPosHub = createLanPosHub({
+          dataDir: LAN_HUB_DATA_DIR,
+          uiCacheDir: POS_UI_CACHE_DIR,
+          cloudOrigin: ALLOWED_ORIGIN || DEPLOY_ORIGIN,
+          isOnline: isSystemOnline,
+        });
+        await lanPosHub.start();
+      } catch (e) {
+        console.warn("[cm-pos] LAN hub init failed", e && e.message ? e.message : e);
+      }
+    }
     createWindow();
     void startEmbeddedLinkposBridge();
     if (customerDisplayConfig.enabled && customerDisplayConfig.autoOpen) {
@@ -3997,6 +4128,9 @@ if (!gotLock) {
 
 app.on("will-quit", () => {
   void stopEmbeddedLinkposBridge();
+  if (lanPosHub && typeof lanPosHub.stop === "function") {
+    void lanPosHub.stop();
+  }
   globalShortcut.unregisterAll();
 });
 

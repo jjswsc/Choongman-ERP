@@ -126,10 +126,6 @@ function isNetworkError(e: unknown): boolean {
  * - ERP 정산·전표 반영 성격(은행/출납/현금): 가장 뒤(7)
  */
 function syncOrder(item: { api: string; createdAt: number }): number {
-  const domain = String(item.api || '')
-  if (domain.startsWith('/api/savePos') || domain.startsWith('/api/updatePos') || domain.startsWith('/api/markPos')) {
-    return 0
-  }
   if (item.api === '/api/savePosOrder') return 0
   if (item.api === '/api/updatePosOrder' || item.api === '/api/posDineInTableActions') return 1
   if (item.api === '/api/updatePosOrderStatus') return 2

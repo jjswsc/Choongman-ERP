@@ -55,6 +55,10 @@ export function preRegisterServiceWorker(): void {
     !shouldRegisterPosServiceWorker({
       isProduction: process.env.NODE_ENV === "production",
       isHybridShell: isCmPosHybridShell(),
+      localUi: Boolean(
+        typeof window !== "undefined" &&
+          (window as Window & { cmPosShell?: { localUiEnabled?: boolean } }).cmPosShell?.localUiEnabled
+      ),
     })
   ) {
     return

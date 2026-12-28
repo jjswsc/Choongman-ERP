@@ -23,6 +23,7 @@ import { useAppBrandConfig } from "@/components/app-brand-provider"
 import { PosBusinessDayHydrate } from "@/components/pos/pos-business-day-hydrate"
 import { PosMainDeviceSyncHost } from "@/components/pos/pos-main-device-sync-host"
 import { PosOfflineQueueSyncRunner } from "@/components/pos/pos-offline-queue-sync-runner"
+import { PosLanHubRunner } from "@/components/pos/pos-lan-hub-runner"
 
 import { PosDrawerPinProvider } from "@/components/pos/pos-drawer-pin-provider"
 import { isPosCustomerDisplayPathname } from "@/lib/pos-customer-display-state"
@@ -540,6 +541,7 @@ export function PosLayoutClient({ children }: { children: React.ReactNode }) {
       <PosBusinessDayHydrate />
       <PosMainDeviceSyncHost />
       <PosOfflineQueueSyncRunner />
+      <PosLanHubRunner />
       {topBarRevealStrip}
       {showTopChrome(effectiveShowPosHeader) ? (
         <header

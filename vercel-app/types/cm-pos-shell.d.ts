@@ -8,6 +8,20 @@ declare global {
       reloadPosUrl?: (opts?: { preferFresh?: boolean }) => Promise<{ ok: boolean; reason?: string }>
       /** Electron net.isOnline — Wi‑Fi/랜 연결 여부(서버 도달과 무관) */
       isSystemOnline?: () => Promise<boolean>
+      isLocalUiEnabled?: () => Promise<boolean>
+      localUiEnabled?: boolean
+      lanHubStatus?: () => Promise<{
+        running?: boolean
+        port?: number
+        token?: string
+        addresses?: string[]
+        urls?: string[]
+      }>
+      lanHubListOrders?: () => Promise<unknown[]>
+      lanHubPendingPrint?: () => Promise<unknown[]>
+      lanHubPendingSync?: () => Promise<unknown[]>
+      lanHubMarkSynced?: (payload: { localOrderNo?: string; serverOrderId?: number }) => Promise<{ ok: boolean }>
+      lanHubMarkPrinted?: (payload: { localOrderNo?: string }) => Promise<{ ok: boolean }>
       /** offline.html — 셸에 저장된 POS UI 언어 */
       getUiLang?: () => Promise<{ ok: boolean; uiLang?: string | null; reason?: string }>
       /** POS cm_lang → runtime-config.uiLang 동기화 */

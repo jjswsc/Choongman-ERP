@@ -1723,10 +1723,11 @@ export function usePosMainDeviceSyncHost(): void {
         })
 
         if (!hasInitializedMainPosPollRef.current) {
-          const maxId = orders.length ? Math.max(...orders.map((o) => o.id ?? 0)) : 0
+          const maxId = orders.length ? Math.max(0, ...orders.map((o) => Number(o.id) > 0 ? Number(o.id) : 0)) : 0
           for (const o of orders) {
             const oid = Number(o.id)
-            if (Number.isFinite(oid) && oid > 0) {
+            if (Number.isFinite(oid) && oid !== 0) {
+              if (oid < 0) continue
               seenOrderIdsRef.current.add(oid)
               if (String(o.orderType ?? '').trim().toLowerCase() === 'dine_in' && (o.items || []).length > 0) {
                 const qtySnap = buildDineInQtySnapshotForStore(o.items || [])
@@ -1757,17 +1758,21 @@ export function usePosMainDeviceSyncHost(): void {
         for (const order of orders) {
           if (deferNewOrderAutoprintToTerminal) break
           const oid = Number(order.id)
-          if (!Number.isFinite(oid) || oid <= 0) continue
+          if (!Number.isFinite(oid) || oid === 0) continue
           if (!isCurrentStoreOrder(order.storeCode ?? '')) {
-            bumpLastSeenOrderId(storeCode, oid)
+            if (oid > 0) bumpLastSeenOrderId(storeCode, oid)
             continue
           }
-          if (!shouldTreatAsIncomingOrder(oid, order.createdAt)) {
+          if (oid > 0 && !shouldTreatAsIncomingOrder(oid, order.createdAt)) {
             bumpLastSeenOrderId(storeCode, oid)
             continue
           }
           if (seenOrderIdsRef.current.has(oid)) {
-            bumpLastSeenOrderId(storeCode, oid)
+            if (oid > 0) bumpLastSeenOrderId(storeCode, oid)
+            continue
+          }
+          if (oid < 0 && Boolean((order as { hubPrinted?: boolean }).hubPrinted)) {
+            seenOrderIdsRef.current.add(oid)
             continue
           }
           if (
@@ -1775,13 +1780,16 @@ export function usePosMainDeviceSyncHost(): void {
             wasPosQueuedOrderLocallyPrintedByHash(order.idempotencyKeyHash)
           ) {
             seenOrderIdsRef.current.add(oid)
-            bumpLastSeenOrderId(storeCode, oid)
+            if (oid > 0) bumpLastSeenOrderId(storeCode, oid)
             continue
           }
           const items = prepareOrderItemsForKitchenPrint(order.items || [], autoprintCtx, order.deliveryAppCode)
           if (items.length === 0) continue
           seenOrderIdsRef.current.add(oid)
-          bumpLastSeenOrderId(storeCode, oid)
+          if (oid > 0) bumpLastSeenOrderId(storeCode, oid)
+          if (oid < 0 && typeof window !== 'undefined') {
+            void window.cmPosShell?.lanHubMarkPrinted?.({ localOrderNo: String(order.orderNo || '') })
+          }
 
           const inferredDeliveryCode =
             String(order.deliveryAppCode ?? '').trim() ||

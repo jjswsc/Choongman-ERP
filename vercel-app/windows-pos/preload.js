@@ -6,6 +6,20 @@ contextBridge.exposeInMainWorld("cmPosShell", {
   reloadPosUrl: (opts) => ipcRenderer.invoke("cm-pos-reload-pos-url", opts || {}),
   /** Electron net.isOnline() — offline.html에서「다시 시도」숨김 판단 */
   isSystemOnline: () => ipcRenderer.invoke("cm-pos-is-system-online"),
+  isLocalUiEnabled: () => ipcRenderer.invoke("cm-pos-local-ui-enabled"),
+  localUiEnabled: (() => {
+    try {
+      return Boolean(ipcRenderer.sendSync("cm-pos-local-ui-enabled-sync"));
+    } catch {
+      return false;
+    }
+  })(),
+  lanHubStatus: () => ipcRenderer.invoke("cm-pos-lan-hub-status"),
+  lanHubListOrders: () => ipcRenderer.invoke("cm-pos-lan-hub-list-orders"),
+  lanHubPendingPrint: () => ipcRenderer.invoke("cm-pos-lan-hub-pending-print"),
+  lanHubPendingSync: () => ipcRenderer.invoke("cm-pos-lan-hub-pending-sync"),
+  lanHubMarkSynced: (payload) => ipcRenderer.invoke("cm-pos-lan-hub-mark-synced", payload || {}),
+  lanHubMarkPrinted: (payload) => ipcRenderer.invoke("cm-pos-lan-hub-mark-printed", payload || {}),
   /** offline.html 다국어 — runtime-config.uiLang */
   getUiLang: () => ipcRenderer.invoke("cm-pos-get-ui-lang"),
   /** POS cm_lang 동기화 */

@@ -13,7 +13,7 @@ import { coercePosOrderTypeForDb } from '@/lib/pos-sales-order-type-filter'
 import { parsePaymentOtherBreakdown } from '@/lib/pos-payment-other-breakdown'
 import { getAllPending, type PendingRequest } from './queue'
 
-function syntheticOrderId(queueItemId: string, createdAt: number): number {
+export function syntheticOrderId(queueItemId: string, createdAt: number): number {
   let h = 0
   for (let i = 0; i < queueItemId.length; i++) {
     h = Math.imul(31, h) + queueItemId.charCodeAt(i)
