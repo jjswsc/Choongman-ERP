@@ -7301,6 +7301,7 @@ export const I18N_BASE_KO = {
   crmCouponIssueSelectPh: '쿠폰 선택',
   crmCouponIssueNeedMember: '회원과 쿠폰을 선택해 주세요.',
   crmCouponIssueDone: '쿠폰을 발급했습니다. 회원앱 「내 혜택」과 POS에서 사용할 수 있습니다.',
+  crmCouponIssueDoneMember: '회원: {member}\n회원앱 「내정보」의 회원번호와 일치하는지 확인해 주세요.',
   crmCouponIssueNoMember: '회원을 선택하세요',
   crmCouponIssueNoCoupon: '쿠폰을 선택하세요',
   crmCouponIssuing: '발급 중...',

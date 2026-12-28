@@ -258,7 +258,7 @@ export function CrmCouponIssuePanel() {
         : ""
       await appAlert(
         `${t("crmCouponIssueDone") || "쿠폰을 발급했습니다. 회원앱 「내 혜택」과 POS에서 사용할 수 있습니다."}${
-          memberLabel ? `\n\n회원: ${memberLabel}\n회원앱 「내 정보」의 회원번호와 일치하는지 확인해 주세요.` : ""
+          memberLabel ? `\n\n${tr(t, "crmCouponIssueDoneMember", { member: memberLabel })}` : ""
         }`
       )
       setCouponCode("")
