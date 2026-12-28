@@ -1,9 +1,11 @@
 import { getBangkokDateTimeString } from '@/lib/bangkok-time'
 import {
+  computeMemberPointExpirySchedule,
   computeMemberPointExpiryState,
   getMemberPointRetentionCutoffIso,
   planLineOpeningLedgerRows,
   resolveLineOpeningCreatedAt,
+  type MemberPointExpirySchedule,
   type MemberPointLedgerEntry,
 } from '@/lib/member-point-expiry'
 import {
@@ -75,6 +77,44 @@ async function syncLineOpeningLedger(
     })
   }
   return true
+}
+
+/** 회원앱 표시용 소멸 예정 일정 — 읽기 전용 */
+export async function loadMemberPointExpirySchedule(memberId: number): Promise<MemberPointExpirySchedule | null> {
+  const id = Math.max(0, Math.trunc(Number(memberId || 0)))
+  if (!id) return null
+  const [years, members, ledger] = await Promise.all([
+    loadMemberPointRetentionYears(),
+    supabaseSelectFilter('members', `id=eq.${id}`, {
+      limit: 1,
+      select: 'id,point_balance,line_current_points,line_total_points,line_tier_points,line_exported_at',
+    }) as Promise<MemberRow[]>,
+    loadLedger(id),
+  ])
+  const member = members?.[0]
+  if (!member || roundMemberPointsEarn(member.point_balance) <= 0) return null
+  const cutoffIso = getMemberPointRetentionCutoffIso(new Date(), years)
+
+  const pending = planLineOpeningLedgerRows({
+    lineCurrentPoints: member.line_current_points,
+    lineTierPoints: Number(member.line_tier_points || 0) > 0 ? member.line_tier_points : member.line_total_points,
+    ledger,
+  })
+  const entries: MemberPointLedgerEntry[] = [...ledger]
+  if (pending.length) {
+    const createdAt = resolveLineOpeningCreatedAt({
+      lineExportedAt: member.line_exported_at,
+      earliestLedgerAt: ledger[0]?.created_at,
+      cutoffIso,
+      now: getBangkokDateTimeString(),
+    })
+    pending.forEach((row, i) => {
+      entries.push({ id: i - pending.length, kind: 'adjust', points: row.points, created_at: createdAt })
+    })
+  }
+
+  const schedule = computeMemberPointExpirySchedule(entries, cutoffIso, years)
+  return schedule.next ? schedule : null
 }
 
 export async function expireMemberPointsForMember(

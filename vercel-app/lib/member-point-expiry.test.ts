@@ -1,12 +1,40 @@
 import { describe, expect, it } from 'vitest'
 import {
+  computeMemberPointExpirySchedule,
   computeMemberPointExpiryState,
+  memberPointCreditExpiresOn,
   getMemberPointRetentionCutoffIso,
   LINE_OPENING_CREDIT_NOTE,
   LINE_OPENING_USED_NOTE,
   planLineOpeningLedgerRows,
   resolveLineOpeningCreatedAt,
 } from '@/lib/member-point-expiry'
+
+describe('computeMemberPointExpirySchedule', () => {
+  it('남은 적립분만 소멸일 순으로 보여 주고 월별로 묶는다', () => {
+    const schedule = computeMemberPointExpirySchedule(
+      [
+        { id: 1, kind: 'earn', points: 10, created_at: '2026-06-01 10:00:00' },
+        { id: 2, kind: 'earn', points: 20, created_at: '2026-06-15 10:00:00' },
+        { id: 3, kind: 'earn', points: 5, created_at: '2026-06-20 10:00:00' },
+        { id: 4, kind: 'earn', points: 7, created_at: '2026-07-02 10:00:00' },
+        { id: 5, kind: 'use', points: -15, created_at: '2026-07-03 10:00:00' },
+      ],
+      '2024-12-28 00:00:00',
+      2
+    )
+    expect(schedule.next).toEqual({ expiresOn: '2028-06-15', points: 15 })
+    expect(schedule.months).toEqual([
+      { expiresOn: '2028-06-15', points: 20 },
+      { expiresOn: '2028-07-02', points: 7 },
+    ])
+  })
+
+  it('적립 행에만 소멸일을 계산한다', () => {
+    expect(memberPointCreditExpiresOn('earn', 3, '2026-12-28T15:24:57', 2)).toBe('2028-12-28')
+    expect(memberPointCreditExpiresOn('use', -3, '2026-12-28T15:24:57', 2)).toBe('')
+  })
+})
 
 describe('computeMemberPointExpiryState', () => {
   const cutoff = '2024-06-20 00:00:00'

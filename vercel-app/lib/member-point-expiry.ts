@@ -1,4 +1,9 @@
-import { getBangkokDateTimeString, isBangkokDateTimeBefore, normalizeBangkokDateTimeCompareKey } from '@/lib/bangkok-time'
+import {
+  addBangkokCalendarYears,
+  getBangkokDateTimeString,
+  isBangkokDateTimeBefore,
+  normalizeBangkokDateTimeCompareKey,
+} from '@/lib/bangkok-time'
 import { MEMBER_POINT_RETENTION_YEARS } from '@/lib/member-point-expiry-policy'
 import { normalizeMemberPoints, roundMemberPointsEarn } from '@/lib/member-points-math'
 
@@ -98,11 +103,7 @@ export function getMemberPointRetentionCutoffIso(
   return getBangkokDateTimeString(local)
 }
 
-/** 원장 재생(FIFO) 후 2년 롤링 기준 잔액·등급 포인트·소멸 대상 계산 */
-export function computeMemberPointExpiryState(
-  ledger: MemberPointLedgerEntry[],
-  cutoffIso: string
-): { tierPoints: number; pointBalance: number; expirePoints: number } {
+function replayMemberPointLots(ledger: MemberPointLedgerEntry[], cutoffIso: string): EarnLot[] {
   const sorted = [...ledger]
     .filter((row) => String(row.kind || '').trim().toLowerCase() !== 'expire')
     .sort((a, b) => {
@@ -139,6 +140,15 @@ export function computeMemberPointExpiryState(
       }
     }
   }
+  return lots
+}
+
+/** 원장 재생(FIFO) 후 2년 롤링 기준 잔액·등급 포인트·소멸 대상 계산 */
+export function computeMemberPointExpiryState(
+  ledger: MemberPointLedgerEntry[],
+  cutoffIso: string
+): { tierPoints: number; pointBalance: number; expirePoints: number } {
+  const lots = replayMemberPointLots(ledger, cutoffIso)
 
   let tierPoints = 0
   let pointBalance = 0
@@ -159,4 +169,63 @@ export function computeMemberPointExpiryState(
     pointBalance: roundMemberPointsEarn(pointBalance),
     expirePoints: roundMemberPointsEarn(expirePoints),
   }
+}
+
+export type MemberPointExpiryBucket = {
+  /** 방콕 YYYY-MM-DD */
+  expiresOn: string
+  points: number
+}
+
+export type MemberPointExpirySchedule = {
+  retentionYears: number
+  /** 가장 먼저 소멸되는 날의 포인트 */
+  next: MemberPointExpiryBucket | null
+  /** 소멸 월별 합계 — expiresOn은 그 달의 첫 소멸일 */
+  months: MemberPointExpiryBucket[]
+}
+
+/** 적립 원장 행의 소멸일(방콕 YYYY-MM-DD). 적립 행이 아니면 빈 문자열 */
+export function memberPointCreditExpiresOn(
+  kind: string | null | undefined,
+  points: number | null | undefined,
+  createdAt: string | null | undefined,
+  years: number
+): string {
+  if (!isPositiveCredit(String(kind || '').trim().toLowerCase(), normalizeMemberPoints(points))) return ''
+  const ymd = normalizeBangkokDateTimeCompareKey(createdAt).slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return ''
+  return addBangkokCalendarYears(ymd, years)
+}
+
+/** 남아 있는 적립분(FIFO)의 소멸 예정 일정 */
+export function computeMemberPointExpirySchedule(
+  ledger: MemberPointLedgerEntry[],
+  cutoffIso: string,
+  years: number
+): MemberPointExpirySchedule {
+  const byDay = new Map<string, number>()
+  for (const lot of replayMemberPointLots(ledger, cutoffIso)) {
+    if (lot.remaining <= 0 || isBangkokDateTimeBefore(lot.createdAt, cutoffIso)) continue
+    const expiresOn = memberPointCreditExpiresOn('earn', lot.remaining, lot.createdAt, years)
+    if (!expiresOn) continue
+    byDay.set(expiresOn, (byDay.get(expiresOn) || 0) + lot.remaining)
+  }
+
+  const days = [...byDay.entries()]
+    .map(([expiresOn, points]) => ({ expiresOn, points: roundMemberPointsEarn(points) }))
+    .filter((row) => row.points > 0)
+    .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn))
+
+  const months: MemberPointExpiryBucket[] = []
+  for (const day of days) {
+    const last = months[months.length - 1]
+    if (last && last.expiresOn.slice(0, 7) === day.expiresOn.slice(0, 7)) {
+      last.points = roundMemberPointsEarn(last.points + day.points)
+    } else {
+      months.push({ ...day })
+    }
+  }
+
+  return { retentionYears: years, next: days[0] ?? null, months }
 }

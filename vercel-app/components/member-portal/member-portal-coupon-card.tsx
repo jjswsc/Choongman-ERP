@@ -4,6 +4,10 @@ import * as React from "react"
 import Image from "next/image"
 import { CalendarDays, Copy, MapPin, Ticket } from "lucide-react"
 import { MemberPortalCouponQrButton } from "@/components/member-portal/member-portal-coupon-qr-sheet"
+import {
+  MemberPortalBirthdayCouponNote,
+  shouldShowBirthdayCouponExpiry,
+} from "@/components/member-portal/member-portal-birthday-coupon-note"
 import type { PortalCouponRow } from "@/components/member-portal/portal-ui"
 import { formatDateTime } from "@/components/member-portal/portal-ui"
 import type { LangCode } from "@/lib/lang-context"
@@ -78,6 +82,9 @@ export function MemberPortalCouponCard({ coupon, memberNo, lang, dateLocale, t }
   const storeScope = Array.isArray(coupon.issuedStoreScope) ? coupon.issuedStoreScope : []
   const minOrderAmt = Math.max(0, Number(coupon.minOrderAmt || 0))
   const portalImageUrl = String(coupon.portalImageUrl || "").trim()
+  const birthday = isActive ? coupon.birthdayWindow : undefined
+  const birthdayLocked = Boolean(birthday && !birthday.usableNow)
+  const showExpiry = Boolean(expiresRaw) && (!birthday || shouldShowBirthdayCouponExpiry(birthday, expiresRaw))
 
   return (
     <article
@@ -119,7 +126,15 @@ export function MemberPortalCouponCard({ coupon, memberNo, lang, dateLocale, t }
             ) : null}
           </div>
 
-          {isActive ? (
+          {birthdayLocked && birthday?.hasBirthDate ? (
+            <div className="mt-2">
+              <span className="inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold leading-none text-amber-800 ring-1 ring-amber-200/80">
+                {t("birthdayCouponUpcoming")}
+              </span>
+            </div>
+          ) : null}
+
+          {isActive && !birthdayLocked ? (
             <div className="mt-2 flex items-center gap-1.5">
               <MemberPortalCouponQrButton
                 memberNo={memberNo}
@@ -137,7 +152,8 @@ export function MemberPortalCouponCard({ coupon, memberNo, lang, dateLocale, t }
           ) : null}
 
           <div className="mt-auto space-y-1 pt-1.5 text-[11px] text-stone-600">
-            {expiresRaw ? (
+            {birthday ? <MemberPortalBirthdayCouponNote window={birthday} dateLocale={dateLocale} t={t} /> : null}
+            {showExpiry ? (
               <p className="flex items-center gap-1.5">
                 <CalendarDays className="h-3.5 w-3.5 shrink-0 text-amber-700/70" aria-hidden />
                 <span className="text-stone-400">{t("couponExpiresAt")}</span>

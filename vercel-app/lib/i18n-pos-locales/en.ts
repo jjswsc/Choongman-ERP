@@ -884,6 +884,8 @@ export const I18N_POS_EN: Record<string, string> = {
     posCouponPastValidPeriod: 'This coupon has expired.',
     posCouponAlreadyUsed: 'This coupon has already been used.',
     posCouponNoMemberIssue: 'No available member coupon.',
+    posCouponBirthdayOutOfWindow: 'The birthday coupon can only be used from 3 days before to 3 days after the birthday.',
+    posCouponBirthdayNoBirthDate: 'This member has no birthday on file, so the birthday coupon cannot be used.',
     posCouponUsageLimitExceeded: 'Coupon usage limit exceeded.',
     posCouponMinOrderRequired: 'Minimum order amount is {amount} baht.',
     posCouponNoStackManual: 'This coupon cannot be used with a manual discount.',

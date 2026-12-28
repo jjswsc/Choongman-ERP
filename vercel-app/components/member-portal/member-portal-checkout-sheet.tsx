@@ -170,7 +170,11 @@ export function MemberPortalCheckoutSheet({
       .then((j: { success?: boolean; rows?: PortalCouponRow[] }) => {
         if (j.success) {
           setCoupons(
-            (j.rows || []).filter((c) => isMemberPortalCouponReady(String(c.status || "")))
+            (j.rows || []).filter(
+              (c) =>
+                isMemberPortalCouponReady(String(c.status || "")) &&
+                (!c.birthdayWindow || c.birthdayWindow.usableNow)
+            )
           )
         }
       })

@@ -148,6 +148,12 @@ export type MemberPortalKey =
   | 'cumulativeTierPointsHint'
   | 'tierPointExpiryPolicyTitle'
   | 'tierPointExpiryPolicyDesc'
+  | 'pointExpiryNext'
+  | 'pointExpiryNextPartial'
+  | 'pointExpiryViewAll'
+  | 'pointExpiryScheduleTitle'
+  | 'pointExpiryScheduleHint'
+  | 'pointExpiresOn'
   | 'referTitle'
   | 'referDesc'
   | 'copyCode'
@@ -448,6 +454,10 @@ export type MemberPortalKey =
   | 'coupon_restored'
   | 'coupon_cancelled'
   | 'couponExpiresAt'
+  | 'birthdayCouponRule'
+  | 'birthdayCouponPeriod'
+  | 'birthdayCouponUpcoming'
+  | 'birthdayCouponNoBirthDate'
   | 'couponCampaign'
   | 'couponCondition'
   | 'couponScope'
@@ -1011,8 +1021,8 @@ const MS: Record<MemberPortalKey, Dict> = {
     ko: '사용 가능 포인트',
   },
   cumulativeTierPoints: {
-    en: 'Tier points (2-year rolling)',
-    th: 'แต้มสะสม (2 ปีล่าสุด)',
+    en: 'Tier points ({years}-year rolling)',
+    th: 'แต้มสะสม ({years} ปีล่าสุด)',
     ko: '누적 포인트',
   },
   cumulativeTierPointsHint: {
@@ -1027,8 +1037,34 @@ const MS: Record<MemberPortalKey, Dict> = {
   },
   tierPointExpiryPolicyDesc: {
     en: 'Points older than {years} years from the earn date expire automatically. No separate maintenance requirement—keeping your tier means earning enough in the rolling {years}-year window. Available points follow the same rule; oldest credits are used first when you redeem.',
-    th: 'แต้มที่ได้รับเกิน {years} ป จะหมดอายุอัตโนมัติ ไม่มีแต้มคงระดับแยก—รักษาระดับได้ด้วยการสะสมใน {years} ปีล่าสุด แต้มใช้ได้ใช้กฎเดียวกัน และหักจากรายการเก่าก่อน',
+    th: 'แต้มที่ได้รับเกิน {years} ปี จะหมดอายุอัตโนมัติ ไม่มีแต้มคงระดับแยก—รักษาระดับได้ด้วยการสะสมใน {years} ปีล่าสุด แต้มใช้ได้ใช้กฎเดียวกัน และหักจากรายการเก่าก่อน',
     ko: '적립일로부터 {years}년이 지난 포인트는 자동 소멸됩니다. 별도 유지 포인트 없이, 최근 {years}년간 적립한 포인트로 등급이 유지·산정됩니다. 사용 가능 포인트도 동일하며, 사용 시 오래된 적립분부터 차감됩니다.',
+  },
+  pointExpiryNext: {
+    en: '{points} expires on {date}',
+    th: '{points} จะหมดอายุวันที่ {date}',
+    ko: '{points} · {date} 소멸 예정',
+  },
+  pointExpiryNextPartial: {
+    en: 'Only {points} expires on {date}',
+    th: 'แต้มบางส่วน {points} จะหมดอายุวันที่ {date}',
+    ko: '일부 포인트 {points} · {date} 소멸 예정',
+  },
+  pointExpiryViewAll: { en: 'View all', th: 'ดูทั้งหมด', ko: '전체 보기' },
+  pointExpiryScheduleTitle: {
+    en: 'Points expiry schedule',
+    th: 'กำหนดวันหมดอายุแต้ม',
+    ko: '포인트 사용 기한',
+  },
+  pointExpiryScheduleHint: {
+    en: 'Each point expires separately {years} year(s) after the day you earn it. Oldest points are used first.',
+    th: 'แต้มแต่ละครั้งจะหมดอายุแยกกันเมื่อครบ {years} ปีนับจากวันที่ได้รับ และระบบจะใช้แต้มที่เก่าที่สุดก่อน',
+    ko: '포인트는 받은 건마다 적립일로부터 {years}년 뒤에 각각 소멸되며, 오래된 포인트부터 먼저 사용됩니다.',
+  },
+  pointExpiresOn: {
+    en: 'Valid until {date}',
+    th: 'ใช้ได้ถึง {date}',
+    ko: '{date}까지 사용 가능',
   },
   referTitle: { en: 'Refer a friend', th: 'ชวนเพื่อน รับแต้ม', ko: '친구 초대' },
   referDesc: {
@@ -1883,6 +1919,18 @@ const MS: Record<MemberPortalKey, Dict> = {
   coupon_restored: { en: 'Restored', th: 'คืนสิทธิ์แล้ว', ko: '복원됨' },
   coupon_cancelled: { en: 'Cancelled', th: 'ยกเลิก', ko: '취소됨' },
   couponExpiresAt: { en: 'Expires', th: 'หมดอายุ', ko: '만료일' },
+  birthdayCouponRule: {
+    en: 'Use from {days} days before to {days} days after your birthday',
+    th: 'ใช้ได้ตั้งแต่ {days} วันก่อนวันเกิด ถึง {days} วันหลังวันเกิด',
+    ko: '생일 {days}일 전부터 {days}일 후까지 사용 가능',
+  },
+  birthdayCouponPeriod: { en: 'Use period', th: 'ช่วงที่ใช้ได้', ko: '사용 기간' },
+  birthdayCouponUpcoming: { en: 'Available soon', th: 'ยังไม่ถึงช่วงใช้', ko: '사용 기간 전' },
+  birthdayCouponNoBirthDate: {
+    en: 'Add your birthday in your profile to use this coupon.',
+    th: 'กรุณาเพิ่มวันเกิดในข้อมูลส่วนตัวเพื่อใช้คูปองนี้',
+    ko: '내 정보에 생일을 등록하면 사용할 수 있습니다.',
+  },
   couponCampaign: { en: 'Campaign', th: 'แคมเปญ', ko: '캠페인' },
   couponCondition: { en: 'Condition', th: 'เงื่อนไข', ko: '조건' },
   couponScope: { en: 'Store scope', th: 'สาขาที่ใช้ได้', ko: '사용 가능 매장' },

@@ -1,4 +1,6 @@
 import type { MemberSummary } from '@/lib/members-server'
+import type { MemberBirthdayCouponWindow } from '@/lib/member-birthday-coupon'
+import type { MemberPointExpirySchedule } from '@/lib/member-point-expiry'
 import { normalizeMemberBirthDateInput } from '@/lib/member-phone-lookup'
 import { formatMemberPointsDisplay } from '@/lib/member-points-math'
 
@@ -33,6 +35,7 @@ export type PortalCouponRow = {
   issuedAt: string
   usedAt?: string
   portalImageUrl?: string
+  birthdayWindow?: MemberBirthdayCouponWindow
 }
 
 export type PortalVisitRow = {
@@ -46,6 +49,7 @@ export type PortalVisitRow = {
 export type PortalDashboard = {
   member: MemberSummary
   referralCode: string
+  pointExpiry?: MemberPointExpirySchedule | null
   stats: {
     visitCount: number
     lifetimeAmount: number
@@ -148,6 +152,28 @@ export function formatDateTime(raw: string, locale = 'th-TH'): string {
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+  })
+}
+
+/** 방콕 달력 날짜(YYYY-MM-DD) 표시 */
+export function formatCalendarDate(ymd: string, locale = 'th-TH', withYear = true): string {
+  const v = String(ymd || '').trim().slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return '-'
+  return new Date(`${v}T12:00:00+07:00`).toLocaleDateString(locale || 'th-TH', {
+    timeZone: 'Asia/Bangkok',
+    ...(withYear ? { year: 'numeric' as const } : {}),
+    month: 'short',
+    day: 'numeric',
+  })
+}
+
+export function formatCalendarMonth(ymd: string, locale = 'th-TH'): string {
+  const v = String(ymd || '').trim().slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return '-'
+  return new Date(`${v}T12:00:00+07:00`).toLocaleDateString(locale || 'th-TH', {
+    timeZone: 'Asia/Bangkok',
+    year: 'numeric',
+    month: 'long',
   })
 }
 

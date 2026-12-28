@@ -3,6 +3,10 @@
 import * as React from "react"
 import Image from "next/image"
 import { CalendarDays, Loader2, Ticket } from "lucide-react"
+import {
+  MemberPortalBirthdayCouponNote,
+  shouldShowBirthdayCouponExpiry,
+} from "@/components/member-portal/member-portal-birthday-coupon-note"
 import type { PortalCouponOfferRow } from "@/lib/member-portal-coupon-claim"
 import { resolveCouponBenefitDisplay } from "@/lib/member-portal-coupon-display"
 import type { PortalCouponRow } from "@/components/member-portal/portal-ui"
@@ -92,8 +96,18 @@ export function MemberPortalCouponOfferCard({
               {t("couponOfferPointCost", { count: String(offer.pointCost) })}
             </p>
           ) : null}
-          {expiresRaw ? (
-            <p className="mt-auto flex items-center gap-1.5 pt-3 text-[11px] text-stone-600">
+          {offer.birthdayWindow ? (
+            <div className="mt-auto pt-2">
+              <MemberPortalBirthdayCouponNote window={offer.birthdayWindow} dateLocale={dateLocale} t={t} />
+            </div>
+          ) : null}
+          {expiresRaw && (!offer.birthdayWindow || shouldShowBirthdayCouponExpiry(offer.birthdayWindow, expiresRaw)) ? (
+            <p
+              className={cn(
+                "flex items-center gap-1.5 text-[11px] text-stone-600",
+                offer.birthdayWindow ? "pt-1" : "mt-auto pt-3"
+              )}
+            >
               <CalendarDays className="h-3.5 w-3.5 shrink-0 text-amber-700/70" aria-hidden />
               <span className="text-stone-400">{t("couponExpiresAt")}</span>
               <span className="font-medium text-stone-800">{formatDateTime(expiresRaw, dateLocale)}</span>

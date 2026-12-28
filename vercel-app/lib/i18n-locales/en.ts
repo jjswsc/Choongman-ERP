@@ -8519,7 +8519,7 @@ orderItemQty: 'Qty',
   helpSum_admin_crm_coupons:
     'Define coupons, single/bulk grant, campaigns, and stamp cards with POS and member-app sync.',
   helpHow_admin_crm_coupons:
-    '① Definitions: set benefit, validity, and redemption mode (member issue recommended).\n② Grant: single search or bulk by gender/age/join date/store/tier (shows in member app Benefits).\n③ History: view issue/use/order details; cancel ready-to-use (issued) rows to remove them from the member app.\n④ Campaigns: all, dormant, birthday, profile filters — save and re-run.\n⑤ At POS, link the member so issued coupons validate automatically.',
+    '① Definitions: set benefit, validity, and redemption mode (member issue recommended).\n② Grant: single search or bulk by gender/age/join date/store/tier (shows in member app Benefits).\n③ History: view issue/use/order details; cancel ready-to-use (issued) rows to remove them from the member app.\n④ Campaigns: all, dormant, birthday, profile filters — save and re-run.\n⑤ At POS, link the member so issued coupons validate automatically.\n⑥ Birthday coupons (code contains HBD or BIRTHDAY, or name contains Birthday) can be used only from 3 days before to 3 days after the member’s birthday.',
   helpSum_admin_members_visits:
     'Review member visit and order history plus visit analytics KPIs.',
   helpHow_admin_members_visits:

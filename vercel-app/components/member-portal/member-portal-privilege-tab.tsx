@@ -2,6 +2,11 @@
 
 import * as React from "react"
 import { CalendarDays, Gift, History, Loader2, Sparkles, Star, Ticket } from "lucide-react"
+import {
+  MemberPortalPointExpiryButton,
+  MemberPortalPointExpiryCard,
+} from "@/components/member-portal/member-portal-point-expiry"
+import { memberPointCreditExpiresOn } from "@/lib/member-point-expiry"
 import type { LangCode } from "@/lib/lang-context"
 import type { MemberPortalKey } from "@/lib/member-portal-i18n"
 import { MP_CARD_TEXT_MUTED, MP_CARD_TEXT_PRIMARY, MP_CARD_TEXT_SECONDARY, MP_CARD_TEXT_SUBTLE } from "@/lib/member-portal-design"
@@ -18,6 +23,7 @@ import type { MemberStampCardStatus } from "@/lib/member-stamp-card"
 import type { PortalCouponOfferRow } from "@/lib/member-portal-coupon-claim"
 import {
   formatBaht,
+  formatCalendarDate,
   formatDateTime,
   formatVisitDateTimeCompact,
   formatPoints,
@@ -177,6 +183,8 @@ export function MemberPortalPrivilegeTab({
     return coupons
   }, [couponFilter, activeCoupons, usedCoupons, coupons])
 
+  const retentionYears = dashboard.pointExpiry?.retentionYears ?? pointRetentionYears
+
   const storeName = (code: string) =>
     stores.find((s) => s.storeCode === code)?.displayName || t("store")
 
@@ -198,7 +206,7 @@ export function MemberPortalPrivilegeTab({
               {formatPoints(member.pointBalance || 0)}
             </p>
             <p className={`mt-0.5 truncate text-[10px] ${MP_CARD_TEXT_MUTED}`}>
-              {t("cumulativeTierPoints")}{" "}
+              {t("cumulativeTierPoints", { years: String(retentionYears) })}{" "}
               <span className={`font-semibold ${MP_CARD_TEXT_SECONDARY}`}>
                 {formatPoints(member.tierPoints ?? dashboard.stats.tierQualificationPoints ?? 0)}
               </span>
@@ -221,6 +229,12 @@ export function MemberPortalPrivilegeTab({
             </div>
           ))}
         </div>
+        <MemberPortalPointExpiryButton
+          schedule={dashboard.pointExpiry}
+          dateLocale={dateLocale}
+          t={t}
+          className="border-t border-stone-200/60 px-3.5 py-2 text-[11px] font-medium text-amber-800"
+        />
       </GlassCard>
 
       <div className="flex gap-1.5 rounded-2xl border border-stone-200/70 bg-stone-100/60 p-1">
@@ -405,6 +419,7 @@ export function MemberPortalPrivilegeTab({
               setWalletTab("offers")
             }}
           />
+          <MemberPortalPointExpiryCard schedule={dashboard.pointExpiry} dateLocale={dateLocale} t={t} />
           <GlassCard soft className={`px-4 py-3 ${MP_CARD_TEXT_SUBTLE}`}>
             <p className={`text-xs font-semibold ${MP_CARD_TEXT_SECONDARY}`}>{t("tierPointExpiryPolicyTitle")}</p>
             <p className={`mt-1.5 text-xs leading-relaxed ${MP_CARD_TEXT_MUTED}`}>
@@ -467,15 +482,18 @@ export function MemberPortalPrivilegeTab({
               {t("pointsHistory")}
             </h3>
             <div className="space-y-2">
+              <MemberPortalPointExpiryCard schedule={dashboard.pointExpiry} dateLocale={dateLocale} t={t} />
               {points.length === 0 ? (
                 <GlassCard soft className={`px-5 py-10 text-center ${MP_CARD_TEXT_MUTED}`}>
                   {t("noPoints")}
                 </GlassCard>
               ) : (
-                points.map((p) => (
+                points.map((p) => {
+                  const expiresOn = memberPointCreditExpiresOn(p.kind, p.points, p.createdAt, retentionYears)
+                  return (
                   <GlassCard key={p.id} soft className="px-4 py-3">
                     <div className="flex items-center justify-between gap-3">
-                      <div>
+                      <div className="min-w-0 break-words">
                         <p className={`font-medium ${p.points >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
                           {p.points >= 0 ? "+" : ""}
                           {formatPoints(p.points)}
@@ -484,12 +502,18 @@ export function MemberPortalPrivilegeTab({
                           {memberPortalPointKindLabel(lang, p.kind)} · {memberPortalPointNoteLabel(lang, p.note)}
                         </p>
                       </div>
-                      <p className={`text-xs ${MP_CARD_TEXT_MUTED}`}>
-                        {formatDateTime(p.createdAt, dateLocale)}
-                      </p>
+                      <div className={`shrink-0 text-right text-xs ${MP_CARD_TEXT_MUTED}`}>
+                        <p>{formatDateTime(p.createdAt, dateLocale)}</p>
+                        {expiresOn ? (
+                          <p className="mt-0.5 text-[10px] text-amber-800">
+                            {t("pointExpiresOn", { date: formatCalendarDate(expiresOn, dateLocale) })}
+                          </p>
+                        ) : null}
+                      </div>
                     </div>
                   </GlassCard>
-                ))
+                  )
+                })
               )}
             </div>
           </div>

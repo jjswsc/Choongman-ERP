@@ -355,6 +355,7 @@ export function MemberPortalApp() {
       setDashboard({
         member: dashRes.member,
         referralCode: dashRes.referralCode,
+        pointExpiry: dashRes.pointExpiry ?? null,
         stats: dashRes.stats,
         tierProgress: dashRes.tierProgress,
       })
@@ -681,6 +682,7 @@ export function MemberPortalApp() {
           setDashboard({
             member: dashRes.member,
             referralCode: dashRes.referralCode,
+            pointExpiry: dashRes.pointExpiry ?? null,
             stats: dashRes.stats,
             tierProgress: dashRes.tierProgress,
           })

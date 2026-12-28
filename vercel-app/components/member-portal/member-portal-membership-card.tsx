@@ -2,6 +2,8 @@
 
 import * as React from "react"
 import { ChevronRight, Loader2, QrCode } from "lucide-react"
+import { MemberPortalPointExpiryButton } from "@/components/member-portal/member-portal-point-expiry"
+import { memberPortalDateLocale } from "@/lib/member-portal-i18n"
 import type { MemberSummary } from "@/lib/members-server"
 import { useMemberPortalLang } from "@/lib/member-portal-lang-context"
 import { formatPoints, maskPhone, tierVisual, type PortalDashboard } from "@/components/member-portal/portal-ui"
@@ -38,8 +40,9 @@ export function MemberPortalMembershipCard({
   tierProgress?: MembershipCardTierProgress
   pointRetentionYears?: number
 }) {
-  const { t } = useMemberPortalLang()
-  const yearsText = String(pointRetentionYears ?? 2)
+  const { t, lang } = useMemberPortalLang()
+  const hasExpiry = Boolean(dashboard.pointExpiry?.next)
+  const yearsText = String(dashboard.pointExpiry?.retentionYears ?? pointRetentionYears ?? 2)
   const tier = tierVisual(dashboard.tierProgress.currentTierCode)
   const displayName = member.fullName || member.name || "Member"
   const nextFamily = tierProgress?.nextTierCode ? tierVisual(tierProgress.nextTierCode).family : null
@@ -123,7 +126,7 @@ export function MemberPortalMembershipCard({
           <div className="h-[34px] w-px bg-white/[0.15]" />
           <div className="min-w-0 px-1">
             <p className="mb-0.5 text-[7.5px] font-semibold uppercase leading-tight tracking-[0.14em] text-[#a9a9a9] sm:text-[8px]">
-              {t("cumulativeTierPoints")}
+              {t("cumulativeTierPoints", { years: yearsText })}
             </p>
             <p className="truncate text-base font-black leading-none sm:text-lg">
               {formatPoints(
@@ -143,7 +146,14 @@ export function MemberPortalMembershipCard({
           </div>
         </div>
 
-        <p className="relative z-[1] mt-2 text-[8px] leading-snug text-[#a9a9a9]">
+        <MemberPortalPointExpiryButton
+          schedule={dashboard.pointExpiry}
+          dateLocale={memberPortalDateLocale(lang)}
+          t={t}
+          className="mt-2 text-[10px] font-medium text-amber-200"
+        />
+
+        <p className={cn("relative z-[1] text-[8px] leading-snug text-[#a9a9a9]", hasExpiry ? "mt-1" : "mt-2")}>
           {t("cumulativeTierPointsHint", { years: yearsText })}
         </p>
 

@@ -861,6 +861,8 @@ export const I18N_POS_KO: Record<string, string> = {
     posCouponPastValidPeriod: '사용 기간이 지났습니다.',
     posCouponAlreadyUsed: '이미 사용된 쿠폰입니다.',
     posCouponNoMemberIssue: '사용 가능한 회원 쿠폰이 없습니다.',
+    posCouponBirthdayOutOfWindow: '생일 쿠폰은 생일 전후 3일 동안만 사용할 수 있습니다.',
+    posCouponBirthdayNoBirthDate: '회원 정보에 생일이 등록되어 있지 않아 생일 쿠폰을 사용할 수 없습니다.',
     posCouponUsageLimitExceeded: '쿠폰 사용 한도를 초과했습니다.',
     posCouponMinOrderRequired: '최소 주문 금액 {amount}바트 이상이어야 합니다.',
     posCouponNoStackManual: '이 쿠폰은 수동 할인과 함께 사용할 수 없습니다.',

@@ -1,5 +1,7 @@
 import { getBangkokDateTimeString, getBangkokTodayDateString } from '@/lib/bangkok-time'
-import { issueMemberCoupon } from '@/lib/members-server'
+import { issueMemberCoupon, resolveMemberIdsSharingPhone } from '@/lib/members-server'
+import { isMemberBirthdayCoupon, type MemberBirthdayCouponWindow } from '@/lib/member-birthday-coupon'
+import { attachMemberBirthdayCouponWindow } from '@/lib/member-birthday-coupon-server'
 import { resolveMemberPortalTenantScope } from '@/lib/member-portal-tenant-scope'
 import {
   appendMembersTenantFilter,
@@ -37,6 +39,7 @@ export type PortalCouponOfferRow = {
   pointsNeeded: number
   activeIssueId: number | null
   sortOrder: number
+  birthdayWindow?: MemberBirthdayCouponWindow
 }
 
 type CouponPortalRow = {
@@ -255,10 +258,13 @@ export async function listMemberPortalCouponOffers(memberId: number): Promise<Po
     loadMemberClaimContext(id),
   ])
 
-  return (rows || [])
+  const offers = (rows || [])
     .map((row) => mapOfferRow(row, ctx, todayYmd))
     .filter((row): row is PortalCouponOfferRow => Boolean(row))
     .sort((a, b) => a.sortOrder - b.sortOrder || a.couponCode.localeCompare(b.couponCode))
+  if (!offers.some((offer) => isMemberBirthdayCoupon(offer.couponCode, offer.couponName))) return offers
+  const sharing = await resolveMemberIdsSharingPhone(id, tenantScope)
+  return attachMemberBirthdayCouponWindow(offers, [id, ...sharing])
 }
 
 async function redeemMemberPointsForCouponClaim(params: {

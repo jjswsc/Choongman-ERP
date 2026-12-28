@@ -72,11 +72,11 @@
 > `npm run sql:index`로 갱신합니다. 이 구역은 직접 수정하지 마세요.
 > 유형은 파일명으로 추정: preview·verify·diagnose(읽기) / apply·backfill·bundle·rpc·rls(변경). `log` = 끝에 `sql_applied_log` 기록 블록 있음.
 
-- `sql/` 최상위: **967**개 · 접두어 그룹 **109**개
+- `sql/` 최상위: **972**개 · 접두어 그룹 **109**개
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
-- `sql/archive/` (진단 전용 등 보관): **85**개
+- `sql/archive/` (진단 전용 등 보관): **86**개
 
-<details><summary><code>pos_*</code> (245)</summary>
+<details><summary><code>pos_*</code> (246)</summary>
 
 - [`pos_banban_flavor_links.sql`](../sql/pos_banban_flavor_links.sql)
 - [`pos_banban_flavor_store_sold_out_01_create.sql`](../sql/pos_banban_flavor_store_sold_out_01_create.sql) — log
@@ -239,6 +239,7 @@
 - [`pos_order_events.sql`](../sql/pos_order_events.sql)
 - [`pos_order_no_counter_rpc.sql`](../sql/pos_order_no_counter_rpc.sql) — rpc, log
 - [`pos_order_no_counter_rpc_01_check.sql`](../sql/pos_order_no_counter_rpc_01_check.sql) — verify, rpc
+- [`pos_order_split_payments_01_table.sql`](../sql/pos_order_split_payments_01_table.sql) — log
 - [`pos_orders_advance_deposit.sql`](../sql/pos_orders_advance_deposit.sql)
 - [`pos_orders_clear_non_dine_in_table_name_ekkamai.sql`](../sql/pos_orders_clear_non_dine_in_table_name_ekkamai.sql)
 - [`pos_orders_collab_discount_amt.sql`](../sql/pos_orders_collab_discount_amt.sql)
@@ -428,6 +429,49 @@
 
 </details>
 
+<details><summary><code>member_*</code> (38)</summary>
+
+- [`member_birthday_coupon_extend_01_preview.sql`](../sql/member_birthday_coupon_extend_01_preview.sql) — preview
+- [`member_birthday_coupon_extend_02_apply.sql`](../sql/member_birthday_coupon_extend_02_apply.sql) — apply, log
+- [`member_coupon_promo_codes.sql`](../sql/member_coupon_promo_codes.sql)
+- [`member_import_duplicate_check.sql`](../sql/member_import_duplicate_check.sql) — verify
+- [`member_import_merge_candidates.sql`](../sql/member_import_merge_candidates.sql)
+- [`member_join_store_code.sql`](../sql/member_join_store_code.sql)
+- [`member_line_carryover_points_01_customer.sql`](../sql/member_line_carryover_points_01_customer.sql)
+- [`member_line_carryover_points_02_customer_ledger.sql`](../sql/member_line_carryover_points_02_customer_ledger.sql)
+- [`member_line_carryover_points_03_scope.sql`](../sql/member_line_carryover_points_03_scope.sql)
+- [`member_line_carryover_points_04_preview.sql`](../sql/member_line_carryover_points_04_preview.sql) — preview
+- [`member_line_carryover_points_05_apply.sql`](../sql/member_line_carryover_points_05_apply.sql) — apply, log
+- [`member_line_carryover_points_06_verify.sql`](../sql/member_line_carryover_points_06_verify.sql) — verify
+- [`member_line_carryover_points_07_redeem_impact.sql`](../sql/member_line_carryover_points_07_redeem_impact.sql)
+- [`member_line_carryover_points_08_outliers.sql`](../sql/member_line_carryover_points_08_outliers.sql)
+- [`member_line_carryover_points_09_check_outliers.sql`](../sql/member_line_carryover_points_09_check_outliers.sql) — verify
+- [`member_line_carryover_points_10_rollback_m001670.sql`](../sql/member_line_carryover_points_10_rollback_m001670.sql) — log
+- [`member_line_carryover_points_11_tier_preview.sql`](../sql/member_line_carryover_points_11_tier_preview.sql) — preview
+- [`member_line_carryover_points_12_tier_apply.sql`](../sql/member_line_carryover_points_12_tier_apply.sql) — apply, log
+- [`member_line_reach_breakdown_01_by_source.sql`](../sql/member_line_reach_breakdown_01_by_source.sql)
+- [`member_line_reach_breakdown_02_unreachable_targets.sql`](../sql/member_line_reach_breakdown_02_unreachable_targets.sql)
+- [`member_line_reach_breakdown_03_real_visitors.sql`](../sql/member_line_reach_breakdown_03_real_visitors.sql)
+- [`member_point_expiry_policy.sql`](../sql/member_point_expiry_policy.sql)
+- [`member_point_retention_years_setting.sql`](../sql/member_point_retention_years_setting.sql)
+- [`member_points_decimal.sql`](../sql/member_points_decimal.sql)
+- [`member_points_search_cursor.sql`](../sql/member_points_search_cursor.sql)
+- [`member_portal_content_cms.sql`](../sql/member_portal_content_cms.sql)
+- [`member_portal_content_storage_bucket.sql`](../sql/member_portal_content_storage_bucket.sql)
+- [`member_portal_prepay_all_public_01_enable.sql`](../sql/member_portal_prepay_all_public_01_enable.sql)
+- [`member_portal_prepay_all_public_02_verify.sql`](../sql/member_portal_prepay_all_public_02_verify.sql) — verify
+- [`member_portal_prepay_office_pilot.sql`](../sql/member_portal_prepay_office_pilot.sql)
+- [`member_signup_store_all_in_one.sql`](../sql/member_signup_store_all_in_one.sql) — bundle
+- [`member_signup_store_enhancements.sql`](../sql/member_signup_store_enhancements.sql)
+- [`member_stamp_card.sql`](../sql/member_stamp_card.sql)
+- [`member_stamp_card_enhancements.sql`](../sql/member_stamp_card_enhancements.sql)
+- [`member_tier_discount_rate.sql`](../sql/member_tier_discount_rate.sql)
+- [`member_tier_upgrade_basis.sql`](../sql/member_tier_upgrade_basis.sql)
+- [`member_tiers_portal_benefits.sql`](../sql/member_tiers_portal_benefits.sql)
+- [`member_visit_analysis_rpc.sql`](../sql/member_visit_analysis_rpc.sql) — rpc
+
+</details>
+
 <details><summary><code>marketing_*</code> (36)</summary>
 
 - [`marketing_ads_content_detail.sql`](../sql/marketing_ads_content_detail.sql)
@@ -466,47 +510,6 @@
 - [`marketing_tenant_id.sql`](../sql/marketing_tenant_id.sql)
 - [`marketing_tiktok_campaign_map.sql`](../sql/marketing_tiktok_campaign_map.sql) — log
 - [`marketing_tiktok_connections.sql`](../sql/marketing_tiktok_connections.sql)
-
-</details>
-
-<details><summary><code>member_*</code> (36)</summary>
-
-- [`member_coupon_promo_codes.sql`](../sql/member_coupon_promo_codes.sql)
-- [`member_import_duplicate_check.sql`](../sql/member_import_duplicate_check.sql) — verify
-- [`member_import_merge_candidates.sql`](../sql/member_import_merge_candidates.sql)
-- [`member_join_store_code.sql`](../sql/member_join_store_code.sql)
-- [`member_line_carryover_points_01_customer.sql`](../sql/member_line_carryover_points_01_customer.sql)
-- [`member_line_carryover_points_02_customer_ledger.sql`](../sql/member_line_carryover_points_02_customer_ledger.sql)
-- [`member_line_carryover_points_03_scope.sql`](../sql/member_line_carryover_points_03_scope.sql)
-- [`member_line_carryover_points_04_preview.sql`](../sql/member_line_carryover_points_04_preview.sql) — preview
-- [`member_line_carryover_points_05_apply.sql`](../sql/member_line_carryover_points_05_apply.sql) — apply, log
-- [`member_line_carryover_points_06_verify.sql`](../sql/member_line_carryover_points_06_verify.sql) — verify
-- [`member_line_carryover_points_07_redeem_impact.sql`](../sql/member_line_carryover_points_07_redeem_impact.sql)
-- [`member_line_carryover_points_08_outliers.sql`](../sql/member_line_carryover_points_08_outliers.sql)
-- [`member_line_carryover_points_09_check_outliers.sql`](../sql/member_line_carryover_points_09_check_outliers.sql) — verify
-- [`member_line_carryover_points_10_rollback_m001670.sql`](../sql/member_line_carryover_points_10_rollback_m001670.sql) — log
-- [`member_line_carryover_points_11_tier_preview.sql`](../sql/member_line_carryover_points_11_tier_preview.sql) — preview
-- [`member_line_carryover_points_12_tier_apply.sql`](../sql/member_line_carryover_points_12_tier_apply.sql) — apply, log
-- [`member_line_reach_breakdown_01_by_source.sql`](../sql/member_line_reach_breakdown_01_by_source.sql)
-- [`member_line_reach_breakdown_02_unreachable_targets.sql`](../sql/member_line_reach_breakdown_02_unreachable_targets.sql)
-- [`member_line_reach_breakdown_03_real_visitors.sql`](../sql/member_line_reach_breakdown_03_real_visitors.sql)
-- [`member_point_expiry_policy.sql`](../sql/member_point_expiry_policy.sql)
-- [`member_point_retention_years_setting.sql`](../sql/member_point_retention_years_setting.sql)
-- [`member_points_decimal.sql`](../sql/member_points_decimal.sql)
-- [`member_points_search_cursor.sql`](../sql/member_points_search_cursor.sql)
-- [`member_portal_content_cms.sql`](../sql/member_portal_content_cms.sql)
-- [`member_portal_content_storage_bucket.sql`](../sql/member_portal_content_storage_bucket.sql)
-- [`member_portal_prepay_all_public_01_enable.sql`](../sql/member_portal_prepay_all_public_01_enable.sql)
-- [`member_portal_prepay_all_public_02_verify.sql`](../sql/member_portal_prepay_all_public_02_verify.sql) — verify
-- [`member_portal_prepay_office_pilot.sql`](../sql/member_portal_prepay_office_pilot.sql)
-- [`member_signup_store_all_in_one.sql`](../sql/member_signup_store_all_in_one.sql) — bundle
-- [`member_signup_store_enhancements.sql`](../sql/member_signup_store_enhancements.sql)
-- [`member_stamp_card.sql`](../sql/member_stamp_card.sql)
-- [`member_stamp_card_enhancements.sql`](../sql/member_stamp_card_enhancements.sql)
-- [`member_tier_discount_rate.sql`](../sql/member_tier_discount_rate.sql)
-- [`member_tier_upgrade_basis.sql`](../sql/member_tier_upgrade_basis.sql)
-- [`member_tiers_portal_benefits.sql`](../sql/member_tiers_portal_benefits.sql)
-- [`member_visit_analysis_rpc.sql`](../sql/member_visit_analysis_rpc.sql) — rpc
 
 </details>
 
@@ -1000,6 +1003,18 @@
 
 </details>
 
+<details><summary><code>ai_*</code> (7)</summary>
+
+- [`ai_answer_feedback.sql`](../sql/ai_answer_feedback.sql) — log
+- [`ai_center_foundation.sql`](../sql/ai_center_foundation.sql)
+- [`ai_center_foundation_verify.sql`](../sql/ai_center_foundation_verify.sql) — verify
+- [`ai_conversations.sql`](../sql/ai_conversations.sql)
+- [`ai_daily_briefings.sql`](../sql/ai_daily_briefings.sql) — log
+- [`ai_knowledge_vector.sql`](../sql/ai_knowledge_vector.sql)
+- [`ai_store_hq_purchase_ratio_rpc.sql`](../sql/ai_store_hq_purchase_ratio_rpc.sql) — rpc
+
+</details>
+
 <details><summary><code>erp_*</code> (6)</summary>
 
 - [`erp_decimal_precision_3.sql`](../sql/erp_decimal_precision_3.sql)
@@ -1052,16 +1067,6 @@
 - [`samgyeopsal_combo_wrong_meal_options_04_apply_preview.sql`](../sql/samgyeopsal_combo_wrong_meal_options_04_apply_preview.sql) — preview, apply
 - [`samgyeopsal_combo_wrong_meal_options_05_apply.sql`](../sql/samgyeopsal_combo_wrong_meal_options_05_apply.sql) — apply, log
 - [`samgyeopsal_combo_wrong_meal_options_06_verify.sql`](../sql/samgyeopsal_combo_wrong_meal_options_06_verify.sql) — verify
-
-</details>
-
-<details><summary><code>ai_*</code> (5)</summary>
-
-- [`ai_center_foundation.sql`](../sql/ai_center_foundation.sql)
-- [`ai_center_foundation_verify.sql`](../sql/ai_center_foundation_verify.sql) — verify
-- [`ai_conversations.sql`](../sql/ai_conversations.sql)
-- [`ai_knowledge_vector.sql`](../sql/ai_knowledge_vector.sql)
-- [`ai_store_hq_purchase_ratio_rpc.sql`](../sql/ai_store_hq_purchase_ratio_rpc.sql) — rpc
 
 </details>
 
@@ -1737,7 +1742,7 @@
 
 </details>
 
-<details><summary><code>archive/</code> (85)</summary>
+<details><summary><code>archive/</code> (86)</summary>
 
 - [`archive/diagnose/diagnose_abc_company_login_pos_menus.sql`](../sql/archive/diagnose/diagnose_abc_company_login_pos_menus.sql)
 - [`archive/diagnose/diagnose_attendance_qr_mode_01_settings.sql`](../sql/archive/diagnose/diagnose_attendance_qr_mode_01_settings.sql)
@@ -1777,6 +1782,7 @@
 - [`archive/diagnose/diagnose_kbank_qr_refund_20261221_05_bill_audit.sql`](../sql/archive/diagnose/diagnose_kbank_qr_refund_20261221_05_bill_audit.sql)
 - [`archive/diagnose/diagnose_kbank_qr_refund_20261221_06_void_window_timeline.sql`](../sql/archive/diagnose/diagnose_kbank_qr_refund_20261221_06_void_window_timeline.sql)
 - [`archive/diagnose/diagnose_kimchi_soup_with_rice_cost.sql`](../sql/archive/diagnose/diagnose_kimchi_soup_with_rice_cost.sql)
+- [`archive/diagnose/diagnose_kitchen_time_store_window.sql`](../sql/archive/diagnose/diagnose_kitchen_time_store_window.sql)
 - [`archive/diagnose/diagnose_loan_deposit_posted_as_revenue.sql`](../sql/archive/diagnose/diagnose_loan_deposit_posted_as_revenue.sql)
 - [`archive/diagnose/diagnose_lucky_day_discount_01_summary.sql`](../sql/archive/diagnose/diagnose_lucky_day_discount_01_summary.sql)
 - [`archive/diagnose/diagnose_lucky_day_discount_02_missing.sql`](../sql/archive/diagnose/diagnose_lucky_day_discount_02_missing.sql)

@@ -5,6 +5,8 @@ import {
   supabaseUpdateByFilter,
 } from '@/lib/supabase-server'
 import { getBangkokDateTimeString } from '@/lib/bangkok-time'
+import type { MemberBirthdayCouponWindow } from '@/lib/member-birthday-coupon'
+import { attachMemberBirthdayCouponWindow } from '@/lib/member-birthday-coupon-server'
 import { memberPhoneLookupVariants, normalizeMemberPhone } from '@/lib/member-phone-lookup'
 import { resolveMemberPortalTenantScope } from '@/lib/member-portal-tenant-scope'
 import { resolveMemberPortalCouponStatus } from '@/lib/member-portal-coupon-status'
@@ -133,7 +135,9 @@ async function reconcileMemberCouponIssueStatusesForPortal<
 export async function listMemberCouponIssuesForPortalMember(
   memberId: number,
   limit = 100
-): Promise<Awaited<ReturnType<typeof listMemberCouponIssues>>> {
+): Promise<Array<Awaited<ReturnType<typeof listMemberCouponIssues>>[number] & {
+  birthdayWindow?: MemberBirthdayCouponWindow
+}>> {
   const tenantScope = await resolveMemberPortalTenantScope({ memberId })
   const memberIds = await resolveMemberIdsSharingPhone(memberId, tenantScope)
   const scope = await resolveMemberPortalCouponScope(memberId)
@@ -142,7 +146,8 @@ export async function listMemberCouponIssuesForPortalMember(
       ? await listMemberCouponIssues({ memberId: memberIds[0] || memberId, limit, tenantScope })
       : await listMemberCouponIssues({ memberIds, limit, tenantScope })
   const repaired = await repairFalsePositiveAndDuplicateUsedCouponIssues(rows)
-  return reconcileMemberCouponIssueStatusesForPortal(repaired, scope)
+  const reconciled = await reconcileMemberCouponIssueStatusesForPortal(repaired, scope)
+  return attachMemberBirthdayCouponWindow(reconciled, [memberId, ...memberIds])
 }
 
 export async function listMemberCouponIssues(params?: {

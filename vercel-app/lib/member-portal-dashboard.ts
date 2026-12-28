@@ -10,6 +10,8 @@ import {
 } from '@/lib/members-server'
 import { computeTierProgress, loadMemberTierUpgradeBasis } from '@/lib/member-tier-policy'
 import { isMemberPortalCouponReady } from '@/lib/member-portal-coupon-status'
+import type { MemberPointExpirySchedule } from '@/lib/member-point-expiry'
+import { loadMemberPointExpirySchedule } from '@/lib/member-point-expiry-server'
 import { normalizeMemberTierCode } from '@/lib/member-tier-public'
 import { supabaseSelectFilter } from '@/lib/supabase-server'
 
@@ -20,6 +22,7 @@ function toText(v: unknown): string {
 export type MemberPortalDashboard = {
   member: NonNullable<Awaited<ReturnType<typeof getMemberSummaryById>>>
   referralCode: string
+  pointExpiry: MemberPointExpirySchedule | null
   stats: {
     visitCount: number
     lifetimeAmount: number
@@ -46,7 +49,7 @@ export async function getMemberPortalDashboard(memberId: number): Promise<Member
   if (!member) throw new Error('회원을 찾을 수 없습니다.')
 
   const referralCode = await ensureMemberReferralCode(memberId)
-  const [visits, coupons, points, tiers, upgradeBasis, memberRow] = await Promise.all([
+  const [visits, coupons, points, tiers, upgradeBasis, memberRow, pointExpiry] = await Promise.all([
     getMemberVisits({ memberId, limit: 200 }),
     listMemberCouponIssuesForPortalMember(memberId, 100),
     listMemberPoints({ memberId, limit: 200 }),
@@ -56,6 +59,7 @@ export async function getMemberPortalDashboard(memberId: number): Promise<Member
       limit: 1,
       select: 'lifetime_amount,tier_points,line_tier_points',
     }) as Promise<Array<{ lifetime_amount?: number; tier_points?: number; line_tier_points?: number }>>,
+    loadMemberPointExpirySchedule(memberId).catch(() => null),
   ])
 
   const visitCount = visits.length
@@ -98,6 +102,7 @@ export async function getMemberPortalDashboard(memberId: number): Promise<Member
   return {
     member: { ...member, referralCode, lifetimeAmount },
     referralCode,
+    pointExpiry,
     stats: {
       visitCount,
       lifetimeAmount,

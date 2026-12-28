@@ -664,6 +664,8 @@ export const I18N_POS_TH: Record<string, string> = {
     posCouponPastValidPeriod: 'คูปองหมดอายุแล้ว',
     posCouponAlreadyUsed: 'คูปองนี้ถูกใช้แล้ว',
     posCouponNoMemberIssue: 'ไม่มีคูปองสมาชิกที่ใช้ได้',
+    posCouponBirthdayOutOfWindow: 'คูปองวันเกิดใช้ได้ตั้งแต่ 3 วันก่อนวันเกิดถึง 3 วันหลังวันเกิดเท่านั้น',
+    posCouponBirthdayNoBirthDate: 'สมาชิกยังไม่ได้ลงทะเบียนวันเกิด จึงใช้คูปองวันเกิดไม่ได้',
     posCouponUsageLimitExceeded: 'เกินจำนวนครั้งที่ใช้คูปองได้',
     posCouponMinOrderRequired: 'ยอดสั่งซื้อขั้นต่ำ {amount} บาท',
     posCouponNoStackManual: 'คูปองนี้ใช้ร่วมกับส่วนลดที่กรอกเองไม่ได้',

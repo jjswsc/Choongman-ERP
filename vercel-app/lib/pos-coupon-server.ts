@@ -1,4 +1,6 @@
 import { getBangkokDateTimeString, getBangkokTodayDateString } from '@/lib/bangkok-time'
+import { isMemberBirthdayCoupon, memberBirthdayCouponRejectMessage } from '@/lib/member-birthday-coupon'
+import { loadMemberBirthdayCouponWindow } from '@/lib/member-birthday-coupon-server'
 import { expandTruncatedCouponCodeCandidates } from '@/lib/member-coupon-qr'
 import { cancelOtherIssuedMemberCouponIssues } from '@/lib/member-portal-coupon-repair'
 import { resolveMemberIdsSharingPhone } from '@/lib/members-server'
@@ -375,6 +377,22 @@ export async function validatePosCouponApplication(params: {
   }
   if (rejectReason === 'issue_not_available' && params.candidate.memberIssueId) {
     return { valid: false, message: '사용 가능한 회원 쿠폰이 없습니다.' }
+  }
+
+  if (
+    template?.isActive &&
+    template.redemptionMode === 'member_issue' &&
+    memberIssue &&
+    isMemberBirthdayCoupon(template.code, template.name)
+  ) {
+    const primaryId = Math.max(0, Math.trunc(Number(params.memberId || memberIssue.member_id || 0) || 0))
+    const issueMemberId = Math.max(0, Math.trunc(Number(memberIssue.member_id || 0) || 0))
+    let birthdayWindow = await loadMemberBirthdayCouponWindow([primaryId, issueMemberId])
+    if (!birthdayWindow.hasBirthDate && primaryId > 0) {
+      birthdayWindow = await loadMemberBirthdayCouponWindow(await resolveMemberIdsSharingPhone(primaryId))
+    }
+    const birthdayReject = memberBirthdayCouponRejectMessage(birthdayWindow)
+    if (birthdayReject) return { valid: false, message: birthdayReject }
   }
 
   const resolvedCandidateCode = normalizeCode(
