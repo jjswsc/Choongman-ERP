@@ -72,7 +72,7 @@
 > `npm run sql:index`로 갱신합니다. 이 구역은 직접 수정하지 마세요.
 > 유형은 파일명으로 추정: preview·verify·diagnose(읽기) / apply·backfill·bundle·rpc·rls(변경). `log` = 끝에 `sql_applied_log` 기록 블록 있음.
 
-- `sql/` 최상위: **972**개 · 접두어 그룹 **109**개
+- `sql/` 최상위: **974**개 · 접두어 그룹 **109**개
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
 - `sql/archive/` (진단 전용 등 보관): **86**개
 
@@ -1214,6 +1214,14 @@
 
 </details>
 
+<details><summary><code>employee_*</code> (3)</summary>
+
+- [`employee_onboarding_01_tables.sql`](../sql/employee_onboarding_01_tables.sql) — log
+- [`employee_onboarding_02_seed_items.sql`](../sql/employee_onboarding_02_seed_items.sql) — log
+- [`employee_warning_letter_registry.sql`](../sql/employee_warning_letter_registry.sql)
+
+</details>
+
 <details><summary><code>fixed_*</code> (3)</summary>
 
 - [`fixed_assets_account_mapping.sql`](../sql/fixed_assets_account_mapping.sql)
@@ -1476,12 +1484,6 @@
 <details><summary><code>emergency_*</code> (1)</summary>
 
 - [`emergency_stop_kitchen_print_job_backlog_20260817.sql`](../sql/emergency_stop_kitchen_print_job_backlog_20260817.sql)
-
-</details>
-
-<details><summary><code>employee_*</code> (1)</summary>
-
-- [`employee_warning_letter_registry.sql`](../sql/employee_warning_letter_registry.sql)
 
 </details>
 

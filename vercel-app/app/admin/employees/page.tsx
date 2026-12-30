@@ -11,6 +11,7 @@ import {
   ClipboardList,
   ClipboardPenLine,
   Download,
+  GraduationCap,
   History,
   Tags,
   Users,
@@ -25,6 +26,7 @@ import {
   isFranchiseeRole,
   isOfficeStore,
   isAccountingRole,
+  isSupervisorRole,
   hasOfficeStaffScope,
   canAssignEmployeeOfficerRole,
   canAssignEmployeeDirectorRole,
@@ -61,10 +63,12 @@ import {
   EmployeeHeadcountTab,
   EmployeeJobCatalogTab,
   EmployeeInputHistoryTab,
+  EmployeeNewHireTab,
   emptyForm,
   type EmployeeTableRow,
   type EmployeeFormData,
   type EmployeeEvalJumpTarget,
+  type EmployeeNewHireSubTab,
 } from "@/components/employees"
 import { expandStoreVariantsForGrade } from "@/lib/grade-store-key-variants"
 import { getEmployeeJobOptionLabel } from "@/lib/employee-job-catalog"
@@ -239,13 +243,18 @@ export default function EmployeesPage() {
   const [franchiseeMulti, setFranchiseeMulti] = React.useState<FranchiseeMultiStoreSettings | null>(null)
   const [hrMainTab, setHrMainTab] = useAdminUrlTab(
     "tab",
-    ["list", "input-history", "movement", "headcount", "job-catalog", "eval"] as const,
+    ["list", "new-hire", "input-history", "movement", "headcount", "job-catalog", "eval"] as const,
     "list"
   )
   const [evalSubTab, setEvalSubTab] = useAdminUrlTab(
     "evalSub",
     ["register", "analytics", "list", "warning-letters", "items-setting"] as const,
     "register"
+  )
+  const [newHireSubTab, setNewHireSubTab] = useAdminUrlTab(
+    "hireSub",
+    ["progress", "hq", "items"] as const,
+    "progress"
   )
   const [evalJumpPayload, setEvalJumpPayload] = React.useState<EmployeeEvalJumpTarget | null>(null)
   const [evalResultSaveSerial, setEvalResultSaveSerial] = React.useState(0)
@@ -254,10 +263,15 @@ export default function EmployeesPage() {
   useErpBackHandler(hrMainTab !== "list", () => {
     setHrMainTab("list")
     setEvalSubTab("register")
+    setNewHireSubTab("progress")
     return true
   })
   useErpBackHandler(hrMainTab === "eval" && evalSubTab !== "register", () => {
     setEvalSubTab("register")
+    return true
+  })
+  useErpBackHandler(hrMainTab === "new-hire" && newHireSubTab !== "progress", () => {
+    setNewHireSubTab("progress")
     return true
   })
 
@@ -591,6 +605,10 @@ export default function EmployeesPage() {
   const showEmployeeInputHistoryTab = isOffice || isAccountingRole(userRole) || isManagerOrFranchisee
   const showEvalHubTab = true
   const evalAnalyticsCanPickAllStores = isOffice
+  const showNewHireTab =
+    isOffice || isManagerOrFranchisee || isSupervisorRole(userRole) || isAccountingRole(userRole)
+  const showNewHireHqTab = isOffice || isSupervisorRole(userRole)
+  const showNewHireItemsTab = isOffice && !isAccountingRole(userRole)
 
   const handleHrMainTabChange = React.useCallback((next: string) => {
     if (next === "warning-letters") {
@@ -665,13 +683,23 @@ export default function EmployeesPage() {
 
   return (
     <HrPageShell icon={Users} title={t("adminEmployees")} subtitle={t("adminEmployeesSub")} className="space-y-4">
-        <Tabs value={hrMainTab} onValueChange={handleHrMainTabChange} className={adminTabsRootCn}>
+        <Tabs
+          value={hrMainTab === "new-hire" && !showNewHireTab ? "list" : hrMainTab}
+          onValueChange={handleHrMainTabChange}
+          className={adminTabsRootCn}
+        >
           <AdminTabsBarWithHelp>
               <TabsList className={adminTabsListRowCn}>
                 <TabsTrigger value="list" className={adminTabsTriggerCn}>
                   <ClipboardList className={adminTabsIconCn} aria-hidden />
                   {t("tab_hr_list")}
                 </TabsTrigger>
+                {showNewHireTab && (
+                  <TabsTrigger value="new-hire" className={adminTabsTriggerCn}>
+                    <GraduationCap className={adminTabsIconCn} aria-hidden />
+                    {t("tab_hr_new_hire")}
+                  </TabsTrigger>
+                )}
                 {showEmployeeInputHistoryTab && (
                   <TabsTrigger value="input-history" className={adminTabsTriggerCn}>
                     <History className={adminTabsIconCn} aria-hidden />
@@ -808,6 +836,33 @@ export default function EmployeesPage() {
               </SheetContent>
             </Sheet>
           </TabsContent>
+
+          {showNewHireTab && (
+            <TabsContent value="new-hire" className={adminTabsContentCn}>
+              <EmployeeNewHireTab
+                storesForFilter={storesForFilter}
+                showHqTab={showNewHireHqTab}
+                showItemsTab={showNewHireItemsTab}
+                subTab={
+                  (newHireSubTab === "hq" && !showNewHireHqTab) ||
+                  (newHireSubTab === "items" && !showNewHireItemsTab)
+                    ? "progress"
+                    : (newHireSubTab as EmployeeNewHireSubTab)
+                }
+                onSubTabChange={setNewHireSubTab}
+                onOpenEval={(row) => {
+                  openEvalRegister({
+                    key: Date.now(),
+                    store: row.store,
+                    name: row.name,
+                    nick: row.nick,
+                    job: row.job,
+                    evalType: row.track,
+                  })
+                }}
+              />
+            </TabsContent>
+          )}
 
           {showEmployeeInputHistoryTab && (
             <TabsContent value="input-history" className={adminTabsContentCn}>

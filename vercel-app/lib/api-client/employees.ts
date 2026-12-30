@@ -3,3 +3,4 @@
  */
 export * from './employees-core'
 export * from './employee-evaluations'
+export * from './employee-onboarding'

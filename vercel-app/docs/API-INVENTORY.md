@@ -3,7 +3,7 @@
 > 이 파일은 `npm run api:inventory`로 생성합니다. 직접 수정하지 마세요.
 > 신규 라우트 규칙: [`.cursor/rules/api-route-conventions.mdc`](../../.cursor/rules/api-route-conventions.mdc) · 검사: `npm run api:check`
 
-- 라우트 수: **938**
+- 라우트 수: **940**
 - 도메인 그룹 수: **178** (평면 camelCase 라우트는 이름에서 동사를 뗀 첫 단어로 추정)
 - 외부 호출(웹훅·크론): **23** — 경로 변경 금지
 
@@ -53,7 +53,7 @@
 - [expense](#expense) (14)
 - [attendance](#attendance) (13)
 - [ai](#ai) (12)
-- [hr](#hr) (11)
+- [hr](#hr) (13)
 - [notice](#notice) (11)
 - [work](#work) (11)
 - [company](#company) (10)
@@ -782,6 +782,8 @@
 | `/api/getHrPolicies` | GET |  |
 | `/api/getHrPolicyReadDetail` | GET |  |
 | `/api/getHrPolicyReaderStats` | GET |  |
+| `/api/hr/onboarding` | GET, POST |  |
+| `/api/hr/onboarding/items` | GET, POST |  |
 | `/api/hr/sales-bonus/batches` | GET, POST |  |
 | `/api/hr/sales-bonus/batches/approve` | POST |  |
 | `/api/hr/sales-bonus/batches/pay` | POST |  |

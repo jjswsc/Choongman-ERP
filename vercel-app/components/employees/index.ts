@@ -12,3 +12,5 @@ export { EmployeeEvalItemsSettingsTab } from "./employee-eval-items-settings-tab
 export { EmployeeInputHistoryTab } from "./employee-input-history-tab"
 export { EmployeeMovementTab } from "./employee-movement-tab"
 export { EmployeeHeadcountTab } from "./employee-headcount-tab"
+export { EmployeeNewHireTab, type EmployeeNewHireSubTab } from "./employee-new-hire-tab"
+export { EmployeeNewHireItemsTab } from "./employee-new-hire-items-tab"
