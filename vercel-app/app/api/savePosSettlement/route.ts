@@ -9,6 +9,11 @@ import {
   saasTenantStoreConflictTarget,
   stampSaasTenantIdForUniqueKey,
 } from '@/lib/saas-tenant-scope'
+import {
+  isPosSettlementCloseBeforeBusinessStart,
+  POS_SETTLEMENT_CLOSE_BEFORE_START_MESSAGE,
+} from '@/lib/pos-business-day'
+import { loadPosBusinessHoursForServer } from '@/lib/pos-business-day-server'
 import { formatUnpaidHallOverrideMemoSuffix } from '@/lib/pos-unpaid-hall-guard'
 import {
   assertUnpaidHallCloseOverrideAllowed,
@@ -122,6 +127,17 @@ export async function POST(req: NextRequest) {
       if (!hqReopen) {
         return NextResponse.json(
           { success: false, message: POS_SETTLEMENT_ALREADY_CLOSED_MESSAGE },
+          { headers }
+        )
+      }
+    }
+
+    /** 영업 시작 전인 날은 마감 저장 불가 — 개점(closed=false)은 허용 */
+    if (closed) {
+      const hours = await loadPosBusinessHoursForServer(storeCode)
+      if (isPosSettlementCloseBeforeBusinessStart(settleDate, hours)) {
+        return NextResponse.json(
+          { success: false, message: POS_SETTLEMENT_CLOSE_BEFORE_START_MESSAGE, retryAfterQueue: false },
           { headers }
         )
       }

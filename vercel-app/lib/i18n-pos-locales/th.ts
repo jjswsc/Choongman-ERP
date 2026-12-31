@@ -1384,6 +1384,8 @@ export const I18N_POS_TH: Record<string, string> = {
     posSettlementAlreadyClosed:
       'วันนี้ปิดยอดไปแล้ว บันทึกซ้ำไม่ได้ครับ หากต้องแก้ยอด แจ้งสำนักงานใหญ่ให้ยกเลิกการปิดยอดก่อนครับ',
     posSettlementDateRequired: 'กรุณาเลือกวันที่ปิดยอดครับ',
+    posSettlementCloseBeforeStart:
+      'วันทำการนี้ยังไม่เริ่ม จึงปิดยอดไม่ได้ครับ กรุณาเช็กวันที่ในช่อง Business day',
     posSettlementAutoPrintHint: 'เมื่อเลือกปิดยอดแล้วบันทึก ระบบอาจพิมพ์สรุปปิดยอดอัตโนมัติ',
     posStoreSelect: 'เลือกสาขา',
     posTableLabel: 'โต๊ะ',

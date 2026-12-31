@@ -893,6 +893,8 @@ export const I18N_POS_MM: Record<string, string> = {
     posDifferenceHint: 'ထည့်သွင်းမှု − စနစ်',
     posClosed: 'ပိတ်ပြီး',
     posClosedByAdminOnly: 'HQ admin သာ ပြန်ဖွင့်နိုင်သည်',
+    posSettlementCloseBeforeStart:
+      'ဤလုပ်ငန်းနေ့ မစတင်သေးသဖြင့် မပိတ်နိုင်ပါ။ Business day အကွက်ရှိ ရက်စွဲကို စစ်ပါ။',
     posSettlementAutoPrintHint: 'ပိတ်ခြင်းကို ရွေးပြီး သိမ်းလိုက်ပါက စာရင်းအနှစ်ချုပ်ကို အလိုအလျောက်ပုံနှိပ်နိုင်သည်။',
     posStoreSelect: 'ဆိုင်ရွေးပါ',
     posTableLabel: 'စားပွဲ',

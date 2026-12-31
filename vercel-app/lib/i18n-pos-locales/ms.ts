@@ -608,6 +608,8 @@ export const I18N_POS_MS: Record<string, string> = {
     posDifferenceHint: 'Input - Sistem',
     posClosed: 'Ditutup',
     posClosedByAdminOnly: 'Hanya HQ admin boleh buka semula penyelesaian yang ditutup.',
+    posSettlementCloseBeforeStart:
+      'Hari perniagaan ini belum bermula, jadi tidak boleh ditutup. Semak tarikh pada ruangan Business day.',
     posSettlementAutoPrintHint:
       'Apabila penutupan ditandai dan disimpan, ringkasan penutupan boleh dicetak secara automatik.',
     posStoreSelect: 'Pilih cawangan',

@@ -3,6 +3,7 @@ import {
   addDaysYmd,
   getBangkokDateStr,
   getPosBusinessDateStrFromConfig,
+  isPosSettlementCloseBeforeBusinessStart,
   listHourKeysForBusinessHours,
   POS_TIMEZONE,
   unionHourKeysForBusinessHours,
@@ -106,6 +107,37 @@ describe('listHourKeysForBusinessHours', () => {
     )
     expect(keys[0]).toBe('10')
     expect(keys).toContain('08')
+  })
+})
+
+
+describe('isPosSettlementCloseBeforeBusinessStart', () => {
+  const gapHours = {
+    start: { hour: 9, minute: 4 },
+    end: { hour: 4, minute: 9 },
+  }
+  const rollingSix = {
+    start: { hour: 6, minute: 0 },
+    end: { hour: 6, minute: 0 },
+  }
+
+  it('실롬 2026-12-31 04:12 — 아직 시작 전인 당일 마감을 막는다', () => {
+    const at = new Date('2026-12-31T04:12:00+07:00')
+    expect(isPosSettlementCloseBeforeBusinessStart('2026-12-31', gapHours, at)).toBe(true)
+    expect(isPosSettlementCloseBeforeBusinessStart('2026-12-30', gapHours, at)).toBe(false)
+  })
+
+  it('06:00 롤링 — 새벽 4시는 전날만 마감할 수 있다', () => {
+    const at = new Date('2026-12-31T04:12:00+07:00')
+    expect(isPosSettlementCloseBeforeBusinessStart('2026-12-31', rollingSix, at)).toBe(true)
+    expect(isPosSettlementCloseBeforeBusinessStart('2026-12-30', rollingSix, at)).toBe(false)
+  })
+
+  it('영업 시작 시각부터는 그날 마감을 허용한다', () => {
+    const atStart = new Date('2026-12-31T06:00:00+07:00')
+    expect(isPosSettlementCloseBeforeBusinessStart('2026-12-31', rollingSix, atStart)).toBe(false)
+    const before = new Date('2026-12-31T05:59:59+07:00')
+    expect(isPosSettlementCloseBeforeBusinessStart('2026-12-31', rollingSix, before)).toBe(true)
   })
 })
 

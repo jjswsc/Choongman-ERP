@@ -107,6 +107,7 @@ import Link from 'next/link'
 import {
   formatPosBusinessDateRangeLabel,
   getPosBusinessDateStr,
+  isPosSettlementCloseBeforeBusinessStart,
   setPosBusinessHoursClient,
   type PosBusinessHoursConfig,
 } from '@/lib/pos-business-day'
@@ -1216,6 +1217,19 @@ ${footerStamp}
       await appAlert(t('posClosedByAdminOnly') || '마감 해제는 본사 관리자만 가능합니다.')
       return
     }
+    if (
+      !openMode &&
+      closed &&
+      businessHours &&
+      isPosSettlementCloseBeforeBusinessStart(settleDate, businessHours)
+    ) {
+      await appAlert(
+        i18nTr(t, 'posSettlementCloseBeforeStart', {
+          date: settleDate,
+        }) || '아직 시작하지 않은 영업일은 마감할 수 없습니다.'
+      )
+      return
+    }
 
     if (!openMode && cardMismatch.kind === 'incomplete') {
       await appAlert(
@@ -1498,6 +1512,14 @@ ${footerStamp}
 
   const handleFinalizeClose = async () => {
     if (!effectiveStore) return
+    if (businessHours && isPosSettlementCloseBeforeBusinessStart(settleDate, businessHours)) {
+      await appAlert(
+        i18nTr(t, 'posSettlementCloseBeforeStart', {
+          date: settleDate,
+        }) || '아직 시작하지 않은 영업일은 마감할 수 없습니다.'
+      )
+      return
+    }
     setCloseRunning(true)
     try {
       const res = await finalizePosClose({

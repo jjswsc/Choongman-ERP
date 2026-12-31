@@ -608,6 +608,8 @@ export const I18N_POS_VI: Record<string, string> = {
     posDifferenceHint: 'Nhập - Hệ thống',
     posClosed: 'Đã chốt',
     posClosedByAdminOnly: 'Chỉ HQ admin mới mở lại đối soát đã chốt được.',
+    posSettlementCloseBeforeStart:
+      'Ngày làm việc này chưa bắt đầu nên chưa thể chốt. Hãy kiểm tra ngày ở ô Business day.',
     posSettlementAutoPrintHint:
       'Khi đã chọn đánh dấu chốt rồi lưu, hệ thống có thể tự động in bản tóm tắt đối soát.',
     posStoreSelect: 'Chọn cửa hàng',

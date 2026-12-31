@@ -1001,6 +1001,8 @@ export const I18N_POS_EN: Record<string, string> = {
     posSettlementAlreadyClosed:
       'This settlement is already closed and cannot be saved again. Ask HQ to reopen if you need to edit.',
     posSettlementDateRequired: 'Please enter the settlement date.',
+    posSettlementCloseBeforeStart:
+      'This business day has not started yet, so it cannot be closed. Check the date in the Business day field.',
     posSettlementAutoPrintHint: 'With Close checked, saving may automatically print the settlement summary.',
     posMemo: 'Memo',
     posMemoPh: 'Memo',

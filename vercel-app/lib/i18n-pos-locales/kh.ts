@@ -131,6 +131,8 @@ export const I18N_POS_KH: Record<string, string> = {
     posDifferenceHint: 'ចំនួនបញ្ចូល - ប្រព័ន្ធ',
     posClosed: 'បានបិទ',
     posClosedByAdminOnly: 'មានតែអ្នកគ្រប់គ្រង HQ ប៉ុណ្ណោះដែលអាចបើកការបិទបញ្ជីឡើងវិញ។',
+    posSettlementCloseBeforeStart:
+      'ថ្ងៃធ្វើការនេះមិនទាន់ចាប់ផ្តើម ដូច្នេះមិនអាចបិទបានទេ។ សូមពិនិត្យកាលបរិច្ឆេទក្នុងប្រអប់ Business day។',
     posSettlementAutoPrintHint:
       'ប្រសិនបើបានធីកបិទរួចរក្សាទុក ប្រព័ន្ធអាចបោះពុម្ពសង្ខេបការបិទស្វ័យប្រវត្តិ។',
     posStoreSelect: 'ជ្រើសហាង',

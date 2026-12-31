@@ -976,6 +976,8 @@ export const I18N_POS_KO: Record<string, string> = {
     posSettlementAlreadyClosed:
       '이미 마감된 결산입니다. 다시 저장할 수 없습니다. 수정이 필요하면 본사에 마감 해제를 요청하세요.',
     posSettlementDateRequired: '결산일을 입력하세요.',
+    posSettlementCloseBeforeStart:
+      '아직 시작하지 않은 영업일은 마감할 수 없습니다. 영업일 칸의 날짜를 확인하세요.',
     posSettlementAutoPrintHint: '마감에 표시 후 저장하면 요약 결산 출력이 자동으로 실행될 수 있습니다.',
     posMemo: '비고',
     posMemoPh: '메모',

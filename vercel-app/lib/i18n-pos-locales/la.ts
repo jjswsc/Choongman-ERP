@@ -845,6 +845,8 @@ export const I18N_POS_LA: Record<string, string> = {
     posDifferenceHint: 'ຍອດປ້ອນ − ຍອດລະບົບ',
     posClosed: 'ປິດແລ້ວ',
     posClosedByAdminOnly: 'ສະເພາະ HQ admin ເທົ່ານັ້ນທີ່ເປີດກັບໄດ້',
+    posSettlementCloseBeforeStart:
+      'ວັນເຮັດວຽກນີ້ຍັງບໍ່ເລີ່ມ ຈຶ່ງປິດຍອດບໍ່ໄດ້. ກະລຸນາເບິ່ງວັນທີໃນຊ່ອງ Business day.',
     posSettlementAutoPrintHint: 'ຖ້າຕິກເລືອກປິດຍອດແລ້ວບັນທຶກ ລະບົບອາດພິມສະຫຼຸບອັດຕະໂນມັດ',
     posStoreSelect: 'ເລືອກສາຂາ',
     posTableLabel: 'ໂຕະ',

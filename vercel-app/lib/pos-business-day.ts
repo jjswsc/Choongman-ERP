@@ -362,6 +362,29 @@ function formatBangkokYmdHmFromIso(iso: string): string {
   return `${date} ${hour}:${minute}`
 }
 
+
+/** 마감 저장·확정 거부 시 API message. 화면은 translate-api-message 로 번역 */
+export const POS_SETTLEMENT_CLOSE_BEFORE_START_MESSAGE =
+  '아직 시작하지 않은 영업일은 마감할 수 없습니다.'
+
+/**
+ * 결산일 영업 시작 시각 전이면 true.
+ * 2026-12-31 실롬: 영업시간 09:04~04:09 에서 04:12에 화면 날짜가 다음 날로 넘어가
+ * 아직 열리지 않은 날을 마감한 사고를 막는다.
+ */
+export function isPosSettlementCloseBeforeBusinessStart(
+  settleDateYmd: string,
+  hours: PosBusinessHoursConfig,
+  now: Date = new Date()
+): boolean {
+  const ymd = String(settleDateYmd || '').trim().slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return false
+  const { startISO } = posBusinessDateYmdToUtcRange(ymd, hours)
+  const startMs = Date.parse(startISO)
+  if (!Number.isFinite(startMs)) return false
+  return now.getTime() < startMs
+}
+
 /** 영업일 라벨 YYYY-MM-DD에 해당하는 방콕 집계 구간 표시 (끝 시각 미포함) */
 export function formatPosBusinessDateRangeLabel(
   businessDateYmd: string,

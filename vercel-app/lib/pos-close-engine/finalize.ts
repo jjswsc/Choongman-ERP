@@ -2,6 +2,11 @@ import { supabaseSelectFilter, supabaseUpsert } from '@/lib/supabase-server'
 import { postPosDayClearingJournal } from '@/lib/accounting-posting'
 import { validatePosCloseRun, type PosCloseValidateResult } from '@/lib/pos-close-engine/validate'
 import {
+  isPosSettlementCloseBeforeBusinessStart,
+  POS_SETTLEMENT_CLOSE_BEFORE_START_MESSAGE,
+} from '@/lib/pos-business-day'
+import { loadPosBusinessHoursForServer } from '@/lib/pos-business-day-server'
+import {
   appendSaasTenantFilter,
   assertSaasTenantWritable,
   saasTenantStoreConflictTarget,
@@ -27,6 +32,11 @@ export async function finalizePosCloseRun(params: {
     label: 'POS 마감',
   })
   if (writeErr) throw new Error(writeErr)
+
+  const hours = await loadPosBusinessHoursForServer(params.storeCode)
+  if (isPosSettlementCloseBeforeBusinessStart(params.businessDate, hours)) {
+    throw new Error(POS_SETTLEMENT_CLOSE_BEFORE_START_MESSAGE)
+  }
 
   const validated = await validatePosCloseRun({
     storeCode: params.storeCode,
