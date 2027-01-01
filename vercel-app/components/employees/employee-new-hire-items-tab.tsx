@@ -19,6 +19,8 @@ import {
   type OnboardingItemDto,
 } from "@/lib/api-client"
 import type { OnboardingPhase, OnboardingTrack } from "@/lib/employee-onboarding"
+import { TranslatedWithOriginal, shouldShowTranslatedOriginal } from "@/components/erp/translated-with-original"
+import { useTranslatedTextMap } from "@/lib/use-ui-translate"
 
 function ItemEditor({
   track,
@@ -32,6 +34,14 @@ function ItemEditor({
   const [items, setItems] = React.useState<OnboardingItemDto[]>([])
   const [loading, setLoading] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
+  const [debouncedTexts, setDebouncedTexts] = React.useState<string[]>([])
+
+  React.useEffect(() => {
+    const texts = items.flatMap((it) => [it.name, it.description])
+    const id = window.setTimeout(() => setDebouncedTexts(texts), 450)
+    return () => window.clearTimeout(id)
+  }, [items])
+  const tr = useTranslatedTextMap(debouncedTexts, lang, { force: true })
 
   const load = React.useCallback(async () => {
     setLoading(true)
@@ -154,6 +164,14 @@ function ItemEditor({
                       disabled={readOnly}
                       onChange={(e) => patch(it.id, { name: e.target.value })}
                     />
+                    {shouldShowTranslatedOriginal(it.name, tr(it.name)) ? (
+                      <TranslatedWithOriginal
+                        className="mt-1"
+                        original={it.name}
+                        translated={tr(it.name)}
+                        textClassName="text-xs text-muted-foreground"
+                      />
+                    ) : null}
                   </td>
                   <td className="p-2">
                     <Input
@@ -161,6 +179,14 @@ function ItemEditor({
                       disabled={readOnly}
                       onChange={(e) => patch(it.id, { description: e.target.value })}
                     />
+                    {shouldShowTranslatedOriginal(it.description, tr(it.description)) ? (
+                      <TranslatedWithOriginal
+                        className="mt-1"
+                        original={it.description}
+                        translated={tr(it.description)}
+                        textClassName="text-xs text-muted-foreground"
+                      />
+                    ) : null}
                   </td>
                   <td className="p-2 text-center">
                     <Checkbox

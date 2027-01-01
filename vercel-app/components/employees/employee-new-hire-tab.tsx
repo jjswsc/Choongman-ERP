@@ -35,6 +35,8 @@ import {
   type OnboardingListRowDto,
 } from "@/lib/api-client"
 import type { OnboardingCaseStatus, OnboardingCheckResult } from "@/lib/employee-onboarding"
+import { TranslatedWithOriginal, shouldShowTranslatedOriginal } from "@/components/erp/translated-with-original"
+import { useTranslatedTextMap } from "@/lib/use-ui-translate"
 import { EmployeeNewHireItemsTab } from "./employee-new-hire-items-tab"
 
 export type EmployeeNewHireSubTab = "progress" | "hq" | "items"
@@ -80,8 +82,27 @@ export function EmployeeNewHireTab({
   const [coachName, setCoachName] = React.useState("")
   const [memo, setMemo] = React.useState("")
   const [saving, setSaving] = React.useState(false)
+  const [debouncedMemo, setDebouncedMemo] = React.useState("")
+
+  React.useEffect(() => {
+    const id = window.setTimeout(() => setDebouncedMemo(memo), 450)
+    return () => window.clearTimeout(id)
+  }, [memo])
 
   const hqOnly = subTab === "hq"
+  const translateTextsForUi = React.useMemo(() => {
+    const texts: string[] = []
+    if (detail) {
+      for (const it of detail.items) {
+        if (it.name.trim()) texts.push(it.name.trim())
+        if (it.description.trim()) texts.push(it.description.trim())
+      }
+      if (detail.memo.trim()) texts.push(detail.memo.trim())
+      if (debouncedMemo.trim()) texts.push(debouncedMemo.trim())
+    }
+    return texts
+  }, [detail, debouncedMemo])
+  const tr = useTranslatedTextMap(translateTextsForUi, lang, { force: true })
 
   const loadList = React.useCallback(async () => {
     setLoading(true)
@@ -285,6 +306,14 @@ export function EmployeeNewHireTab({
               <label className="text-sm sm:col-span-2">
                 <span className="mb-1 block text-muted-foreground">{t("onboard_memo")}</span>
                 <Input value={memo} disabled={!detail.canWrite} onChange={(e) => setMemo(e.target.value)} />
+                {shouldShowTranslatedOriginal(memo, tr(memo)) ? (
+                  <TranslatedWithOriginal
+                    className="mt-1"
+                    original={memo}
+                    translated={tr(memo)}
+                    textClassName="text-xs text-muted-foreground"
+                  />
+                ) : null}
               </label>
             </div>
             {detail.canWrite && (
@@ -306,11 +335,20 @@ export function EmployeeNewHireTab({
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <div className="text-sm font-medium">
-                              {it.name}
+                              <TranslatedWithOriginal
+                                original={it.name}
+                                translated={tr(it.name)}
+                                inline
+                              />
                               {it.required ? " *" : ""}
                             </div>
                             {it.description ? (
-                              <p className="mt-1 text-xs text-muted-foreground">{it.description}</p>
+                              <TranslatedWithOriginal
+                                className="mt-1"
+                                original={it.description}
+                                translated={tr(it.description)}
+                                textClassName="text-xs text-muted-foreground"
+                              />
                             ) : null}
                           </div>
                           <span className="text-xs text-muted-foreground">{t(`onboard_result_${result}`)}</span>
