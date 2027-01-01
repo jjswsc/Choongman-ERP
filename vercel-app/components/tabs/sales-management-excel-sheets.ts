@@ -17,6 +17,10 @@ import type {
 } from "@/lib/api-client"
 import type { StoreChannelCompareRow } from "@/components/tabs/sales-management-store-category-view"
 import {
+  collectStoreMonthPlatformCodes,
+  type PosSalesStoreMonthChannelRow,
+} from "@/lib/pos-sales-store-month-channel"
+import {
   parseYearFromYmd,
   type MomDayCompareRow,
   type MomStoreChannelCompareRow,
@@ -58,6 +62,7 @@ export interface SalesExcelSheetsInput {
   storeChartRows: SalesStoreChartRow[]
   storeChannelCompareRows?: StoreChannelCompareRow[]
   storeDeliveryPlatformRows?: PosSalesStoreDeliveryPlatformRow[]
+  storeMonthChannelRows?: (PosSalesStoreMonthChannelRow & { storeDisplayName?: string })[]
   yoyCompareRows: YoyMonthCompareRow[]
   endStr: string
   momCompareRows: MomDayCompareRow[]
@@ -89,6 +94,7 @@ export function buildSalesExcelSheets({
   storeChartRows,
   storeChannelCompareRows = [],
   storeDeliveryPlatformRows = [],
+  storeMonthChannelRows = [],
   yoyCompareRows,
   endStr,
   momCompareRows,
@@ -784,6 +790,40 @@ export function buildSalesExcelSheets({
         ],
       })
     }
+  } else if (selectedView === "store-month-channel" && storeMonthChannelRows.length > 0) {
+    const platformCodes = collectStoreMonthPlatformCodes(storeMonthChannelRows)
+    const platSales = (row: PosSalesStoreMonthChannelRow, code: string) =>
+      row.platforms.find((p) => p.code === code)?.sales ?? 0
+    sheets.push({
+      name: tr("salesTopicPivotStoreMonthChannel", "매장별 월별 채널·배달앱"),
+      headers: [
+        tr("salesStoreName", "매장명"),
+        tr("salesPeriod", "기간"),
+        tr("salesAmountKindDineIn", "홀"),
+        tr("salesAmountKindTakeout", "포장"),
+        tr("salesAmountKindDelivery", "배달"),
+        ...platformCodes.map((code) => translateDeliveryAppCode(code, tr)),
+        tr("salesTotalLabel", "합계"),
+      ],
+      rows: storeMonthChannelRows.map((r) => [
+        r.storeDisplayName || posStoreDisplayName(r.storeName),
+        r.month,
+        numCell(r.dineIn),
+        numCell(r.takeout),
+        numCell(r.delivery),
+        ...platformCodes.map((code) => numCell(platSales(r, code))),
+        numCell(r.total),
+      ]),
+      colFormats: [
+        salesExcelCol.text,
+        salesExcelCol.text,
+        salesExcelCol.money,
+        salesExcelCol.money,
+        salesExcelCol.money,
+        ...platformCodes.map(() => salesExcelCol.money),
+        salesExcelCol.money,
+      ],
+    })
   } else if (selectedView === "yoy-compare" && yoyCompareRows.length > 0) {
     sheets.push({
       name: tr("salesTopicCompareMonthYear", "전년대비표"),

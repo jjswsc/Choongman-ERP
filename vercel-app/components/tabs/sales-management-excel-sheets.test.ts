@@ -110,6 +110,33 @@ describe("buildSalesExcelSheets", () => {
     expect(sheets[0]!.rows).toEqual([["Fried chicken", 3, 597.01]])
   })
 
+  it("exports store-month hall and delivery-app columns", () => {
+    const sheets = buildSalesExcelSheets(
+      input({
+        selectedView: "store-month-channel",
+        storeMonthChannelRows: [
+          {
+            month: "2026-01",
+            storeName: "S01",
+            storeDisplayName: "Silom",
+            dineIn: 100,
+            takeout: 20,
+            delivery: 50,
+            total: 170,
+            platforms: [
+              { code: "grab", sales: 40 },
+              { code: "lineman", sales: 10 },
+            ],
+          },
+        ],
+      })
+    )
+    expect(sheets).toHaveLength(1)
+    expect(sheets[0]!.headers.slice(0, 5)).toEqual(["매장명", "기간", "홀", "포장", "배달"])
+    expect(sheets[0]!.rows[0]!.slice(0, 5)).toEqual(["Silom", "2026-01", 100, 20, 50])
+    expect(sheets[0]!.rows[0]!.at(-1)).toBe(170)
+  })
+
   it("adds only the payment sheets that have rows", () => {
     const sheets = buildSalesExcelSheets(
       input({

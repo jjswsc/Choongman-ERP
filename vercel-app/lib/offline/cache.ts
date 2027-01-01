@@ -51,7 +51,8 @@ export function cacheKeyAnalytics(
     | 'payment_breakdown'
     | 'store'
     | 'store_channel'
-    | 'store_delivery_platform',
+    | 'store_delivery_platform'
+    | 'store_month_channel',
   params: {
     startStr: string
     endStr: string

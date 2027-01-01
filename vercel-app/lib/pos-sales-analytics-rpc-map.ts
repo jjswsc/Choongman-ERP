@@ -3,6 +3,10 @@ import {
   rowMatchesSalesStoreSelection,
 } from '@/lib/pos-sales-store-filter'
 import type { PosSalesAnalyticsAggRow } from '@/lib/pos-sales-analytics-rpc-server'
+import {
+  decodeStoreMonthBucketKey,
+  type PosSalesStoreMonthChannelRow,
+} from '@/lib/pos-sales-store-month-channel'
 
 type StoreBucket = {
   count: number
@@ -153,6 +157,77 @@ export function mapAnalyticsAggToStoreDeliveryPlatformResults(
       return { storeName, platforms, deliveryTotal }
     })
     .sort((a, b) => b.deliveryTotal - a.deliveryTotal)
+}
+
+/** store_month_mix RPC — 매장×월×홀·포장·배달앱 */
+export function mapAnalyticsAggToStoreMonthChannelResults(
+  rows: PosSalesAnalyticsAggRow[]
+): PosSalesStoreMonthChannelRow[] {
+  const byKey = new Map<
+    string,
+    {
+      month: string
+      storeName: string
+      dineIn: number
+      takeout: number
+      delivery: number
+      platforms: Map<string, number>
+    }
+  >()
+
+  for (const r of rows) {
+    const decoded = decodeStoreMonthBucketKey(String(r.bucket_key ?? ''))
+    if (!decoded) continue
+    const store = canonicalSalesStoreRowKey(decoded.storeName)
+    const key = `${decoded.month}\t${store}`
+    let bucket = byKey.get(key)
+    if (!bucket) {
+      bucket = {
+        month: decoded.month,
+        storeName: store,
+        dineIn: 0,
+        takeout: 0,
+        delivery: 0,
+        platforms: new Map(),
+      }
+      byKey.set(key, bucket)
+    }
+    const mix = String(r.bucket_key2 ?? '').trim()
+    const amt = num(r.total)
+    if (mix === 'ch:dine_in' || mix === 'dine_in' || mix === '') {
+      bucket.dineIn += amt
+    } else if (mix === 'ch:takeout' || mix === 'takeout') {
+      bucket.takeout += amt
+    } else if (mix.startsWith('plat:')) {
+      const code = mix.slice('plat:'.length).trim() || '_unspecified'
+      bucket.delivery += amt
+      bucket.platforms.set(code, (bucket.platforms.get(code) || 0) + amt)
+    } else if (mix === 'ch:delivery' || mix === 'delivery') {
+      bucket.delivery += amt
+    }
+  }
+
+  return Array.from(byKey.values())
+    .map((v) => {
+      const platforms = Array.from(v.platforms.entries())
+        .map(([code, sales]) => ({ code, sales }))
+        .sort((a, b) => b.sales - a.sales)
+      return {
+        month: v.month,
+        storeName: v.storeName,
+        dineIn: v.dineIn,
+        takeout: v.takeout,
+        delivery: v.delivery,
+        total: v.dineIn + v.takeout + v.delivery,
+        platforms,
+      }
+    })
+    .filter((row) => row.total > 0)
+    .sort((a, b) => {
+      const store = a.storeName.localeCompare(b.storeName, undefined, { sensitivity: 'base' })
+      if (store !== 0) return store
+      return a.month.localeCompare(b.month)
+    })
 }
 
 /** period_by_store RPC 키 → canonical store key 시리즈 */

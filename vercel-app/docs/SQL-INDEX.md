@@ -72,11 +72,11 @@
 > `npm run sql:index`로 갱신합니다. 이 구역은 직접 수정하지 마세요.
 > 유형은 파일명으로 추정: preview·verify·diagnose(읽기) / apply·backfill·bundle·rpc·rls(변경). `log` = 끝에 `sql_applied_log` 기록 블록 있음.
 
-- `sql/` 최상위: **974**개 · 접두어 그룹 **109**개
+- `sql/` 최상위: **975**개 · 접두어 그룹 **109**개
 - `sql/legacy/` (옛 루트 `supabase_*.sql`): **144**개
 - `sql/archive/` (진단 전용 등 보관): **86**개
 
-<details><summary><code>pos_*</code> (246)</summary>
+<details><summary><code>pos_*</code> (247)</summary>
 
 - [`pos_banban_flavor_links.sql`](../sql/pos_banban_flavor_links.sql)
 - [`pos_banban_flavor_store_sold_out_01_create.sql`](../sql/pos_banban_flavor_store_sold_out_01_create.sql) — log
@@ -316,6 +316,7 @@
 - [`pos_queue_tickets_05_store_codes_text.sql`](../sql/pos_queue_tickets_05_store_codes_text.sql) — log
 - [`pos_queue_tickets_06_enable_all_stores.sql`](../sql/pos_queue_tickets_06_enable_all_stores.sql) — log
 - [`pos_sales_payment_tender_gap_diagnostic.sql`](../sql/pos_sales_payment_tender_gap_diagnostic.sql) — diagnose
+- [`pos_sales_store_month_mix_01_apply.sql`](../sql/pos_sales_store_month_mix_01_apply.sql) — apply, log
 - [`pos_settlements_align_app_columns.sql`](../sql/pos_settlements_align_app_columns.sql)
 - [`pos_settlements_bootstrap.sql`](../sql/pos_settlements_bootstrap.sql)
 - [`pos_settlements_cash_actual_denoms.sql`](../sql/pos_settlements_cash_actual_denoms.sql)

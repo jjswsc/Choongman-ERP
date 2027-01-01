@@ -67,7 +67,9 @@ import {
   getPosSalesByStore,
   getPosSalesByStoreChannel,
   getPosSalesByStoreDeliveryPlatform,
+  getPosSalesByStoreMonthChannel,
   type PosSalesStoreDeliveryPlatformRow,
+  type PosSalesStoreMonthChannelRow,
   type PosSalesPeriodRow,
 } from "@/lib/api-client"
 import { SalesPosBusinessDaySettings } from "@/components/tabs/sales-pos-business-day-settings"
@@ -175,6 +177,7 @@ import {
   getPosSalesByStoreWithCache,
   getPosSalesByStoreChannelWithCache,
   getPosSalesByStoreDeliveryPlatformWithCache,
+  getPosSalesByStoreMonthChannelWithCache,
 } from "@/lib/offline/sales-analytics-offline"
 import { SalesManagementQueryBar } from "@/components/tabs/sales-management-query-bar"
 import { SalesManagementNavPickerMobile } from "@/components/tabs/sales-management-nav-picker-mobile"
@@ -187,6 +190,7 @@ import { SalesChannelView } from "@/components/tabs/sales-management-channel-vie
 import { SalesMenuView } from "@/components/tabs/sales-management-menu-view"
 import { SalesStoreView } from "@/components/tabs/sales-management-store-view"
 import { SalesStoreCategoryView } from "@/components/tabs/sales-management-store-category-view"
+import { SalesStoreMonthChannelView } from "@/components/tabs/sales-management-store-month-channel-view"
 import { SalesPaymentView } from "@/components/tabs/sales-management-payment-view"
 
 export interface SalesManagementTabProps {
@@ -360,6 +364,9 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
   >([])
   const [storeDeliveryPlatformData, setStoreDeliveryPlatformData] = React.useState<
     PosSalesStoreDeliveryPlatformRow[]
+  >([])
+  const [storeMonthChannelData, setStoreMonthChannelData] = React.useState<
+    PosSalesStoreMonthChannelRow[]
   >([])
   const [menuData, setMenuData] = React.useState<{ name: string; qty: number; sales: number }[]>([])
   const [promoBundleData, setPromoBundleData] = React.useState<PosSalesByPromoResult>(EMPTY_POS_SALES_BY_PROMO)
@@ -916,6 +923,18 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
     )
   }, [storeDeliveryPlatformData, salesFetchStoresParam])
 
+  const scopedStoreMonthChannelRows = React.useMemo(() => {
+    const scoped = salesFetchStoresParam?.length
+      ? storeMonthChannelData.filter((r) =>
+          salesFetchStoresParam.some((code) => rowMatchesSalesStoreSelection(r.storeName, code))
+        )
+      : storeMonthChannelData
+    return scoped.map((r) => ({
+      ...r,
+      storeDisplayName: posStoreDisplayName(r.storeName),
+    }))
+  }, [storeMonthChannelData, salesFetchStoresParam, posStoreDisplayName])
+
   const paymentChartRows = React.useMemo(
     () =>
       (paymentBreakdownData.summary.length > 0 ? paymentBreakdownData.summary : paymentData).map((r) => ({
@@ -1077,6 +1096,7 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
       channelData,
       storeChannelData,
       storeDeliveryPlatformData,
+      storeMonthChannelData,
       menuData,
       promoBundleData,
       paymentData,
@@ -1118,6 +1138,7 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
     channelData,
     storeChannelData,
     storeDeliveryPlatformData,
+    storeMonthChannelData,
     menuData,
     promoBundleData,
     paymentData,
@@ -1167,6 +1188,7 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
     selectedView != null &&
     (selectedView === "store" ||
       selectedView === "store-category" ||
+      selectedView === "store-month-channel" ||
       selectedView === "payment" ||
       selectedView === "promo-bundle" ||
       selectedView === "payment-discount" ||
@@ -1224,6 +1246,10 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
       const total = storeChannelCompareRows.reduce((sum, row) => sum + row.total, 0)
       return { subtotal: 0, vat: 0, discount: 0, service: 0, total, gross: total }
     }
+    if (selectedView === "store-month-channel") {
+      const total = scopedStoreMonthChannelRows.reduce((sum, row) => sum + (Number(row.total) || 0), 0)
+      return { subtotal: 0, vat: 0, discount: 0, service: 0, total, gross: total }
+    }
     if (selectedView === "store-period") {
       if (storeTotalsSummary.total > 0) return storeTotalsSummary
       return totalsSummary
@@ -1237,6 +1263,7 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
     selectedStoresParam,
     selectedView,
     storeChannelCompareRows,
+    scopedStoreMonthChannelRows,
     storeTotalsSummary,
     paymentTotalsSummary,
     totalsSummary,
@@ -1255,6 +1282,9 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
       if (storeTotalsSummary.total > 0) return storeTotalsSummary.total
       return storeChannelCompareRows.reduce((sum, row) => sum + row.total, 0)
     }
+    if (selectedView === "store-month-channel") {
+      return scopedStoreMonthChannelRows.reduce((sum, row) => sum + (Number(row.total) || 0), 0)
+    }
     if (selectedView === "store-period" && !dowsKey) {
       if (storeTotalsSummary.total > 0) return storeTotalsSummary.total
       return summaryCards.current
@@ -1272,6 +1302,7 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
     selectedStoresParam,
     selectedView,
     storeChannelCompareRows,
+    scopedStoreMonthChannelRows,
     storeTotalsSummary.total,
     paymentTotalsSummary.total,
     summaryCards.current,
@@ -1322,6 +1353,7 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
     setChannelData([])
     setStoreChannelData([])
     setStoreDeliveryPlatformData([])
+    setStoreMonthChannelData([])
     setMenuData([])
     setPromoBundleData(EMPTY_POS_SALES_BY_PROMO)
     setPaymentData([])
@@ -1417,6 +1449,7 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
     setChannelData(snap.channelData)
     setStoreChannelData(snap.storeChannelData ?? [])
     setStoreDeliveryPlatformData(snap.storeDeliveryPlatformData ?? [])
+    setStoreMonthChannelData(snap.storeMonthChannelData ?? [])
     setMenuData(snap.menuData)
     setPromoBundleData(snap.promoBundleData)
     setPaymentData(snap.paymentData)
@@ -1531,6 +1564,8 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
           storeChannelCompareRows.length > 0 ||
           scopedStoreDeliveryPlatformRows.length > 0
         )
+      case "store-month-channel":
+        return storeMonthChannelData.length > 0
       case "yoy-compare":
         return yoyCompareRows.length > 0
       case "mom-compare":
@@ -1568,6 +1603,7 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
     storeChartRows.length,
     storeChannelCompareRows.length,
     scopedStoreDeliveryPlatformRows.length,
+    storeMonthChannelData.length,
     yoyCompareRows.length,
     momCompareRows.length,
     momStoreCompareRows.length,
@@ -1599,6 +1635,7 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
       storeChartRows,
       storeChannelCompareRows,
       storeDeliveryPlatformRows: scopedStoreDeliveryPlatformRows,
+      storeMonthChannelRows: scopedStoreMonthChannelRows,
       yoyCompareRows,
       endStr,
       momCompareRows,
@@ -1633,6 +1670,7 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
     storeChartRows,
     storeChannelCompareRows,
     scopedStoreDeliveryPlatformRows,
+    scopedStoreMonthChannelRows,
     yoyCompareRows,
     momCompareRows,
     momStoreCompareRows,
@@ -2055,6 +2093,7 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
     const needChannel = selectedView === "channel" || selectedView === "overview"
     const needStoreChannel = selectedView === "store-category"
     const needStoreDeliveryPlatform = selectedView === "store-category"
+    const needStoreMonthChannel = selectedView === "store-month-channel"
     const needMenu = selectedView === "menu"
     const needDiscountAnalytics =
       selectedView === "promo-bundle" ||
@@ -2095,7 +2134,10 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
       needForecast
     const needCurrentSummaryOnly =
       !needFullSummary &&
-      (selectedView === "store" || selectedView === "store-category" || selectedView === "payment")
+      (selectedView === "store" ||
+        selectedView === "store-category" ||
+        selectedView === "store-month-channel" ||
+        selectedView === "payment")
     const guarded =
       <T,>(setter: React.Dispatch<React.SetStateAction<T>>) =>
       (v: T) => {
@@ -2109,6 +2151,7 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
     const gChannel = guarded(setChannelData)
     const gStoreChannel = guarded(setStoreChannelData)
     const gStoreDeliveryPlatform = guarded(setStoreDeliveryPlatformData)
+    const gStoreMonthChannel = guarded(setStoreMonthChannelData)
     const gPayment = guarded(setPaymentData)
     const gPaymentBreakdown = guarded(setPaymentBreakdownData)
     const gStore = guarded(setStoreData)
@@ -2628,6 +2671,33 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
       }
     } else if (needStoreDeliveryPlatform) {
       tasks.push(runStoreDeliveryPlatform())
+    }
+    if (needStoreMonthChannel) {
+      tasks.push(
+        (offlineAware ? getPosSalesByStoreMonthChannelWithCache : getPosSalesByStoreMonthChannel)({
+          startStr,
+          endStr,
+          stores: salesFetchStoresParam,
+          orderTypes: orderTypesParam,
+        })
+          .then((rows) => {
+            const scoped = salesFetchStoresParam?.length
+              ? rows.filter((r) =>
+                  salesFetchStoresParam.some((code) => rowMatchesSalesStoreSelection(r.storeName, code))
+                )
+              : rows
+            gStoreMonthChannel(scoped)
+            if (needCurrentSummaryOnly) {
+              const total = scoped.reduce((sum, row) => sum + (Number(row.total) || 0), 0)
+              gSummary({ current: total, prevRange: 0, prevWeek: 0 })
+            }
+          })
+          .catch((err) => {
+            noteQueryFailure(err)
+            gStoreMonthChannel([])
+            if (needCurrentSummaryOnly) gSummary({ current: 0, prevRange: 0, prevWeek: 0 })
+          })
+      )
     }
     if (needPayment) {
       tasks.push(
@@ -3434,6 +3504,16 @@ export function SalesManagementTab(props: SalesManagementTabProps = {}) {
                   storeDeliveryPlatformRows={scopedStoreDeliveryPlatformRows}
                   posStoreDisplayName={posStoreDisplayName}
                 />
+              )
+            )}
+
+            {selectedView === "store-month-channel" && (
+              salesAnalyticsPlaceholder ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  {salesAnalyticsPlaceholder}
+                </p>
+              ) : (
+                <SalesStoreMonthChannelView tr={tr} rows={scopedStoreMonthChannelRows} />
               )
             )}
 

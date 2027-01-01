@@ -9,6 +9,7 @@ export type AnalyticsView =
   | "payment"
   | "store"
   | "store-category"
+  | "store-month-channel"
   | "store-period"
   | "yoy-compare"
   | "mom-compare"
@@ -113,6 +114,12 @@ export const SALES_IA: SalesSubMenuConfig[] = [
         labelKey: "salesTopicPivotStoreCategory",
         hintKey: "salesTopicPivotStoreCategoryHint",
         view: "store-category",
+      },
+      {
+        id: "compare-store-month-channel",
+        labelKey: "salesTopicPivotStoreMonthChannel",
+        hintKey: "salesTopicPivotStoreMonthChannelHint",
+        view: "store-month-channel",
       },
     ],
   },

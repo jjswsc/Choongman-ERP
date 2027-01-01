@@ -15,6 +15,7 @@ import type {
   PosCardReconcileResult,
   PosCashReconcileResult,
   PosSalesStoreDeliveryPlatformRow,
+  PosSalesStoreMonthChannelRow,
 } from "@/lib/api-client"
 import type {
   ForecastHorizon,
@@ -103,6 +104,8 @@ export type SalesManagementViewCache = {
   storeChannelData?: { storeName: string; dineIn: number; takeout: number; delivery: number }[]
   /** 매장×배달앱 — 구 캐시 호환 optional */
   storeDeliveryPlatformData?: PosSalesStoreDeliveryPlatformRow[]
+  /** 매장×월×홀·배달앱 — 구 캐시 호환 optional */
+  storeMonthChannelData?: PosSalesStoreMonthChannelRow[]
   yoyCompareRows: YoyMonthCompareRow[]
   momCompareRows: MomDayCompareRow[]
   /** 매장별 전월대비 — 구 캐시 호환 optional */

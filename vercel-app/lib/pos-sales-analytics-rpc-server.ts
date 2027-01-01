@@ -55,6 +55,8 @@ export type PosSalesAnalyticsAggMode =
   | 'store_channel'
   /** 매장×배달앱 (bucket_key=store, bucket_key2=platform) */
   | 'store_delivery_platform'
+  /** 매장×월×채널·배달앱 (bucket_key=YYYY-MM\\tstore, bucket_key2=ch:*|plat:*) */
+  | 'store_month_mix'
   | 'period'
   | 'period_by_store'
   | 'channel'

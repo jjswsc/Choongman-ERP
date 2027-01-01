@@ -529,6 +529,36 @@ export type PosSalesStoreDeliveryPlatformRow = {
   deliveryTotal: number
 }
 
+export type PosSalesStoreMonthChannelRow = {
+  month: string
+  storeName: string
+  dineIn: number
+  takeout: number
+  delivery: number
+  total: number
+  platforms: { code: string; sales: number }[]
+}
+
+/** 매장×월×홀·포장·배달앱 매출 */
+export async function getPosSalesByStoreMonthChannel(params: {
+  startStr: string
+  endStr: string
+  pos?: string
+  stores?: string[]
+  orderTypes?: string[]
+  fresh?: boolean
+}) {
+  const q = new URLSearchParams({ startStr: params.startStr, endStr: params.endStr })
+  if (params.stores?.length) q.set('stores', params.stores.join(','))
+  else if (params.pos) q.set('pos', params.pos)
+  if (params.orderTypes?.length) q.set('orderTypes', params.orderTypes.join(','))
+  appendPosSalesFreshParam(q, params.fresh)
+  const res = await posSalesApiFetch(`/api/pos/sales-by-store-month-channel?${q}`, params.fresh)
+  const data: unknown = await res.json()
+  throwIfPosSalesAggTimeout(res, data)
+  return (Array.isArray(data) ? data : []) as PosSalesStoreMonthChannelRow[]
+}
+
 /** 매장×배달앱 매출 (선택 기간) */
 export async function getPosSalesByStoreDeliveryPlatform(params: {
   startStr: string

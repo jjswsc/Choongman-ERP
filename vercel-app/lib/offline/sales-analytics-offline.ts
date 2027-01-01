@@ -25,9 +25,11 @@ import {
   getPosSalesByStore,
   getPosSalesByStoreChannel,
   getPosSalesByStoreDeliveryPlatform,
+  getPosSalesByStoreMonthChannel,
   type PosSalesByPeriodResult,
   type PosSalesPeriodRow,
   type PosSalesStoreDeliveryPlatformRow,
+  type PosSalesStoreMonthChannelRow,
 } from '@/lib/api-client'
 
 export async function getPosSalesFilterOptionsWithCache(params: {
@@ -461,5 +463,32 @@ export async function getPosSalesByStoreDeliveryPlatformWithCache(params: {
     }
   }
   const cached = await getFromCache<PosSalesStoreDeliveryPlatformRow[]>('pos_sales_cache', key)
+  return cached ?? []
+}
+
+export async function getPosSalesByStoreMonthChannelWithCache(params: {
+  startStr: string
+  endStr: string
+  pos?: string
+  stores?: string[]
+  orderTypes?: string[]
+}): Promise<PosSalesStoreMonthChannelRow[]> {
+  const key = cacheKeyAnalytics('store_month_channel', {
+    ...params,
+    pos: params.pos ?? '',
+    stores: (params.stores ?? []).slice().sort().join(','),
+    orderTypes: (params.orderTypes ?? []).slice().sort().join(','),
+  })
+  if (isOnline()) {
+    try {
+      const data = await getPosSalesByStoreMonthChannel(params)
+      await setCache('pos_sales_cache', key, data)
+      return data
+    } catch (err) {
+      const cached = await getFromCache<PosSalesStoreMonthChannelRow[]>('pos_sales_cache', key)
+      return cachedOrRethrow(cached, err)
+    }
+  }
+  const cached = await getFromCache<PosSalesStoreMonthChannelRow[]>('pos_sales_cache', key)
   return cached ?? []
 }
